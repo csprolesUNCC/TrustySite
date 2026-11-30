@@ -1,5 +1,5 @@
 // Trusty's reference pose for Draw Trusty, on a 500x500 canvas. The game draws it, the leaderboard
-// overlays it, and scripts/draw-grader.js (in the browser and in api/draw-api.js) grades against it.
+// overlays it, and scripts/games/draw-grader.js (in the browser and in api/draw-api.js) grades against it.
 export const DRAW_SIZE = 500;
 export const BRUSH_WIDTH = 5;
 

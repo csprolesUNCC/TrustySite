@@ -1,8 +1,8 @@
 import { memoryGames, defaults } from './solo-store.js';
 import {
   STAKES, SEATS, CASH_OUT_TIMES, newTable, sit, startHand, act, inHand, mustLeave, view, cleanAction, stakesFor, timeoutAction,
-} from '../scripts/poker.js';
-import { pickBot, decide } from '../scripts/poker-bots.js';
+} from '../scripts/casino/poker.js';
+import { pickBot, decide } from '../scripts/casino/poker-bots.js';
 
 // Trusty Poker on your own: you against 1 to 5 bots, dealt on the site's API (utils/solo-poker.js serves it). No
 // database here, so tools/dev-server.mjs and the tests play exactly the same game with games kept in memory.
@@ -12,7 +12,7 @@ import { pickBot, decide } from '../scripts/poker-bots.js';
 // them until it's your turn again or the hand is over, and the page gets what they did (`log`) to show a move at a
 // time. Their cards stay here until they show down. Busted or cashed-out bots are replaced between hands, so the
 // table stays the size you picked. You're cashed out after a hand when you're out of chips or up to
-// CASH_OUT_TIMES your buy-in (scripts/poker.js: that keeps a payout under the bank's cap).
+// CASH_OUT_TIMES your buy-in (scripts/casino/poker.js: that keeps a payout under the bank's cap).
 //
 // A sit left alone for STALE_MS is played out (you check or fold) and cashed out on the next visit. Two tabs: every
 // save checks the document's version `v`; a buy-in that lost the race goes back.

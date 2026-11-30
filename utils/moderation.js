@@ -4,7 +4,7 @@ import connectToUsersDatabase from './connect.js';
 import { authenticateUser, isAdmin } from './auth.js';
 import { badWordsIn } from './bad-words.js';
 import { currentAccount } from './rename.js';
-import { GRADER_VERSION } from '../scripts/draw-grader.js';
+import { GRADER_VERSION } from '../scripts/games/draw-grader.js';
 import { listFlagged, moderateScore } from './daily.js';
 import { listPayments } from './transfer.js';
 

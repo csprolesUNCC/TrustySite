@@ -1,8 +1,8 @@
 // Fetch + render the leaderboards. Names and drawings come from other users, so everything
 // is built with DOM APIs (never innerHTML) and drawings must be PNG data URLs.
-import { h, fmt, session, sessionExpired, loginHref, profileHref, styleName } from '/scripts/site.js';
-import { referenceCanvas } from '/scripts/draw-reference.js';
-import { rankFor, rankLevel } from '/scripts/milestones.js';
+import { h, fmt, session, sessionExpired, loginHref, profileHref, styleName } from '/scripts/core/site.js';
+import { referenceCanvas } from '/scripts/games/draw-reference.js';
+import { rankFor, rankLevel } from '/scripts/rewards/milestones.js';
 
 const PNG_PREFIX = 'data:image/png;base64,';
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -70,7 +70,7 @@ function cleanEntry(entry) {
   };
 }
 
-// This week's boards for every game (utils/weekly.js, rules in scripts/weekly.js): { week, ends, settings,
+// This week's boards for every game (utils/weekly.js, rules in scripts/games/weekly.js): { week, ends, settings,
 // boards: { [game]: { players, entries, last } } }. Weekly entries have no drawings, just names and scores.
 export async function fetchWeekly({ fresh = false, admin = false } = {}) {
   const res = await fetch(`/api/leaderboard?action=weekly${admin ? '&admin=1' : fresh ? '&fresh=1' : ''}`);
@@ -97,7 +97,7 @@ function nameTag(entry, className) {
     : h('span', { class: className, title: entry.name }, entry.name);
 }
 
-// A player's click rank (scripts/milestones.js) as a badge, or nothing before the first one.
+// A player's click rank (scripts/rewards/milestones.js) as a badge, or nothing before the first one.
 export function rankBadge(clicks) {
   const rank = rankFor(clicks);
   return rank ? h('span', { class: 'rank-badge', title: rank.name, dataset: { level: rankLevel(rank) } }, rank.name) : null;

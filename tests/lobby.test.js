@@ -1,9 +1,9 @@
-// The lobby: who's on the site and the casino's big wins, live (scripts/casino-feed.js, realtime/lobby.js, the
+// The lobby: who's on the site and the casino's big wins, live (scripts/casino/casino-feed.js, realtime/lobby.js, the
 // dev server's twin in tools/local-rooms.mjs, the bank's announcer in utils/lobby-feed.js and the pretend bank).
 import './setup-env.js'; // first, before anything that reads process.env
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bigWin, cleanWin, addWins, counts, areaOf, ago, BIG_WIN, FEED_SIZE, GAMES } from '../scripts/casino-feed.js';
+import { bigWin, cleanWin, addWins, counts, areaOf, ago, BIG_WIN, FEED_SIZE, GAMES } from '../scripts/casino/casino-feed.js';
 import { checkWins, lobbyVersionProblem } from '../realtime/lobby.js';
 import { localLobby } from '../tools/local-rooms.mjs';
 import { mockBank } from '../tools/mock-bank.mjs';

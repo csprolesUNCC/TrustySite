@@ -107,7 +107,7 @@ a.admin-user-name:hover { color: var(--blue); }
 .admin-names a:hover { color: var(--blue); text-decoration: underline; }
 .admin-daily .btn-row { margin-left: auto; gap: 8px; }
 
-/* Events tab (scripts/events.js) */
+/* Events tab (scripts/rewards/events.js) */
 .admin-event-form { max-width: 640px; }
 .admin-event-boosts { margin: 0 0 14px; padding: 0; border: 0; }
 .admin-event-boosts legend { padding: 0; margin-bottom: 6px; font-weight: 700; }
@@ -117,7 +117,7 @@ a.admin-user-name:hover { color: var(--blue); }
 .admin-event-row { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .admin-event-row .field { flex: 1 1 140px; }
 
-/* Weekly tab (scripts/weekly.js): this week's boards, plain cards rather than flagged pink ones */
+/* Weekly tab (scripts/games/weekly.js): this week's boards, plain cards rather than flagged pink ones */
 #weekly-form { margin-bottom: clamp(28px, 4vw, 44px); }
 #weekly-form .admin-check { margin: 0 0 14px; font-weight: 700; }
 .admin-weekly .admin-flagged li { background: var(--card); border-color: var(--ink); }

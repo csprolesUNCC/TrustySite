@@ -1,6 +1,6 @@
 // Login, register, forgot-password and reset-password forms. Each page includes only its own form.
-import { h, session } from '/scripts/site.js';
-import { usernameProblem, passwordProblem } from '/scripts/username.js';
+import { h, session } from '/scripts/core/site.js';
+import { usernameProblem, passwordProblem } from '/scripts/core/username.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);

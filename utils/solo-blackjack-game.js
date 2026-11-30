@@ -2,7 +2,7 @@ import { memoryGames, defaults } from './solo-store.js';
 import {
   newShoe, deal, insure, insuranceCost, hit, stand, double, split, canDouble, canSplit, raiseCost, dealerStep,
   payouts, view, isBet, BETS, RESHUFFLE_BELOW,
-} from '../scripts/blackjack.js';
+} from '../scripts/casino/blackjack.js';
 
 // The solo Trusty Blackjack game itself (utils/solo-blackjack.js serves it), with no database here, so
 // tools/dev-server.mjs and the tests play exactly the same game with games kept in memory (memoryGames()).

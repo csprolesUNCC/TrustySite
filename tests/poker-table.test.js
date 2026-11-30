@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PokerTable, TIMES, MAX_PEOPLE, TIMEOUTS_TO_STAND, versionProblem } from '../realtime/poker-table.js';
 import { CLOSE } from '../realtime/common.js';
-import { POKER_PROTOCOL, SEATS, inHand } from '../scripts/poker.js';
+import { POKER_PROTOCOL, SEATS, inHand } from '../scripts/casino/poker.js';
 import { mockBank } from '../tools/mock-bank.mjs';
 import { seeded } from './seeded.js';
 

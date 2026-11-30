@@ -3,17 +3,17 @@ import { authenticateUser } from './auth.js';
 import { cachePublic } from './cache.js';
 import { dayOf } from './bank.js';
 import { isHouse } from './house.js';
-import { ITEMS, ownedSet, equippedOf, nameStyleOf, cleanOrder, isFree, goalsOf, unlocked, needText } from '../scripts/shop.js';
+import { ITEMS, ownedSet, equippedOf, nameStyleOf, cleanOrder, isFree, goalsOf, unlocked, needText } from '../scripts/rewards/shop.js';
 
 // The Item Shop (pages/shop.html), served from api/leaderboard.js as ?action=shop so it doesn't take up another
-// Vercel function. What's for sale is scripts/shop.js. What an account bought is kept on its `click_game` document,
+// Vercel function. What's for sale is scripts/rewards/shop.js. What an account bought is kept on its `click_game` document,
 // next to the clicks that pay for it: `shop: { owned: [id], equipped: { theme, font, color, highlight }, spent, day,
 // today }` (`spent` is every click spent there, `today` what was spent on `day`, Eastern, for the bank's limits).
 //   GET &n=<name>&n=<name>... (public): how those players' names look, { styles: { [name]: { font, color,
 //     highlight } } }, only for names that aren't all the defaults. Every page that shows names asks for them
-//     (nameStyles() in scripts/site.js); themes are never in it, since only their owner sees them.
+//     (nameStyles() in scripts/core/site.js); themes are never in it, since only their owner sees them.
 //   GET (logged in): { clicks, owned, equipped, spent, goals, house }: your clicks, what you have, and how far you
-//     are towards the items that have to be earned first (`goals`, goalsOf() in scripts/shop.js).
+//     are towards the items that have to be earned first (`goals`, goalsOf() in scripts/rewards/shop.js).
 //   POST { do: 'buy', id }: buys an item and puts it on. One atomic update takes the price off your clicks and adds
 //     the item, and only if you have the clicks and don't own it yet, so two tabs can never pay twice. An item with
 //     `needs` is refused until its goal is reached (goals only go up, so checking first is enough).

@@ -12,7 +12,7 @@ import { mongoGames } from './solo-store.js';
 //     It also pays out a roll whose payout didn't get through.
 //   POST { do: 'roll', bets: { [spot]: amount } }: puts those bets down and rolls. The same answer, with `bank`
 //     only when your clicks changed, and `error` when the bets weren't allowed or the bank said no.
-// The rules are scripts/craps.js; the game is utils/solo-craps-game.js.
+// The rules are scripts/casino/craps.js; the game is utils/solo-craps-game.js.
 
 export default async function soloCraps(req, res) {
   res.setHeader('Cache-Control', 'no-store');

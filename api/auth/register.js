@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import connectToDatabase from '../../utils/connect.js';
-import { usernameProblem, passwordProblem } from '../../scripts/username.js';
+import { usernameProblem, passwordProblem } from '../../scripts/core/username.js';
 import { countHit, clientIp } from '../../utils/rate-limit.js';
 const SALT_ROUNDS = 10;
 

@@ -1,8 +1,8 @@
-// The page's side of the lobby (realtime/lobby.js; messages in scripts/casino-feed.js): one WebSocket per page,
+// The page's side of the lobby (realtime/lobby.js; messages in scripts/casino/casino-feed.js): one WebSocket per page,
 // shared by everything on it that wants to know who's here (the footer) or the casino's big wins (the Casino
 // page). It only connects while online play is set up, closes a minute after the tab is hidden and opens again
 // when it's back, so the count is people who are actually looking.
-import { LOBBY_PROTOCOL, areaOf } from './casino-feed.js';
+import { LOBBY_PROTOCOL, areaOf } from '../casino/casino-feed.js';
 
 const HIDDEN_MS = 60000;
 const PING_MS = 45000; // under Cloudflare's 100-second idle limit

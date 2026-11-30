@@ -1,20 +1,20 @@
 // One Trusty Blackjack table online: up to five people play against Trusty with their site clicks. Like
 // realtime/room.js it knows nothing about where it runs: realtime/worker.js (one Durable Object per table
 // code) and tools/local-rooms.mjs hand it connections and a click bank (realtime/bank.js), and call tick()
-// every tickEvery() ms. The rules are scripts/blackjack.js, dealt here from a shoe nobody else sees.
+// every tickEvery() ms. The rules are scripts/casino/blackjack.js, dealt here from a shoe nobody else sees.
 //
 // Money: every bet (and every double, split and insurance) is staked at the bank before it counts, and every
 // hand is settled there when it's over, so the clicks on the table are always really there.
 //
 // Messages from a player: { t: 'bet', amount } (between hands, for the next one), { t: 'insure', take },
 // { t: 'hit' }, { t: 'stand' }, { t: 'double' }, { t: 'split' }, { t: 'ping' }. To players: { t: 'table' } after
-// every change (who's sitting here and their bets, the hand as scripts/blackjack.js view()s it, and how long is
+// every change (who's sitting here and their bets, the hand as scripts/casino/blackjack.js view()s it, and how long is
 // left to act), { t: 'bank', clicks, net } when their clicks change, { t: 'notice', message } when the bank
 // says no, { t: 'pong' }, and { t: 'error', message } before the table closes their connection.
 import {
   newShoe, deal, insure, insuranceCost, hit, stand, double, split, canDouble, canSplit, raiseCost, dealerStep,
   payouts, view, isBet, BETS, REVEAL, RESHUFFLE_BELOW, TABLE_PROTOCOL,
-} from '../scripts/blackjack.js';
+} from '../scripts/casino/blackjack.js';
 import { CLOSE, send, refuse, flooding, parse, randomId } from './common.js';
 import { noBank } from './bank.js';
 

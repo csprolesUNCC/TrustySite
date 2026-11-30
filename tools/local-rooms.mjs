@@ -13,7 +13,7 @@ import { CrapsTable, versionProblem as crapsVersion } from '../realtime/craps-ta
 import { PokerTable, versionProblem as pokerVersion } from '../realtime/poker-table.js';
 import { CLOSE } from '../realtime/common.js';
 import { lobbyVersionProblem } from '../realtime/lobby.js';
-import { addWins, counts, COUNT_EVERY } from '../scripts/casino-feed.js';
+import { addWins, counts, COUNT_EVERY } from '../scripts/casino/casino-feed.js';
 import { verifyTicket } from '../utils/fever-ticket.js';
 
 const KINDS = {

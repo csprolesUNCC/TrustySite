@@ -1,5 +1,5 @@
 // The Item Shop (pages/shop.html): what can be bought with site clicks and what it costs. Pure, so the shop page,
-// the profile page, the header (scripts/site.js), the API (utils/shop.js) and the pretend API share it.
+// the profile page, the header (scripts/core/site.js), the API (utils/shop.js) and the pretend API share it.
 //   theme      the site's colors, only for the player who has it on (html[data-site-theme] in styles/stylesheet.css)
 //   font       the player's name in another font, everywhere their name shows up
 //   color      their name in another ink, with an outline the theme picks so it never blends into the page
@@ -237,7 +237,7 @@ export function upsideDown(text) {
 }
 
 // Fonts drawn in other Unicode letters, by font id. Screen readers would spell those out, so styleName() in
-// scripts/site.js gives them the real name too.
+// scripts/core/site.js gives them the real name too.
 export const LETTER_FONTS = { blackletter: fraktur, 'double-struck': doubleStruck, 'upside-down': upsideDown };
 // Fonts that style each letter on its own (each one in a span of its own, the real name for screen readers).
 export const BY_LETTER = new Set(['wobbly', 'ransom']);

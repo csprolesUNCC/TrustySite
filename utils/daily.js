@@ -3,16 +3,16 @@ import { connectToDatabase } from './db.js';
 import { authenticateUser } from './auth.js';
 import { cachePublic } from './cache.js';
 import { boost } from './events.js';
-import { dayOf } from '../scripts/milestones.js';
-import { GAME_KEYS, BOARD_KEYS, POST_REWARD, isDay, dayAfter, puzzleOn, parseShare, rankOf, flagsFor, cleanResult, statsFor } from '../scripts/daily-games.js';
-import { puzzleNumber, puzzleWord, cleanGame, outcome, grade } from '../scripts/trustle.js';
+import { dayOf } from '../scripts/rewards/milestones.js';
+import { GAME_KEYS, BOARD_KEYS, POST_REWARD, isDay, dayAfter, puzzleOn, parseShare, rankOf, flagsFor, cleanResult, statsFor } from '../scripts/games/daily-games.js';
+import { puzzleNumber, puzzleWord, cleanGame, outcome, grade } from '../scripts/games/trustle.js';
 
 // The Daily Games board (pages/daily.html), served from api/leaderboard.js as ?action=daily so it doesn't take
 // up another Vercel function.
 //   GET [&day=YYYY-MM-DD]: everyone's results for that day (today, Eastern, by default), public:
 //     { day, today, boards: { trustle | wordle | connections | krillion: { n, entries: [{ id?, name, result, flags }] } } }.
 //     Trustle's come from the games players already sync (api/trustle-api.js); the rest were pasted in.
-//   POST { text }: the logged-in player posts one game's share text. scripts/daily-games.js reads and checks it;
+//   POST { text }: the logged-in player posts one game's share text. scripts/games/daily-games.js reads and checks it;
 //     one result per player per game per day, and the first one stays. Posting pays POST_REWARD clicks (the
 //     answer's `reward`: { added, clicks }, or null if paying failed; the result is saved either way).
 //   POST { do: 'report', id }: a logged-in player reports someone else's result, once.

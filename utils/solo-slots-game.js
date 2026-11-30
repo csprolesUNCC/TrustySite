@@ -1,4 +1,4 @@
-import { BETS, isBet, jackpotChance, play as spinMachine } from '../scripts/slots.js';
+import { BETS, isBet, jackpotChance, play as spinMachine } from '../scripts/casino/slots.js';
 import { memoryGames, defaults } from './solo-store.js';
 
 // The Trusty Slots game itself (utils/solo-slots.js serves it), with no database here, so tools/dev-server.mjs and
@@ -11,7 +11,7 @@ import { memoryGames, defaults } from './solo-store.js';
 // spin, then settled at the bank; a payout that didn't get through is retried on the next request (the bank
 // only pays a bet once). The page never decides anything: it gets the stops and draws them.
 
-// The Grand Jackpot (JACKPOT in scripts/slots.js, kept by utils/slots-jackpot.js): after the reels are decided the
+// The Grand Jackpot (JACKPOT in scripts/casino/slots.js, kept by utils/slots-jackpot.js): after the reels are decided the
 // spin gets one more roll, for the pot the whole site's spins have built up. A win takes all of it, paid with the
 // spin; either way the spin's own share then goes into the pot. A pot that can't be reached never stops a spin:
 // it just can't be won or added to that time.

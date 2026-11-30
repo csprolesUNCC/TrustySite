@@ -9,7 +9,7 @@ import { mongoGames } from './solo-store.js';
 // room server to keep several people in step; one player doesn't, so each move is just a request here. The
 // cards are dealt here and the shoe stays in the database (`blackjack_solo`, one document per account), so the
 // page only ever sees what's face up: a game dealt in the browser could be rigged to win clicks.
-//   GET: { hand, shuffled, round (scripts/blackjack.js view(), hole card hidden), bets, bank: { clicks, net },
+//   GET: { hand, shuffled, round (scripts/casino/blackjack.js view(), hole card hidden), bets, bank: { clicks, net },
 //     limits, refunded }. It also plays out a hand left alone for STALE_HAND_MS (stands everything) and pays
 //     out a finished one whose payout didn't get through.
 //   POST { do: 'deal', amount } | { do: 'insure', take } | { do: 'hit' | 'stand' | 'double' | 'split' }: the same,

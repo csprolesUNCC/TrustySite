@@ -1,4 +1,4 @@
-// The header clicker's click ranks, daily bonus and tiredness (scripts/milestones.js), the leaderboard page's list of
+// The header clicker's click ranks, daily bonus and tiredness (scripts/rewards/milestones.js), the leaderboard page's list of
 // them, and api/clicks.js's update for a press.
 import './setup-env.js'; // first, before anything that reads process.env
 import { test } from 'node:test';
@@ -8,7 +8,7 @@ import {
   RANKS, rankFor, nextRank, rankProgress, rankLevel,
   DAILY, dayOf, dayBefore, dailyBonus, dailyClaim, dailyStatus,
   CLICKER, CLICKER_LAST, pressPays, pressesPaid, pressesToday, tiredness,
-} from '../scripts/milestones.js';
+} from '../scripts/rewards/milestones.js';
 
 const root = new URL('../', import.meta.url);
 

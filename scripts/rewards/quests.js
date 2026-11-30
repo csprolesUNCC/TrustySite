@@ -1,11 +1,11 @@
 // Daily Quests: every day at midnight Eastern, everyone gets the same three small jobs, picked from QUESTS by the
 // date. Each one done pays QUEST_REWARD clicks and doing all three pays ALL_BONUS more (an event can multiply both,
-// scripts/events.js). Every quest is checked by the server from what it already keeps on the account's
+// scripts/rewards/events.js). Every quest is checked by the server from what it already keeps on the account's
 // `click_game` document (the clicker's presses, Trusty TV and Radio's `mediaDaily`, the games' `gameDaily`,
 // Trustle's `trustleRewards`) and the Daily Games board, never from anything the page says.
-// Pure, shared by the quests panel (scripts/quests-panel.js), the API (utils/quests.js) and the pretend API.
-import { WATCH_REWARD } from './tv-schedule.js';
-import { GAME_REWARDS } from './game-rewards.js';
+// Pure, shared by the quests panel (scripts/rewards/quests-panel.js), the API (utils/quests.js) and the pretend API.
+import { WATCH_REWARD } from '../media/tv-schedule.js';
+import { GAME_REWARDS } from '../games/game-rewards.js';
 import { pressesToday } from './milestones.js';
 
 export const QUEST_REWARD = 150;

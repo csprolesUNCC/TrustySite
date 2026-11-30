@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Table, TIMES, MAX_SEATS, versionProblem } from '../realtime/table.js';
 import { CLOSE } from '../realtime/common.js';
-import { TABLE_PROTOCOL, REVEAL } from '../scripts/blackjack.js';
+import { TABLE_PROTOCOL, REVEAL } from '../scripts/casino/blackjack.js';
 import { mockBank } from '../tools/mock-bank.mjs';
 
 const card = (text) => ({ rank: text.slice(0, -1), suit: text.slice(-1) });

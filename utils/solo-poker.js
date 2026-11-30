@@ -8,14 +8,14 @@ import { mongoGames } from './solo-store.js';
 // another Vercel function. The cards are dealt and the bots play here, and the table (the deck, everyone's cards)
 // is kept in the database (`poker_solo`, one document per account), so the page only ever sees your own cards and
 // what's been shown down: a game dealt in the browser could be rigged to win clicks.
-//   GET: { table (scripts/poker.js view(), from your seat), sit: { buyIn, bots } or null, last (your last cash-out),
+//   GET: { table (scripts/casino/poker.js view(), from your seat), sit: { buyIn, bots } or null, last (your last cash-out),
 //     stakes, cashOutTimes, bank: { clicks, net }, limits, refunded }. It also plays out and cashes out a sit left
 //     alone for an hour, and pays out a cash-out whose payout didn't get through.
 //   POST { do: 'sit', buyIn, bots } | { do: 'act', action: { do: 'fold' | 'check' | 'call' } | { do: 'raise', to } }
 //     | { do: 'next' } | { do: 'leave' }: the same, with `bank` only when your clicks changed and `error` when the
 //     move wasn't allowed or the bank said no. `table.hand.log` is what happened during the move, for the page to
 //     show a step at a time.
-// The rules are scripts/poker.js, the bots scripts/poker-bots.js, the game utils/solo-poker-game.js.
+// The rules are scripts/casino/poker.js, the bots scripts/casino/poker-bots.js, the game utils/solo-poker-game.js.
 
 export default async function soloPoker(req, res) {
   res.setHeader('Cache-Control', 'no-store');

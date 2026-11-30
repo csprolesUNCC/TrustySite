@@ -1,5 +1,5 @@
 // What the header clicker's total adds up to, with no DOM: click ranks and the daily bonus. Used by the header
-// (scripts/site.js), the clicks leaderboard (scripts/leaderboard.js), profiles and api/clicks.js.
+// (scripts/core/site.js), the clicks leaderboard (scripts/games/leaderboard.js), profiles and api/clicks.js.
 
 /* ---------- Click ranks ---------- */
 

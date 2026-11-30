@@ -5,11 +5,11 @@ import { authenticateUser, tokenRevoked } from './auth.js';
 import { isHouse } from './house.js';
 import { dayOf } from './bank.js';
 import { notify } from './notifications.js';
-import { TRANSFER, cleanTransfer, canSend, sendableAt, sendLeft } from '../scripts/transfer.js';
+import { TRANSFER, cleanTransfer, canSend, sendableAt, sendLeft } from '../scripts/rewards/transfer.js';
 
 // HayPay: sending site clicks to another player (the Send clicks button on profiles, pages/profile.html),
 // served from api/leaderboard.js as ?action=transfer so it doesn't take up another Vercel function. The rules
-// and limits are TRANSFER in scripts/transfer.js.
+// and limits are TRANSFER in scripts/rewards/transfer.js.
 //   GET (logged in): { clicks, joined, sendableAt, canSend, left, house, recent }: your clicks, when your account can
 //     start sending (it has to be TRANSFER.minAgeDays old), what's left of today's TRANSFER.perDay, and your last
 //     payments both ways.

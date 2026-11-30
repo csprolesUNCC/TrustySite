@@ -1,11 +1,11 @@
 // One Trusty Poker table online: up to six people play No-Limit Hold'em for their site clicks, and bots
-// (scripts/poker-bots.js) fill the seats nobody's in. Like realtime/craps-table.js it knows nothing about where it
+// (scripts/casino/poker-bots.js) fill the seats nobody's in. Like realtime/craps-table.js it knows nothing about where it
 // runs: realtime/worker.js (one Durable Object per table code) and tools/local-rooms.mjs hand it connections and a
-// click bank (realtime/bank.js), and call tick() every tickEvery() ms. The rules are scripts/poker.js; the cards are
+// click bank (realtime/bank.js), and call tick() every tickEvery() ms. The rules are scripts/casino/poker.js; the cards are
 // dealt here and nobody sees anyone else's until they show down.
 //
 // Money: sitting down buys in at the click bank (game `poker`), and getting up pays the stack back as that bet's
-// payout. Whoever sits down first at an empty table picks the stakes (STAKES in scripts/poker.js); everyone after
+// payout. Whoever sits down first at an empty table picks the stakes (STAKES in scripts/casino/poker.js); everyone after
 // them buys in for the same. Players win each other's chips as well as the bots', and the house takes the rake.
 // You get up (and are paid) after the hand when you ask to, bust, reach CASH_OUT_TIMES your buy-in, time out
 // TIMEOUTS_TO_STAND hands in a row, or have sat for TIMES.maxSit (well inside the bank's 2-hour refund of open
@@ -13,7 +13,7 @@
 // on (check or fold) until the end of the hand and gets up then, unless it comes back first. When the last person
 // leaves, the hand is played out at once and everyone is paid.
 //
-// Messages from a player: { t: 'sit', buyIn }, { t: 'act', action } (scripts/poker.js cleanAction()), { t: 'leave' }
+// Messages from a player: { t: 'sit', buyIn }, { t: 'act', action } (scripts/casino/poker.js cleanAction()), { t: 'leave' }
 // (get up after this hand), { t: 'ping' }. To players: { t: 'poker' } after every change (the table from their seat,
 // who's here, how long whoever's up has left, when the next hand starts), { t: 'bank', clicks, net } when their
 // clicks change, { t: 'notice', message }, { t: 'pong' }, and { t: 'error', message } before the table closes
@@ -21,8 +21,8 @@
 import {
   POKER_PROTOCOL, SEATS, STAKES, CASH_OUT_TIMES, stakesFor, newTable, sit, startHand, act, inHand, mustLeave, view,
   cleanAction, timeoutAction, seatOf,
-} from '../scripts/poker.js';
-import { pickBot, decide, thinkTime } from '../scripts/poker-bots.js';
+} from '../scripts/casino/poker.js';
+import { pickBot, decide, thinkTime } from '../scripts/casino/poker-bots.js';
 import { CLOSE, send, refuse, flooding, parse, randomId } from './common.js';
 import { noBank } from './bank.js';
 
@@ -47,7 +47,7 @@ export class PokerTable {
   constructor(code, { bank = noBank, clock = Date.now, random = Math.random, newId = randomId } = {}) {
     Object.assign(this, { code, bank, clock, random, newId });
     this.people = [];       // { conn, id, name, busy, active, second, sent }
-    this.table = null;      // scripts/poker.js, once someone has bought in
+    this.table = null;      // scripts/casino/poker.js, once someone has bought in
     this.sits = new Map();  // seat -> { id, name, betId, at, timeouts, asked (wants to get up), gone (disconnected) }
     this.queue = [];        // { id, name, betId, at }: bought in, waiting for the next hand to sit down
     this.due = 0;           // when whoever's up acts by (a bot: when it does; a person: when they're out of time)

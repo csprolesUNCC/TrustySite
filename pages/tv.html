@@ -34,9 +34,9 @@
     <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preconnect" href="https://www.youtube-nocookie.com">
     <link rel="stylesheet" href="/styles/stylesheet.css">
-    <script>/* Item Shop theme, before the page draws (scripts/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
     <link rel="stylesheet" href="/styles/tv.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -117,10 +117,10 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { h, fmt, session, sessionExpired, announceClicks, loginHref } from '/scripts/site.js';
-        import { CHANNELS } from '/scripts/tv-lineup.js';
-        import { buildSchedule, onAir, upNext, WATCH_REWARD } from '/scripts/tv-schedule.js';
-        import { dayOf } from '/scripts/milestones.js';
+        import { h, fmt, session, sessionExpired, announceClicks, loginHref } from '/scripts/core/site.js';
+        import { CHANNELS } from '/scripts/media/tv-lineup.js';
+        import { buildSchedule, onAir, upNext, WATCH_REWARD } from '/scripts/media/tv-schedule.js';
+        import { dayOf } from '/scripts/rewards/milestones.js';
 
         const $ = (id) => document.getElementById(id);
         const tv = $('tv');
@@ -285,7 +285,7 @@
             if (!show || show.live || !(real > 0) || warned.has(show.id)) return;
             if (Math.abs(real - show.seconds) > 2) {
                 warned.add(show.id);
-                console.warn(`Trusty TV: "${show.title || show.id}" is ${length(real)} long, but the lineup says ${length(show.seconds)}. Fix it in scripts/tv-lineup.js to keep the schedule right.`);
+                console.warn(`Trusty TV: "${show.title || show.id}" is ${length(real)} long, but the lineup says ${length(show.seconds)}. Fix it in scripts/media/tv-lineup.js to keep the schedule right.`);
             }
         }
 

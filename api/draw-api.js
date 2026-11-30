@@ -5,7 +5,7 @@ import { decodePngDataUrl } from '../utils/png.js';
 import { reportDrawing } from '../utils/moderation.js';
 import { recordWeekly } from '../utils/weekly.js';
 import { boardBefore, notifyPassed } from '../utils/notifications.js';
-import { gradeDrawing, GRADER_VERSION } from '../scripts/draw-grader.js';
+import { gradeDrawing, GRADER_VERSION } from '../scripts/games/draw-grader.js';
 
 // Drawings are shown to every visitor, so only accept a real PNG data URL of sane size.
 const PNG_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;

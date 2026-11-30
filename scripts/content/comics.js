@@ -1,6 +1,6 @@
 // Full-screen comic reader. Season pages list episodes as cards with data-episode / data-pages;
 // this turns them into a reader with deep links (#ep-2), back-button support and keyboard nav.
-import { h } from '/scripts/site.js';
+import { h } from '/scripts/core/site.js';
 
 export function mountSeason(root = document.querySelector('[data-comic]')) {
   if (!root) return;

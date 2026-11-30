@@ -33,9 +33,9 @@
     <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles/stylesheet.css">
-    <script>/* Item Shop theme, before the page draws (scripts/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
     <link rel="stylesheet" href="/styles/daily.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -90,7 +90,7 @@
                     <h2 class="panel-title" id="quests-title">Daily Quests</h2>
                     <p class="muted">Three new jobs every midnight Eastern, the same for everyone: 150 clicks for each one, and 300 more for doing all three.</p>
                 </div>
-                <!-- Filled in by scripts/quests-panel.js -->
+                <!-- Filled in by scripts/rewards/quests-panel.js -->
                 <div class="quests-body" id="quests"></div>
             </div>
         </section>
@@ -116,13 +116,13 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { mountQuests } from '/scripts/quests-panel.js';
+        import { mountQuests } from '/scripts/rewards/quests-panel.js';
         mountQuests(document.getElementById('quests'));
     </script>
     <script type="module">
-        import { h, fmt, toast, session, sessionReady, sessionExpired, loginHref, profileHref, announceClicks, styleName } from '/scripts/site.js';
-        import { dayOf, dayBefore } from '/scripts/milestones.js';
-        import { GAMES, BOARD_KEYS, BOARD_NAMES, EMOJI, parseShare, describe, detail, rankOf, places, dayAfter, isDay } from '/scripts/daily-games.js';
+        import { h, fmt, toast, session, sessionReady, sessionExpired, loginHref, profileHref, announceClicks, styleName } from '/scripts/core/site.js';
+        import { dayOf, dayBefore } from '/scripts/rewards/milestones.js';
+        import { GAMES, BOARD_KEYS, BOARD_NAMES, EMOJI, parseShare, describe, detail, rankOf, places, dayAfter, isDay } from '/scripts/games/daily-games.js';
 
         // Everything comes from utils/daily.js (?action=daily on api/leaderboard.js). Names and results come from
         // other players, so they're only ever set as text.

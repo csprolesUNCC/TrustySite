@@ -4,9 +4,9 @@ import { authenticateUser, isAdmin } from './auth.js';
 import { currentAccount } from './rename.js';
 import { cachePublic } from './cache.js';
 import { notify } from './notifications.js';
-import { WEEKLY_BOARDS, PLACES, DEFAULT_SETTINGS, cleanSettings, winnersOf, weekOf, weekBefore, weekEnds } from '../scripts/weekly.js';
+import { WEEKLY_BOARDS, PLACES, DEFAULT_SETTINGS, cleanSettings, winnersOf, weekOf, weekBefore, weekEnds } from '../scripts/games/weekly.js';
 
-// Weekly leaderboards (rules in scripts/weekly.js), served from api/leaderboard.js as ?action=weekly so they don't
+// Weekly leaderboards (rules in scripts/games/weekly.js), served from api/leaderboard.js as ?action=weekly so they don't
 // take up another Vercel function.
 //   GET: this week's boards, the same for everyone (CDN-cached like the other boards, &fresh=1 skips it):
 //     { week, ends, settings, boards: { [game]: { players, entries: [{ name, score }], last } } }, where `last` is

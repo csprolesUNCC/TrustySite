@@ -168,7 +168,7 @@ export function bestFive(cards) {
 
 /* ---------- The table ---------- */
 
-// seats: SEATS places, each null or { id, name, bot (a style from scripts/poker-bots.js, or null for a person),
+// seats: SEATS places, each null or { id, name, bot (a style from scripts/casino/poker-bots.js, or null for a person),
 // stack, leaving (gets up after this hand) }.
 export function newTable(buyIn) {
   const s = stakesFor(buyIn);

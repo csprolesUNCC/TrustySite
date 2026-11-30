@@ -3,13 +3,13 @@ import { isHouse } from './house.js';
 import { connectToDatabase } from './db.js';
 import connectToUsersDatabase from './connect.js';
 import { authenticateUser, isAdmin, setAuthCookie, tokenRevoked } from './auth.js';
-import { usernameProblem, RENAME_DAYS } from '../scripts/username.js';
+import { usernameProblem, RENAME_DAYS } from '../scripts/core/username.js';
 
 // Changing your username (the Change username button on your own profile, pages/profile.html), served from
 // api/leaderboard.js as ?action=rename so it doesn't take up another Vercel function.
 //   POST { username }: renames the logged-in account, at most once every RENAME_DAYS days. Answers
 //     { username, nextRename } and sets a login cookie with the new name.
-// The new name has to follow the sign-up rules (scripts/username.js) and can't be anyone else's, capitals
+// The new name has to follow the sign-up rules (scripts/core/username.js) and can't be anyone else's, capitals
 // aside. ADMINS (utils/auth.js) go by name, so admin accounts can't be renamed and nobody can take an admin's
 // name. The account keeps its old names in `pastUsernames`.
 // The game collections keep a copy of each player's name (NAME_COPIES) for the boards, so a rename copies the

@@ -9,8 +9,8 @@
 //   wss://<this worker>/poker/<CODE>?v=<POKER_PROTOCOL>&ticket=<ticket>[&make=1]  Trusty Poker
 //   wss://<this worker>/lobby?v=<LOBBY_PROTOCOL>&at=<site|casino>                 everyone (realtime/lobby.js)
 // Deploy with `npm run deploy` in this folder (see "Trusty Fever online" in CLAUDE.md for the whole setup). The
-// deploy bundles its own copy of the game files it imports (scripts/fever-engine.js, scripts/fever-net.js,
-// scripts/blackjack.js, scripts/craps.js, scripts/poker.js, scripts/poker-bots.js, scripts/casino-feed.js), so deploy again whenever those or this folder change.
+// deploy bundles its own copy of the game files it imports (scripts/games/fever-engine.js, scripts/games/fever-net.js,
+// scripts/casino/blackjack.js, scripts/casino/craps.js, scripts/casino/poker.js, scripts/casino/poker-bots.js, scripts/casino/casino-feed.js), so deploy again whenever those or this folder change.
 import { Room, ROOM_CODE, versionProblem as feverVersion } from './room.js';
 import { Table, versionProblem as tableVersion } from './table.js';
 import { CrapsTable as Craps, versionProblem as crapsVersion } from './craps-table.js';

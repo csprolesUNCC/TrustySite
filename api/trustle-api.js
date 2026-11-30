@@ -1,12 +1,12 @@
 import { connectToDatabase } from '../utils/db.js';
 import { authenticateUser } from '../utils/auth.js';
 import { boost } from '../utils/events.js';
-import { MAX_GUESSES, puzzleNumber, cleanGame, outcome, mergeGame, sameGame, rewardFor, rewardable } from '../scripts/trustle.js';
+import { MAX_GUESSES, puzzleNumber, cleanGame, outcome, mergeGame, sameGame, rewardFor, rewardable } from '../scripts/games/trustle.js';
 
 // Keeps a logged-in player's Trustle history so it follows them between devices, and pays the clicks a
 // finished game earns.
 // POST { games: { [puzzle number]: game } } merges those games into the account (the same way the page
-// merges them, see scripts/trustle.js), pays for any finished game that's owed (payRewards) and answers with
+// merges them, see scripts/games/trustle.js), pays for any finished game that's owed (payRewards) and answers with
 // the account's whole history and its Trustle clicks: { games, rewards, added, clicks }. Sending {} just
 // fetches it.
 // GET ?n=<puzzle number> is "how everyone else did": counted from the same histories, so nothing extra is

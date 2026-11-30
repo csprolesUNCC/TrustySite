@@ -3,9 +3,9 @@
 // everyone starts with `startingClicks` (the pretend API's header clicker says 12,345 too).
 
 import { LIMITS, GAMES, maxPayout, windfallOf, limitsFor, limitBasis } from '../utils/bank-rules.js';
-import { bigWin } from '../scripts/casino-feed.js';
+import { bigWin } from '../scripts/casino/casino-feed.js';
 
-// onWins(list): big wins as they're paid (scripts/casino-feed.js), as the real bank tells the lobby. Accounts
+// onWins(list): big wins as they're paid (scripts/casino/casino-feed.js), as the real bank tells the lobby. Accounts
 // are "mock-<name>" on the dev server, so that's where the name comes from.
 export function mockBank({ startingClicks = 12345, delay = 5, onWins = () => {}, nameOf = (id) => String(id).replace(/^mock-/, '') } = {}) {
   const accounts = new Map();

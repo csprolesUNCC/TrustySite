@@ -33,9 +33,9 @@
     <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles/stylesheet.css">
-    <script>/* Item Shop theme, before the page draws (scripts/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
     <link rel="stylesheet" href="/styles/games.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -216,16 +216,16 @@
 
 
     <script type="module">
-        import { h, fmt, toast, session, sessionReady, onSession, sessionExpired, loginHref, announceBalance } from '/scripts/site.js';
-        import { isForeignKey, isActivationKey, mute, sound, bindMuteButton } from '/scripts/game-kit.js';
-        import { MACHINE, BONUS, JACKPOT, BETS, CHIPS, isStops, symbolAt, lineOf, scattersAt, tierOf, rtp } from '/scripts/slots.js';
+        import { h, fmt, toast, session, sessionReady, onSession, sessionExpired, loginHref, announceBalance } from '/scripts/core/site.js';
+        import { isForeignKey, isActivationKey, mute, sound, bindMuteButton } from '/scripts/games/game-kit.js';
+        import { MACHINE, BONUS, JACKPOT, BETS, CHIPS, isStops, symbolAt, lineOf, scattersAt, tierOf, rtp } from '/scripts/casino/slots.js';
 
         // Every spin is for your real site clicks. The site's API (?action=slots, utils/solo-slots.js) takes the
         // bet, decides where the reels stop (and, when a spin wins the Golden Horse bonus, every free spin with
         // it) and pays out, all on the server where nobody can rig it. This page only picks a bet and puts on the
         // show: the reels, the lights, the coins, the full-screen scenes for big wins, the Grand Jackpot's pot
         // (which every player's spins build up, and the server alone decides who wins), and in the bonus the
-        // characters and the voice. The machine, its bonus and what they pay are scripts/slots.js.
+        // characters and the voice. The machine, its bonus and what they pay are scripts/casino/slots.js.
 
         const API = '/api/leaderboard?action=slots';
         const SPIN_MS = 750; // the reels spin at least this long before the first one stops
@@ -1260,7 +1260,7 @@
             }
         }
 
-        /* ---------- Share a big win (scripts/share-card.js) ---------- */
+        /* ---------- Share a big win (scripts/core/share-card.js) ---------- */
 
         let brag = null;
         function offerShare(win) {
@@ -1269,7 +1269,7 @@
         }
         $('share-win').addEventListener('click', async () => {
             if (!brag) return;
-            const { openShareCard } = await import('/scripts/share-card.js');
+            const { openShareCard } = await import('/scripts/core/share-card.js');
             openShareCard({
                 eyebrow: 'Trusty Slots',
                 title: brag.title,
@@ -1332,7 +1332,7 @@
             render();
         });
 
-        // What the bonus pays on average, worked out from its reels (scripts/slots.js), so it's never out of date.
+        // What the bonus pays on average, worked out from its reels (scripts/casino/slots.js), so it's never out of date.
         const odds = rtp();
         $('grand-how').textContent = `${Math.round(JACKPOT.rate * 100)}% of every bet, yours and everyone else’s, goes into the Grand Jackpot, and any spin can win the whole pot, whatever the reels show. The bigger the bet, the better the chance: about 1 in ${fmt(JACKPOT.odds)} at ${BETS.max} clicks. It starts again from ${fmt(JACKPOT.seed)} and tops out at ${fmt(JACKPOT.max)}.`;
         $('bonus-how').textContent = `A gold tile showing on all three reels, on any row, wins ${BONUS.spins} free spins on the Golden Horse. They pay about ${Math.round(odds.bonusPays)} times your bet on average.`;

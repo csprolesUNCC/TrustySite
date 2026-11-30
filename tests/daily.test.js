@@ -1,4 +1,4 @@
-// The Daily Games board (scripts/daily-games.js, utils/daily.js): reading share text, the checks that turn away
+// The Daily Games board (scripts/games/daily-games.js, utils/daily.js): reading share text, the checks that turn away
 // made-up grids and old puzzles, ranking, flags, stats, and the API's input checks before any database.
 import './setup-env.js';
 import { test } from 'node:test';
@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import jwt from 'jsonwebtoken';
 import {
   GAMES, KRILLION, RNGDLE, detail, parseShare, dayOfPuzzle, puzzleOn, postableDays, rankOf, describe, places, flagsFor, statsFor, cleanResult, krillionScore,
-} from '../scripts/daily-games.js';
+} from '../scripts/games/daily-games.js';
 import daily from '../utils/daily.js';
 
 const TODAY = '2026-11-23';

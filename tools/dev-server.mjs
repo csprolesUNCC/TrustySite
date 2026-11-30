@@ -21,22 +21,22 @@ import { play as soloPlay, cleanMove, memoryGames, defaults as soloDefaults } fr
 import { play as crapsPlay, cleanMove as crapsMove } from '../utils/solo-craps-game.js';
 import { play as slotsPlay, cleanMove as slotsMove } from '../utils/solo-slots-game.js';
 import { play as pokerPlay, cleanMove as pokerMove } from '../utils/solo-poker-game.js';
-import { MACHINE as SLOT_MACHINE } from '../scripts/slots.js';
+import { MACHINE as SLOT_MACHINE } from '../scripts/casino/slots.js';
 import { memoryJackpot } from '../utils/slots-jackpot.js';
-import { puzzleNumber, cleanGame, rewardFor, rewardable } from '../scripts/trustle.js';
-import { dayOf, dailyClaim, dailyStatus, CLICKER, CLICKER_LAST, pressPays, pressesToday } from '../scripts/milestones.js';
-import { WATCH_REWARD } from '../scripts/tv-schedule.js';
-import { GAME_REWARDS, payable } from '../scripts/game-rewards.js';
+import { puzzleNumber, cleanGame, rewardFor, rewardable } from '../scripts/games/trustle.js';
+import { dayOf, dailyClaim, dailyStatus, CLICKER, CLICKER_LAST, pressPays, pressesToday } from '../scripts/rewards/milestones.js';
+import { WATCH_REWARD } from '../scripts/media/tv-schedule.js';
+import { GAME_REWARDS, payable } from '../scripts/games/game-rewards.js';
 import { isHouse } from '../utils/house.js';
-import { GAME_KEYS, POST_REWARD, parseShare, puzzleOn, rankOf, flagsFor } from '../scripts/daily-games.js';
-import { puzzleWord } from '../scripts/trustle.js';
-import { ITEMS, cleanOrder, equippedOf, nameStyleOf, ownedSet, isFree, goalsOf, unlocked, needText } from '../scripts/shop.js';
-import { cleanEvent, boostFor } from '../scripts/events.js';
-import { QUEST_REWARD, ALL_BONUS, factsOf, paidToday, questStatus, toClaim } from '../scripts/quests.js';
-import { GOLDEN, TOKEN, decide as goldenDecide, prize as goldenPrize } from '../scripts/golden.js';
-import { WEEKLY_BOARDS, DEFAULT_SETTINGS as WEEKLY_DEFAULTS, cleanSettings as cleanWeekly, weekOf, weekBefore, weekEnds, winnersOf } from '../scripts/weekly.js';
-import { TRANSFER, cleanTransfer, sendableAt, sendLeft } from '../scripts/transfer.js';
-import { NOTES } from '../scripts/notifications.js';
+import { GAME_KEYS, POST_REWARD, parseShare, puzzleOn, rankOf, flagsFor } from '../scripts/games/daily-games.js';
+import { puzzleWord } from '../scripts/games/trustle.js';
+import { ITEMS, cleanOrder, equippedOf, nameStyleOf, ownedSet, isFree, goalsOf, unlocked, needText } from '../scripts/rewards/shop.js';
+import { cleanEvent, boostFor } from '../scripts/rewards/events.js';
+import { QUEST_REWARD, ALL_BONUS, factsOf, paidToday, questStatus, toClaim } from '../scripts/rewards/quests.js';
+import { GOLDEN, TOKEN, decide as goldenDecide, prize as goldenPrize } from '../scripts/rewards/golden.js';
+import { WEEKLY_BOARDS, DEFAULT_SETTINGS as WEEKLY_DEFAULTS, cleanSettings as cleanWeekly, weekOf, weekBefore, weekEnds, winnersOf } from '../scripts/games/weekly.js';
+import { TRANSFER, cleanTransfer, sendableAt, sendLeft } from '../scripts/rewards/transfer.js';
+import { NOTES } from '../scripts/core/notifications.js';
 import { randomBytes } from 'node:crypto';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -116,7 +116,7 @@ function trustleSync(userId, body) {
 }
 
 // The Daily Games board (utils/daily.js), kept in memory and started with a few made-up results for today, read
-// by the real parser (scripts/daily-games.js) so the samples are checked like anyone's paste.
+// by the real parser (scripts/games/daily-games.js) so the samples are checked like anyone's paste.
 const dailyScores = [];
 let dailyId = 0;
 function dailyPost(name, text) {

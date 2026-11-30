@@ -14,9 +14,9 @@
     <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles/stylesheet.css">
-    <script>/* Item Shop theme, before the page draws (scripts/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
     <link rel="stylesheet" href="/styles/admin.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -172,13 +172,13 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { h, fmt, toast, sessionReady, sessionExpired, loginHref, profileHref, eventChanged } from '/scripts/site.js';
-        import { openDrawing, BOARDS, fetchWeekly } from '/scripts/leaderboard.js';
-        import { BOARD_NAMES, describe } from '/scripts/daily-games.js';
-        import { BOOSTS, BOOST_KEYS, TIMES, MAX_DAYS, cleanEvent, boostLine, whenLine, isOn, daysIn } from '/scripts/events.js';
-        import { dayOf } from '/scripts/milestones.js';
-        import { WEEKLY_BOARDS, PLACES, MAX_PRIZE, MAX_MIN_PLAYERS, cleanSettings, prizeLine, weekLine, dateLine } from '/scripts/weekly.js';
-        import { TRANSFER } from '/scripts/transfer.js';
+        import { h, fmt, toast, sessionReady, sessionExpired, loginHref, profileHref, eventChanged } from '/scripts/core/site.js';
+        import { openDrawing, BOARDS, fetchWeekly } from '/scripts/games/leaderboard.js';
+        import { BOARD_NAMES, describe } from '/scripts/games/daily-games.js';
+        import { BOOSTS, BOOST_KEYS, TIMES, MAX_DAYS, cleanEvent, boostLine, whenLine, isOn, daysIn } from '/scripts/rewards/events.js';
+        import { dayOf } from '/scripts/rewards/milestones.js';
+        import { WEEKLY_BOARDS, PLACES, MAX_PRIZE, MAX_MIN_PLAYERS, cleanSettings, prizeLine, weekLine, dateLine } from '/scripts/games/weekly.js';
+        import { TRANSFER } from '/scripts/rewards/transfer.js';
 
         // Everything here comes from utils/moderation.js (?action=admin on api/leaderboard.js), which checks
         // that you're an admin on every request. Names come from other users, so they're only ever set as text.
@@ -451,7 +451,7 @@
 
         /* ---------- Events ---------- */
 
-        // Events and boosts (scripts/events.js), from utils/events.js (?action=event on api/leaderboard.js, which
+        // Events and boosts (scripts/rewards/events.js), from utils/events.js (?action=event on api/leaderboard.js, which
         // checks you're an admin when you save). Loaded past the CDN, so a change shows here at once.
         const EVENT_API = '/api/leaderboard?action=event';
         const plusDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
@@ -556,7 +556,7 @@
 
         /* ---------- Weekly ---------- */
 
-        // The weekly boards and their prizes (scripts/weekly.js), from utils/weekly.js (?action=weekly on
+        // The weekly boards and their prizes (scripts/games/weekly.js), from utils/weekly.js (?action=weekly on
         // api/leaderboard.js, which checks you're an admin for &admin=1 and every POST).
         const WEEKLY_API = '/api/leaderboard?action=weekly';
         const prizeInputs = Array.from({ length: PLACES }, (_, i) => $(`weekly-prize-${i + 1}`));

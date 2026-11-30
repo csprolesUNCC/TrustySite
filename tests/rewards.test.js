@@ -1,11 +1,11 @@
 // The clicks the site hands out for playing and watching, and the notes on the pages that say how many: Flappy's,
-// Trustis's and Snake's (scripts/game-rewards.js), and Trusty TV's and Trusty Radio's (WATCH_REWARD in
-// scripts/tv-schedule.js). The daily caps keep made-up scores and scripted watching small, so they stay small.
+// Trustis's and Snake's (scripts/games/game-rewards.js), and Trusty TV's and Trusty Radio's (WATCH_REWARD in
+// scripts/media/tv-schedule.js). The daily caps keep made-up scores and scripted watching small, so they stay small.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { GAME_REWARDS, rewardFor, payable } from '../scripts/game-rewards.js';
-import { WATCH_REWARD } from '../scripts/tv-schedule.js';
+import { GAME_REWARDS, rewardFor, payable } from '../scripts/games/game-rewards.js';
+import { WATCH_REWARD } from '../scripts/media/tv-schedule.js';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => fs.readFileSync(new URL(path, root), 'utf8');

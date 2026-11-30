@@ -1,13 +1,13 @@
-// Trusty Fever online: the step protocol (scripts/fever-net.js), the room (realtime/room.js), tickets
+// Trusty Fever online: the step protocol (scripts/games/fever-net.js), the room (realtime/room.js), tickets
 // (utils/fever-ticket.js) and the ?action=fever endpoint (utils/fever-online.js).
 import './setup-env.js'; // first, before anything that reads process.env
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatch } from '../scripts/fever-engine.js';
-import { createEncoder, createMirror, applyStep } from '../scripts/fever-net.js';
+import { createMatch } from '../scripts/games/fever-engine.js';
+import { createEncoder, createMirror, applyStep } from '../scripts/games/fever-net.js';
 import { Room, cleanSetup, versionProblem, CLOSE, IDLE_MS, MAX_PEOPLE, ROOM_CODE, CODE_LETTERS } from '../realtime/room.js';
 import { mockBank } from '../tools/mock-bank.mjs';
-import { PROTOCOL } from '../scripts/fever-net.js';
+import { PROTOCOL } from '../scripts/games/fever-net.js';
 import { signTicket, verifyTicket, TICKET_SECONDS } from '../utils/fever-ticket.js';
 import feverOnline from '../utils/fever-online.js';
 import jwt from 'jsonwebtoken';

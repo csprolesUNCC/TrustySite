@@ -1,10 +1,10 @@
 import { connectToDatabase } from './db.js';
 import { authenticateUser, isAdmin } from './auth.js';
 import { currentAccount } from './rename.js';
-import { dayOf } from '../scripts/milestones.js';
-import { cleanEvent, boostFor } from '../scripts/events.js';
+import { dayOf } from '../scripts/rewards/milestones.js';
+import { cleanEvent, boostFor } from '../scripts/rewards/events.js';
 
-// Events and boosts (rules in scripts/events.js), served from api/leaderboard.js as ?action=event so it doesn't
+// Events and boosts (rules in scripts/rewards/events.js), served from api/leaderboard.js as ?action=event so it doesn't
 // take up another Vercel function.
 //   GET: the event that's on or coming up, { event: { name, text, boosts, times, from, to } | null }. The same for
 //     everyone, so Vercel's CDN keeps it for a minute; &fresh=1 skips the CDN (admins load it that way).
@@ -33,7 +33,7 @@ export async function currentEvent() {
     return event;
 }
 
-// What reward `key` (BOOSTS in scripts/events.js) is multiplied by right now. A problem reading the event never
+// What reward `key` (BOOSTS in scripts/rewards/events.js) is multiplied by right now. A problem reading the event never
 // stops a reward: it just isn't boosted.
 export async function boost(key) {
     try {

@@ -1,11 +1,11 @@
-// The page's side of Golden Trusties (rules in scripts/golden.js, the server's side in utils/golden.js): asks
+// The page's side of Golden Trusties (rules in scripts/rewards/golden.js, the server's side in utils/golden.js): asks
 // GET /api/clicks?action=golden whether one is out, waits as long as the answer says before asking again (only
 // while the tab is being looked at), and when one is out shows him somewhere on the screen for a few seconds.
-// Catching him sends his token back, and the header clicker counts the bonus. scripts/site.js loads this for
+// Catching him sends his token back, and the header clicker counts the bonus. scripts/core/site.js loads this for
 // logged-in players on every page but the games (a pop-up mid-game would cost someone their run) and the account
 // pages.
-import { h, fmt, session, sessionExpired, announceClicks } from '/scripts/site.js';
-import { GOLDEN } from '/scripts/golden.js';
+import { h, fmt, session, sessionExpired, announceClicks } from '/scripts/core/site.js';
+import { GOLDEN } from '/scripts/rewards/golden.js';
 
 const API = '/api/clicks?action=golden';
 const FACE = '/images/icons/mobile-icon-96.webp';

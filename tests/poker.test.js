@@ -1,11 +1,11 @@
-// Trusty Poker's rules (scripts/poker.js) and bots (scripts/poker-bots.js), with rigged decks and a seeded random.
+// Trusty Poker's rules (scripts/casino/poker.js) and bots (scripts/casino/poker-bots.js), with rigged decks and a seeded random.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SEATS, STAKES, CASH_OUT_TIMES, MAX_RETURN, RAKE, evaluate, describeScore, bestFive, newTable, sit, startHand, act,
   legal, potsOf, mustLeave, view, cleanAction, inHand, freeSeats,
-} from '../scripts/poker.js';
-import { STYLES, ROSTER, chen, equity, decide, pickBot } from '../scripts/poker-bots.js';
+} from '../scripts/casino/poker.js';
+import { STYLES, ROSTER, chen, equity, decide, pickBot } from '../scripts/casino/poker-bots.js';
 import { MAX_RETURN as BANK_MAX, GAMES, LIMITS } from '../utils/bank-rules.js';
 import { seeded } from './seeded.js';
 

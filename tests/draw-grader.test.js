@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gradeDrawing } from '../scripts/draw-grader.js';
-import { TRUSTY, DRAW_SIZE, BRUSH_WIDTH } from '../scripts/draw-reference.js';
+import { gradeDrawing } from '../scripts/games/draw-grader.js';
+import { TRUSTY, DRAW_SIZE, BRUSH_WIDTH } from '../scripts/games/draw-reference.js';
 
 // Draws shapes into 500x500 RGBA pixels with a round brush, the way the game's canvas would.
 function draw(shapes, { dx = 0, dy = 0, scale = 1 } = {}) {

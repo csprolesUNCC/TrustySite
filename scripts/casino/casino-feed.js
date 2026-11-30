@@ -1,6 +1,6 @@
 // The lobby: how many people are on the site right now and the casino's big wins, live. Pure, shared by the
 // click bank (utils/bank.js, which tells the lobby about a big win as it pays it), the lobby itself
-// (realtime/lobby.js on Cloudflare, tools/local-rooms.mjs on the dev server), the pages (scripts/presence.js)
+// (realtime/lobby.js on Cloudflare, tools/local-rooms.mjs on the dev server), the pages (scripts/core/presence.js)
 // and the tests.
 //
 // Messages from the lobby: { t: 'lobby', here, casino, wins } when you connect, { t: 'here', here, casino } when

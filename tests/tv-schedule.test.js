@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { videoId, toSeconds, buildSchedule, orderFor, onAir, upNext, MIN_GAP, ON_AIR_SINCE } from '../scripts/tv-schedule.js';
+import { videoId, toSeconds, buildSchedule, orderFor, onAir, upNext, MIN_GAP, ON_AIR_SINCE } from '../scripts/media/tv-schedule.js';
 
 test('videoId() reads every kind of YouTube link', () => {
   const id = 'RVlvK8WCnJs';

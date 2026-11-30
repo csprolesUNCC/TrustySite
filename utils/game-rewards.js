@@ -1,9 +1,9 @@
 import { connectToDatabase } from './db.js';
-import { GAME_REWARDS, payable } from '../scripts/game-rewards.js';
-import { dayOf } from '../scripts/milestones.js';
+import { GAME_REWARDS, payable } from '../scripts/games/game-rewards.js';
+import { dayOf } from '../scripts/rewards/milestones.js';
 import { boost } from './events.js';
 
-// Pays the clicks for a finished Flappy Trusty, Trustis or Trusty Snake game (rules in scripts/game-rewards.js),
+// Pays the clicks for a finished Flappy Trusty, Trustis or Trusty Snake game (rules in scripts/games/game-rewards.js),
 // called by each game's score POST once it has checked the score. What each game has paid today is counted in
 // `gameDaily.<game>` ({ day, clicks }) on the account's `click_game` document, and the update only goes in if
 // that count is still what was read, so two tabs or a retried request can't go past the cap.

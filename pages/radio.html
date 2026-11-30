@@ -34,10 +34,10 @@
     <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preconnect" href="https://www.youtube-nocookie.com">
     <link rel="stylesheet" href="/styles/stylesheet.css">
-    <script>/* Item Shop theme, before the page draws (scripts/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
     <link rel="stylesheet" href="/styles/tv.css">
     <link rel="stylesheet" href="/styles/radio.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -121,10 +121,10 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { h, fmt, session, sessionExpired, announceClicks, loginHref } from '/scripts/site.js';
-        import { STATIONS, BAND } from '/scripts/radio-lineup.js';
-        import { buildSchedule, onAir, upNext, WATCH_REWARD } from '/scripts/tv-schedule.js';
-        import { dayOf } from '/scripts/milestones.js';
+        import { h, fmt, session, sessionExpired, announceClicks, loginHref } from '/scripts/core/site.js';
+        import { STATIONS, BAND } from '/scripts/media/radio-lineup.js';
+        import { buildSchedule, onAir, upNext, WATCH_REWARD } from '/scripts/media/tv-schedule.js';
+        import { dayOf } from '/scripts/rewards/milestones.js';
 
         const $ = (id) => document.getElementById(id);
         const radio = $('radio');
@@ -312,7 +312,7 @@
             if (!show || !(real > 0) || warned.has(show.id)) return;
             if (Math.abs(real - show.seconds) > 2) {
                 warned.add(show.id);
-                console.warn(`Trusty Radio: "${show.title || show.id}" is ${length(real)} long, but its lineup says ${length(show.seconds)}. Fix it in the lineup (scripts/radio-lineup.js) to keep the schedule right.`);
+                console.warn(`Trusty Radio: "${show.title || show.id}" is ${length(real)} long, but its lineup says ${length(show.seconds)}. Fix it in the lineup (scripts/media/radio-lineup.js) to keep the schedule right.`);
             }
         }
 

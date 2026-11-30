@@ -1,9 +1,9 @@
-// The Daily Quests panel (rules in scripts/quests.js, the API in utils/quests.js), on the home page and Daily
+// The Daily Quests panel (rules in scripts/rewards/quests.js, the API in utils/quests.js), on the home page and Daily
 // Games. Today's quests come from the date, so they show at once for everyone; logged in, the API says how far
 // along each one is, and the Collect button pays the ones that are done.
-import { h, fmt, session, sessionReady, sessionExpired, loginHref, announceClicks, onSession } from '/scripts/site.js';
-import { dayOf } from '/scripts/milestones.js';
-import { questsFor, amountText, QUEST_REWARD, ALL_BONUS } from '/scripts/quests.js';
+import { h, fmt, session, sessionReady, sessionExpired, loginHref, announceClicks, onSession } from '/scripts/core/site.js';
+import { dayOf } from '/scripts/rewards/milestones.js';
+import { questsFor, amountText, QUEST_REWARD, ALL_BONUS } from '/scripts/rewards/quests.js';
 
 const API = '/api/leaderboard?action=quests';
 const REFRESH_MS = 2500; // after a click on the header clicker, when the clicker quest might have moved

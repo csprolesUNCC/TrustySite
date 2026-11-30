@@ -1,5 +1,5 @@
 import { MongoClient } from 'mongodb';
-import { NOTES } from '../scripts/notifications.js';
+import { NOTES } from '../scripts/core/notifications.js';
 
 const uri = process.env.MONGODB_URI; 
 const client = new MongoClient(uri);

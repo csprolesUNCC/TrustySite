@@ -1,7 +1,7 @@
 // One Trusty Craps table online: up to six people bet their site clicks on the same dice. Like realtime/table.js it
 // knows nothing about where it runs: realtime/worker.js (one Durable Object per table code) and
 // tools/local-rooms.mjs hand it connections and a click bank (realtime/bank.js), and call tick() every
-// tickEvery() ms. The rules are scripts/craps.js; the dice are rolled here.
+// tickEvery() ms. The rules are scripts/casino/craps.js; the dice are rolled here.
 //
 // Everyone shares the dice and the point; each player has their own bets. One player is the shooter: they roll
 // (at most once every TIMES.settle, so everyone sees the last roll first), and when they seven out the dice pass
@@ -15,7 +15,7 @@
 // the last roll and what it did to your bets, and how long until the dice roll themselves), { t: 'bank', clicks,
 // net } when their clicks change, { t: 'notice', message } when a bet didn't go down, { t: 'pong' }, and
 // { t: 'error', message } before the table closes their connection.
-import { BETS, SPOTS, CRAPS_PROTOCOL, cleanBets, betProblem, roll, nextPoint } from '../scripts/craps.js';
+import { BETS, SPOTS, CRAPS_PROTOCOL, cleanBets, betProblem, roll, nextPoint } from '../scripts/casino/craps.js';
 import { CLOSE, send, refuse, flooding, parse, randomId } from './common.js';
 import { noBank } from './bank.js';
 

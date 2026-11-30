@@ -1,9 +1,9 @@
 import { connectToDatabase } from './db.js';
 import { authenticateUser } from './auth.js';
 import { LIMITS, STALE_MS, GAMES, isBetId, signedOp, maxPayout, windfallOf, limitsFor, limitBasis } from './bank-rules.js';
-import { bigWin } from '../scripts/casino-feed.js';
+import { bigWin } from '../scripts/casino/casino-feed.js';
 import { announceWins } from './lobby-feed.js';
-import { transferBasis } from '../scripts/transfer.js';
+import { transferBasis } from '../scripts/rewards/transfer.js';
 
 // The click bank: betting site clicks at Trusty Blackjack (on your own and at the online tables), Trusty Craps,
 // Trusty Slots, Trusty Poker (a buy-in is one bet; the stack is its payout) and on online Trusty Fever games,
@@ -17,7 +17,7 @@ import { transferBasis } from '../scripts/transfer.js';
 //   POST { payload, sig }: only from the room server (realtime/), which signs the JSON payload with FEVER_SECRET
 //     (utils/fever-ticket.js), so nobody else can move clicks. The payload has `ts` (refused when over a
 //     minute old) and an `op`:
-//   Big wins (scripts/casino-feed.js) are told to the casino's live feed as they're paid (utils/lobby-feed.js).
+//   Big wins (scripts/casino/casino-feed.js) are told to the casino's live feed as they're paid (utils/lobby-feed.js).
 //     stake { userId, betId, amount, game }: takes a bet off the player's clicks, within the limits.
 //     settle { bets: [{ userId, betId, payout }] }: pays bets out (0 for a lost one), once each.
 //     pot { potId, stakes: [{ userId, betId }], winners: [userId] }: a Trusty Fever pot. The bank adds up what it
@@ -104,7 +104,7 @@ async function close(col, userId, betId, bet, payout, now, windfall = 0) {
         'bank.net': (bet.day === today ? payout : payout - bet.amount) - windfall,
         [`bank.stats.${bet.game}.${monthOf(now)}`]: payout - bet.amount,
         // Every click ever lost on a bet, per game, which unlocks the Item Shop's High Roller (goalsOf() in
-        // scripts/shop.js). Unlike the stats, a win never takes it back off.
+        // scripts/rewards/shop.js). Unlike the stats, a win never takes it back off.
         ...(lost ? { [`bank.lost.${bet.game}`]: lost } : {}),
       },
     },
