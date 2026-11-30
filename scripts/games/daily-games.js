@@ -10,7 +10,7 @@
 // the same for any result, so a made-up perfect grid earns no more than an honest bad one: never make the
 // reward depend on the score, since anyone can type a perfect grid.
 
-import { dayOf, dayBefore } from './milestones.js';
+import { dayOf, dayBefore } from '../rewards/milestones.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const dayNumber = (day) => Math.round(Date.parse(`${day}T00:00:00Z`) / DAY_MS);

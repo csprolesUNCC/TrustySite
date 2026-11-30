@@ -15,7 +15,7 @@ import { mongoJackpot } from './slots-jackpot.js';
 //     limits, refunded }. It also pays out a spin whose payout didn't get through.
 //   POST { do: 'spin', amount }: bets and spins (and, when the spin wins the bonus, plays every free spin too). The same answer, with `bank` only when your clicks
 //     changed, and `error` when the bank said no.
-// The rules, the machine and its bonus are scripts/slots.js; the game is utils/solo-slots-game.js.
+// The rules, the machine and its bonus are scripts/casino/slots.js; the game is utils/solo-slots-game.js.
 
 export default async function soloSlots(req, res) {
   res.setHeader('Cache-Control', 'no-store');

@@ -1,9 +1,9 @@
 import { ObjectId } from 'mongodb';
 import { connectToDatabase } from './db.js';
 import { authenticateUser } from './auth.js';
-import { NOTES, BOARD_TOP, passedOn } from '../scripts/notifications.js';
+import { NOTES, BOARD_TOP, passedOn } from '../scripts/core/notifications.js';
 
-// Notifications for the header's mail button (rules and shapes in scripts/notifications.js), served from
+// Notifications for the header's mail button (rules and shapes in scripts/core/notifications.js), served from
 // api/leaderboard.js as ?action=notifications so they don't take up another Vercel function.
 //   GET (logged in): { unread, notes }: how many haven't been seen, and the newest NOTES.shown.
 //   POST { do: 'read' } (logged in): marks them all seen (the header does it when the list is opened).
@@ -17,7 +17,7 @@ const COLLECTION = 'notifications';
 /**
  * Leaves a notification for `userId`. Never throws: a notification that didn't go in never stops what it's about.
  * @param {string} userId
- * @param {object} fields { kind, ... } (scripts/notifications.js)
+ * @param {object} fields { kind, ... } (scripts/core/notifications.js)
  * @param {import('mongodb').Db} [db]
  */
 export async function notify(userId, fields, db) {

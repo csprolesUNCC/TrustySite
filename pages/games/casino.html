@@ -33,9 +33,9 @@
     <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles/stylesheet.css">
-    <script>/* Item Shop theme, before the page draws (scripts/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
     <link rel="stylesheet" href="/styles/games.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -169,18 +169,18 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { h, fmt, toast, session, sessionReady, onSession, sessionExpired, loginHref, announceBalance, styleName } from '/scripts/site.js';
-        import { isForeignKey, isActivationKey } from '/scripts/game-kit.js';
-        import { cardValue, isNatural, describe, MAX_HANDS, BETS, REVEAL, TABLE_PROTOCOL } from '/scripts/blackjack.js';
-        import { roomsOpen, connect, newCode, roomLink, roomFromHash, bankStatus, ROOM_CODE } from '/scripts/rooms.js';
+        import { h, fmt, toast, session, sessionReady, onSession, sessionExpired, loginHref, announceBalance, styleName } from '/scripts/core/site.js';
+        import { isForeignKey, isActivationKey } from '/scripts/games/game-kit.js';
+        import { cardValue, isNatural, describe, MAX_HANDS, BETS, REVEAL, TABLE_PROTOCOL } from '/scripts/casino/blackjack.js';
+        import { roomsOpen, connect, newCode, roomLink, roomFromHash, bankStatus, ROOM_CODE } from '/scripts/games/rooms.js';
 
         // Every hand is for your real site clicks, two ways: on your own (solo), where the site's API deals each
         // move (?action=blackjack, utils/solo-blackjack.js), or at an online table with friends (realtime/table.js,
         // through the room server), which takes over the same felt and controls. Either way the cards are dealt on
-        // a server, where nobody can rig them, the rules are scripts/blackjack.js and bets go through the click
+        // a server, where nobody can rig them, the rules are scripts/casino/blackjack.js and bets go through the click
         // bank. The page only draws what it's told.
 
-        // What each kind of finished hand pays back, as a multiple of its bet (as in scripts/blackjack.js).
+        // What each kind of finished hand pays back, as a multiple of its bet (as in scripts/casino/blackjack.js).
         const PAYS = { blackjack: 2.5, win: 2, push: 1, lose: 0, bust: 0 };
         const TABLE_TAKEN = 4003; // CLOSE.taken in realtime/common.js
         const SOLO_API = '/api/leaderboard?action=blackjack';

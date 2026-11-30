@@ -1,8 +1,8 @@
 // Shared chrome (header/footer), session state, and small DOM helpers for every page.
-import { rankFor, nextRank, rankProgress, dailyBonus, dayOf, CLICKER, pressPays, pressesPaid, pressesToday, tiredness } from '/scripts/milestones.js';
-import { DEFAULTS as SHOP_DEFAULTS, itemById, cleanStyle, LETTER_FONTS, BY_LETTER } from '/scripts/shop.js';
-import { cleanEvent, isOn, boostLine, whenLine } from '/scripts/events.js';
-import { NOTES, BOARD_LABELS, BOARD_TOP, cleanNote, noteHref, agoLine, ordinal } from '/scripts/notifications.js';
+import { rankFor, nextRank, rankProgress, dailyBonus, dayOf, CLICKER, pressPays, pressesPaid, pressesToday, tiredness } from '/scripts/rewards/milestones.js';
+import { DEFAULTS as SHOP_DEFAULTS, itemById, cleanStyle, LETTER_FONTS, BY_LETTER } from '/scripts/rewards/shop.js';
+import { cleanEvent, isOn, boostLine, whenLine } from '/scripts/rewards/events.js';
+import { NOTES, BOARD_LABELS, BOARD_TOP, cleanNote, noteHref, agoLine, ordinal } from '/scripts/core/notifications.js';
 
 const LS_FLAG = 'isUserLoggedIn';
 const LS_USER = 'username';
@@ -157,7 +157,7 @@ export function loginHref() {
   return `/pages/auth/login.html?next=${encodeURIComponent(next)}`;
 }
 
-/* ---------- Item Shop: themes and name styles (scripts/shop.js) ---------- */
+/* ---------- Item Shop: themes and name styles (scripts/rewards/shop.js) ---------- */
 
 // Puts a theme on the whole site (html[data-site-theme] in styles/stylesheet.css) and remembers it for the next
 // page; null or the free Notebook takes it off. Only the player who owns a theme ever sees it.
@@ -478,7 +478,7 @@ function setupMenu(toggle, menu) {
 
 const clicksWord = (n) => `${fmt(n)} ${n === 1 ? 'click' : 'clicks'}`;
 
-// What the tooltip and notes say about Trusty being tired after `n` presses today (CLICKER in scripts/milestones.js).
+// What the tooltip and notes say about Trusty being tired after `n` presses today (CLICKER in scripts/rewards/milestones.js).
 function tiredLine(n) {
   const state = tiredness(n);
   if (state === 'done') return `Trusty’s worn out: that’s today’s ${fmt(CLICKER.max)} clicks. Clicking pays again from midnight Eastern.`;
@@ -529,14 +529,14 @@ function setupClicker(button, news) {
   let daily = null;
   let dailyDay = null;
   // Today's presses as the server last counted them ({ day, n }), and presses whose POST hasn't answered yet:
-  // together they say whether the next press pays (Trusty gets tired, CLICKER in scripts/milestones.js).
+  // together they say whether the next press pays (Trusty gets tired, CLICKER in scripts/rewards/milestones.js).
   let pressed = null;
   let pressing = 0;
   const pressedToday = () => pressesToday(pressed, dayOf());
   const render = () => {
     const count = serverCount + inFlight;
     countEl.textContent = fmt(count);
-    // The ring around Trusty fills up toward the next click rank (scripts/milestones.js).
+    // The ring around Trusty fills up toward the next click rank (scripts/rewards/milestones.js).
     face.style.setProperty('--progress', rankProgress(count).toFixed(3));
     button.title = clickerTitle(count, daily, pressedToday() + pressing);
     const ready = Boolean(daily && daily.ready);
@@ -725,7 +725,7 @@ function setupClicker(button, news) {
   document.addEventListener('trusty:session', (e) => { if (e.detail.loggedIn) load(); });
 }
 
-/* ---------- Notifications (scripts/notifications.js) ---------- */
+/* ---------- Notifications (scripts/core/notifications.js) ---------- */
 
 const NOTE_ICONS = { payment: '💸', weekly: '🏆', passed: '🏇' };
 
@@ -868,7 +868,7 @@ class TrustyFooter extends HTMLElement {
       h('h2', null, title),
       h('ul', null, links.map(([label, href]) => h('li', null, h('a', { href }, label)))));
 
-    // How many people are on the site right now (scripts/presence.js), once the page has settled.
+    // How many people are on the site right now (scripts/core/presence.js), once the page has settled.
     const here = h('span', { class: 'footer-here', hidden: true });
     const later = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
     later(() => import('./presence.js').then(({ onLobby }) => onLobby((state) => {
@@ -891,7 +891,7 @@ class TrustyFooter extends HTMLElement {
   }
 }
 
-/* ---------- Events and boosts (scripts/events.js) ---------- */
+/* ---------- Events and boosts (scripts/rewards/events.js) ---------- */
 
 // While an admin's event is on (or coming up), a banner at the top of every page says what it boosts and until
 // when. The page keeps the last event it got (trusty:event) and shows it at once, so the banner only waits for the
@@ -936,7 +936,7 @@ function setupEvent() {
     .catch(() => { /* keep showing the saved one */ });
 }
 
-/* ---------- Golden Trusties (scripts/golden-trusty.js) ---------- */
+/* ---------- Golden Trusties (scripts/rewards/golden-trusty.js) ---------- */
 
 // Logged-in players get them everywhere but the games (one popping up mid-game would cost someone their run) and
 // the account and admin pages.
@@ -944,7 +944,7 @@ const NO_GOLDEN = /^\/pages\/(games\/|auth\/|admin)/;
 function loadGolden() {
   if (!session.loggedIn || NO_GOLDEN.test(location.pathname)) return;
   const later = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
-  later(() => import('./golden-trusty.js').then(({ startGolden }) => startGolden()).catch(() => {}));
+  later(() => import('../rewards/golden-trusty.js').then(({ startGolden }) => startGolden()).catch(() => {}));
 }
 
 customElements.define('trusty-header', TrustyHeader);

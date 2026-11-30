@@ -1,5 +1,5 @@
 // Trustle's words, in the order they're played: the first one on FIRST_DAY, then one more each day at
-// midnight Eastern time (see scripts/trustle.js). After the last word the list starts over, shuffled.
+// midnight Eastern time (see scripts/games/trustle.js). After the last word the list starts over, shuffled.
 //
 // Add new words at the END. Words for days that haven't come yet can be changed or moved freely, but never
 // touch today's or earlier ones: that changes today's word, and puzzles people already played.

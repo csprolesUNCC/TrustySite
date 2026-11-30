@@ -1,11 +1,11 @@
-// The Item Shop's catalog and rules (scripts/shop.js), from CLAUDE.md's "Item Shop".
+// The Item Shop's catalog and rules (scripts/rewards/shop.js), from CLAUDE.md's "Item Shop".
 import './setup-env.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KINDS, ITEMS, DEFAULTS, TIERS, GOALS, itemById, itemsOf, tierOf, equippedOf, nameStyleOf, cleanStyle, cleanOrder, fraktur, goalsOf, unlocked, needText } from '../scripts/shop.js';
+import { KINDS, ITEMS, DEFAULTS, TIERS, GOALS, itemById, itemsOf, tierOf, equippedOf, nameStyleOf, cleanStyle, cleanOrder, fraktur, goalsOf, unlocked, needText } from '../scripts/rewards/shop.js';
 import { limitBasis } from '../utils/bank-rules.js';
 import { buy } from '../utils/shop.js';
 import { mockBank } from '../tools/mock-bank.mjs';

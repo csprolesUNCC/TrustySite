@@ -3,7 +3,7 @@
 // realtime/craps-table.js, realtime/poker-table.js) going through hiccups. pages/games/fever.html, casino.html,
 // craps.html and poker.html do the rest. Also the click bank's GET, for the
 // player's own clicks and limits (utils/bank.js).
-import { sessionExpired } from './site.js';
+import { sessionExpired } from '../core/site.js';
 import { CODE_LETTERS, ROOM_CODE } from './fever-net.js';
 
 export { ROOM_CODE };

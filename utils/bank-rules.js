@@ -5,7 +5,7 @@ import { verifyPayload } from './fever-ticket.js';
 
 export const LIMITS = { maxStake: 500, lossPerDay: 5000, winPerDay: 5000 };
 // Bigger players get a bigger daily limit (both ways), going by their clicks not counting today's bets
-// (limitBasis()), so winning or losing doesn't move it mid-day. The steps are click ranks in scripts/milestones.js:
+// (limitBasis()), so winning or losing doesn't move it mid-day. The steps are click ranks in scripts/rewards/milestones.js:
 // Stallion, Trusty's Best Friend and Triple Crown. Highest first.
 export const LIMIT_TIERS = [
   { at: 250000, perDay: 50000 },
@@ -27,11 +27,11 @@ const BET_ID = /^[0-9a-f]{16}$/;
 export const GAMES = ['blackjack', 'fever', 'craps', 'slots', 'poker'];
 const ROOM_GAMES = ['blackjack', 'fever', 'craps', 'poker']; // what the room server can bet on (Slots only spin on the site's API)
 // The most one settled bet can pay back, as a multiple of what was bet: Blackjack's insurance pays 2 to 1 (3x),
-// Craps' Any Craps 7 to 1 (8x, MAX_RETURN in scripts/craps.js), a Slots spin at most 3,254 times the bet (its
+// Craps' Any Craps 7 to 1 (8x, MAX_RETURN in scripts/casino/craps.js), a Slots spin at most 3,254 times the bet (its
 // top prize, the top prize on all 8 free spins of the bonus, and a full Grand Jackpot won on a 10-click bet:
-// MAX_RETURN in scripts/slots.js), a Poker buy-in 30 times (the stack it pays back: a seat is cashed out at 5
+// MAX_RETURN in scripts/casino/slots.js), a Poker buy-in 30 times (the stack it pays back: a seat is cashed out at 5
 // times its buy-in, so nobody starts a hand with that much, and a six-seat table holds less than 30 times it:
-// MAX_RETURN in scripts/poker.js). Anything else is a refund at most.
+// MAX_RETURN in scripts/casino/poker.js). Anything else is a refund at most.
 export const MAX_RETURN = { blackjack: 3, craps: 8, slots: 3254, poker: 30 };
 export const maxPayout = (bet) => bet.amount * (MAX_RETURN[bet.game] || 1);
 // The part of a payout that doesn't count towards the day's limit: only on a Slots bet (its Grand Jackpot), and

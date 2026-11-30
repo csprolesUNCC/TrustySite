@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
 import { decodePng, decodePngDataUrl } from '../utils/png.js';
-import { usernameProblem, passwordProblem, USERNAME_MAX, PASSWORD_MIN } from '../scripts/username.js';
+import { usernameProblem, passwordProblem, USERNAME_MAX, PASSWORD_MIN } from '../scripts/core/username.js';
 import { RESET_TOKEN, newResetToken, hashResetToken } from '../utils/reset-token.js';
 import { clientIp } from '../utils/rate-limit.js';
 

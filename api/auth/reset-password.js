@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import connectToDatabase from '../../utils/connect.js';
 import { hashResetToken, RESET_TOKEN } from '../../utils/reset-token.js';
-import { passwordProblem } from '../../scripts/username.js';
+import { passwordProblem } from '../../scripts/core/username.js';
 
 export default async (req, res) => {
     if (req.method !== 'POST') return res.status(405).json({ message: 'Method Not Allowed' });

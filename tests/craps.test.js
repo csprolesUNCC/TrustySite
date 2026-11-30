@@ -1,4 +1,4 @@
-// Trusty Craps: the rules (scripts/craps.js) and the game for clicks (utils/solo-craps-game.js), with games kept in
+// Trusty Craps: the rules (scripts/casino/craps.js) and the game for clicks (utils/solo-craps-game.js), with games kept in
 // memory and the in-memory bank from tools/mock-bank.mjs. The last test plays with the real MongoDB storage and
 // bank, so it only runs with BANK_TEST_MONGO_URI set (see tests/bank.test.js).
 import './setup-env.js'; // first, before anything that reads process.env
@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
 import { MongoClient } from 'mongodb';
-import { SPOTS, POINTS, BETS, MAX_RETURN, canBet, oddsMax, newTable, roll, winReturn, isBet } from '../scripts/craps.js';
+import { SPOTS, POINTS, BETS, MAX_RETURN, canBet, oddsMax, newTable, roll, winReturn, isBet } from '../scripts/casino/craps.js';
 import { play, cleanMove, memoryGames } from '../utils/solo-craps-game.js';
 import crapsApi from '../utils/solo-craps.js';
 import { mongoGames } from '../utils/solo-store.js';

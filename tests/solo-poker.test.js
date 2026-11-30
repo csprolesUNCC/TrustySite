@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { play, cleanMove, memoryGames, STALE_MS, HERO } from '../utils/solo-poker-game.js';
 import soloApi from '../utils/solo-poker.js';
-import { CASH_OUT_TIMES } from '../scripts/poker.js';
+import { CASH_OUT_TIMES } from '../scripts/casino/poker.js';
 import { mockBank } from '../tools/mock-bank.mjs';
 import { seeded } from './seeded.js';
 

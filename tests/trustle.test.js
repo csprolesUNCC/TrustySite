@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import {
   puzzleNumber, puzzleStart, puzzleWord, grade, letterStates, cleanGame, outcome, mergeGame, statsFrom, shareText, MAX_GUESSES,
   REWARDS, LOSS_REWARD, MULTIPLIERS, multiplierFor, rewardFor, rewardable,
-} from '../scripts/trustle.js';
-import { FIRST_DAY, WORDS, PLACES } from '../scripts/trustle-words.js';
+} from '../scripts/games/trustle.js';
+import { FIRST_DAY, WORDS, PLACES } from '../scripts/games/trustle-words.js';
 
 const root = new URL('../', import.meta.url);
 
@@ -27,7 +27,7 @@ test('each puzzle starts exactly at its own midnight, across daylight saving cha
   }
 });
 
-test('the word list follows the rules in scripts/trustle-words.js', () => {
+test('the word list follows the rules in scripts/games/trustle-words.js', () => {
   const seen = new Set();
   for (const { word, see } of WORDS) {
     assert.match(word, /^[A-Z]{3,9}$/, `${word}: 3 to 9 letters, A to Z`);

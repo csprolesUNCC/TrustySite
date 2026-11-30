@@ -1,7 +1,7 @@
 // Events and boosts: for a few days, an admin can multiply some of the site's rewards ("Double TV clicks this
 // weekend", a Thanksgiving event). Only one event at a time; it multiplies what's paid, never the daily caps, so
 // a boosted day still takes the same playing time to reach them. Pure, shared by the banner every page shows
-// (scripts/site.js), the admin panel, the API (utils/events.js, which every reward asks) and the pretend API.
+// (scripts/core/site.js), the admin panel, the API (utils/events.js, which every reward asks) and the pretend API.
 
 // The rewards an event can boost, by key, with the name the banner and the admin panel use.
 export const BOOSTS = {

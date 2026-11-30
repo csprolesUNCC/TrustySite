@@ -8,7 +8,7 @@
 // tab; DEFAULT_SETTINGS is what's paid until the first save. The clicks board has no weekly one: an autoclicker
 // and casino wins would decide it.
 
-import { dayOf } from './milestones.js';
+import { dayOf } from '../rewards/milestones.js';
 
 export const WEEKLY_BOARDS = ['flappy', 'draw', 'trustis', 'snake'];
 export const PLACES = 3;

@@ -1,10 +1,10 @@
-// Trusty Blackjack's rules (scripts/blackjack.js), which the online tables deal with.
+// Trusty Blackjack's rules (scripts/casino/blackjack.js), which the online tables deal with.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   total, describe, newShoe, deal, insure, insuranceCost, hit, stand, double, split, canDouble, canSplit, raiseCost,
   dealerStep, payouts, view, current, DECKS,
-} from '../scripts/blackjack.js';
+} from '../scripts/casino/blackjack.js';
 
 const card = (text) => ({ rank: text.slice(0, -1), suit: text.slice(-1) });
 // A shoe that deals these cards in this order (dealing pops from the end).

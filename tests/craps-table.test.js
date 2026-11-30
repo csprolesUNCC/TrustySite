@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CrapsTable, TIMES, MAX_SEATS, versionProblem } from '../realtime/craps-table.js';
 import { CLOSE } from '../realtime/common.js';
-import { CRAPS_PROTOCOL } from '../scripts/craps.js';
+import { CRAPS_PROTOCOL } from '../scripts/casino/craps.js';
 import { mockBank } from '../tools/mock-bank.mjs';
 
 function person(name) {

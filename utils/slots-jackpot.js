@@ -1,7 +1,7 @@
-import { JACKPOT } from '../scripts/slots.js';
+import { JACKPOT } from '../scripts/casino/slots.js';
 
 // Where Trusty Slots' Grand Jackpot is kept: one pot for the whole site, which every player's spins build up and
-// one spin wins (the rules and the numbers are JACKPOT in scripts/slots.js; utils/solo-slots-game.js plays them).
+// one spin wins (the rules and the numbers are JACKPOT in scripts/casino/slots.js; utils/solo-slots-game.js plays them).
 // In MongoDB for the site (mongoJackpot(): one document, `_id: 'pot'`, in `slots_jackpot`), in memory for the
 // tests and tools/dev-server.mjs (memoryJackpot()). No database driver here, so the dev server can use it.
 //

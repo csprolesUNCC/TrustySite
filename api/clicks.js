@@ -1,9 +1,9 @@
 import { connectToDatabase } from '../utils/db.js';
 import { authenticateUser } from '../utils/auth.js';
-import { CHANNELS } from '../scripts/tv-lineup.js';
-import { WATCH_REWARD } from '../scripts/tv-schedule.js';
-import { dayOf, dailyClaim, dailyStatus, CLICKER, CLICKER_LAST, pressPays, pressesToday } from '../scripts/milestones.js';
-import { equippedOf, nameStyleOf } from '../scripts/shop.js';
+import { CHANNELS } from '../scripts/media/tv-lineup.js';
+import { WATCH_REWARD } from '../scripts/media/tv-schedule.js';
+import { dayOf, dailyClaim, dailyStatus, CLICKER, CLICKER_LAST, pressPays, pressesToday } from '../scripts/rewards/milestones.js';
+import { equippedOf, nameStyleOf } from '../scripts/rewards/shop.js';
 import { boost } from '../utils/events.js';
 import golden from '../utils/golden.js';
 
@@ -84,7 +84,7 @@ async function payWatch(collection, user, source, body) {
 
 // One press of the header clicker, as an update pipeline so it's a single atomic update: it counts the day's
 // presses in `clicker` ({ day, n }, starting over each day) and pays a click only when pressPays() says that
-// press does (scripts/milestones.js: every press up to CLICKER.full, then one in CLICKER.every, then none), and
+// press does (scripts/rewards/milestones.js: every press up to CLICKER.full, then one in CLICKER.every, then none), and
 // keeps `recent` (the times of the last MAX_CLICKS presses, newest first) for the rate limit.
 export function pressUpdate(now, today, username) {
     const n = '$clicker.n';
@@ -118,7 +118,7 @@ export function pressUpdate(now, today, username) {
 }
 
 // The first click of each day (from midnight Eastern) also pays the daily bonus, which grows with every day in a
-// row (dailyClaim() in scripts/milestones.js). The account's `daily` ({ day, streak }) says which day was last
+// row (dailyClaim() in scripts/rewards/milestones.js). The account's `daily` ({ day, streak }) says which day was last
 // paid, and the bonus only goes in if that's still the day this click read, so two clicks at once can't both
 // collect it. Returns { clicks, daily: { streak, added } }, or null if there's nothing to pay.
 async function payDaily(collection, userId, last, today) {
@@ -163,11 +163,11 @@ export default async (req, res) => {
             if (daily.ready) daily.next *= await boost('daily');
             return res.status(200).json({
                 clicks: userData ? userData.clicks : 0,
-                // Today's presses, so the header knows how tired Trusty is (CLICKER in scripts/milestones.js).
+                // Today's presses, so the header knows how tired Trusty is (CLICKER in scripts/rewards/milestones.js).
                 clicker: { day: today, n: pressesToday(userData && userData.clicker, today) },
                 // Whether today's bonus is still waiting for a click (the header clicker shows it).
                 daily,
-                // The Item Shop's theme and name style they have on (scripts/shop.js), which every page puts on.
+                // The Item Shop's theme and name style they have on (scripts/rewards/shop.js), which every page puts on.
                 shop: { theme: equippedOf(shop).theme, style: nameStyleOf(shop) }
             });
         }

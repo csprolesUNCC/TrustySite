@@ -1,4 +1,4 @@
-import { SPOTS, BETS, ODDS_TIMES, newTable, roll, cleanBets, betProblem } from '../scripts/craps.js';
+import { SPOTS, BETS, ODDS_TIMES, newTable, roll, cleanBets, betProblem } from '../scripts/casino/craps.js';
 import { memoryGames, defaults } from './solo-store.js';
 
 // The Trusty Craps game itself (utils/solo-craps.js serves it), with no database here, so tools/dev-server.mjs and

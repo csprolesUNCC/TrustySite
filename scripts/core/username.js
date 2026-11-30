@@ -1,4 +1,4 @@
-// The rules for picking a username (and a password), with no DOM, so the sign-up form (scripts/auth.js), the
+// The rules for picking a username (and a password), with no DOM, so the sign-up form (scripts/core/auth.js), the
 // profile page's Change username form (pages/profile.html) and the server (api/auth/register.js,
 // api/auth/reset-password.js, utils/rename.js) all go by the same ones. Names and passwords from before these
 // rules keep working; the rules only apply when one is picked.

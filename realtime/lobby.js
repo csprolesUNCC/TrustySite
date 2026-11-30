@@ -1,13 +1,13 @@
-// The lobby: one Durable Object for the whole site that every page connects to (scripts/presence.js), so it can
+// The lobby: one Durable Object for the whole site that every page connects to (scripts/core/presence.js), so it can
 // say how many people are here right now and pass the casino's big wins on live. The rules and messages are
-// scripts/casino-feed.js; tools/local-rooms.mjs runs the same lobby for the dev server.
+// scripts/casino/casino-feed.js; tools/local-rooms.mjs runs the same lobby for the dev server.
 //   wss://<this worker>/lobby?v=<LOBBY_PROTOCOL>&at=<site|casino>   a page (no ticket: it's only listening)
 //   POST https://<this worker>/lobby/win { payload, sig }           the click bank (utils/lobby-feed.js)
 //
 // Pages sit on it for as long as they're open, so it uses the WebSocket Hibernation API: between messages the
 // object is put away and costs nothing, and pings are answered without waking it up.
 import { verifyPayload } from '../utils/fever-ticket.js';
-import { LOBBY_PROTOCOL, addWins, counts, cleanWin, COUNT_EVERY } from '../scripts/casino-feed.js';
+import { LOBBY_PROTOCOL, addWins, counts, cleanWin, COUNT_EVERY } from '../scripts/casino/casino-feed.js';
 
 const MAX_CONNECTIONS = 5000;
 const PER_ADDRESS = 12; // tabs from one IP address

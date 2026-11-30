@@ -33,9 +33,9 @@
     <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles/stylesheet.css">
-    <script>/* Item Shop theme, before the page draws (scripts/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
     <link rel="stylesheet" href="/styles/games.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -168,13 +168,13 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { h, fmt, toast, session, sessionReady, sessionExpired, announceClicks, loginHref } from '/scripts/site.js';
-        import { sound, bindMuteButton, isForeignKey, isActivationKey, bringIntoView } from '/scripts/game-kit.js';
-        import { WORDS, PLACES } from '/scripts/trustle-words.js';
+        import { h, fmt, toast, session, sessionReady, sessionExpired, announceClicks, loginHref } from '/scripts/core/site.js';
+        import { sound, bindMuteButton, isForeignKey, isActivationKey, bringIntoView } from '/scripts/games/game-kit.js';
+        import { WORDS, PLACES } from '/scripts/games/trustle-words.js';
         import {
             MAX_GUESSES, puzzleNumber, puzzleStart, puzzleWord, grade, letterStates, shareText,
             cleanGame, mergeHistory, sameGame, statsFrom, historyFromLegacy, rewardFor, rewardable, multiplierFor,
-        } from '/scripts/trustle.js';
+        } from '/scripts/games/trustle.js';
 
         const HISTORY_KEY = 'trusty:trustle:history';
         const OWNER_KEY = 'trusty:trustle:owner';
@@ -777,10 +777,10 @@
             }
         });
 
-        // The same game as a picture (scripts/share-card.js): the colors only, never the letters.
+        // The same game as a picture (scripts/core/share-card.js): the colors only, never the letters.
         $('card-btn').addEventListener('click', async () => {
             const won = guesses[guesses.length - 1] === answer;
-            const { openShareCard } = await import('/scripts/share-card.js');
+            const { openShareCard } = await import('/scripts/core/share-card.js');
             openShareCard({
                 eyebrow: 'Trustle, Trusty’s daily word game',
                 title: `Trustle #${n}  ${won ? guesses.length : 'X'}/${MAX_GUESSES}`,

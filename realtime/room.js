@@ -1,4 +1,4 @@
-// One Trusty Fever online room: who's in it, the host's setup, and the match itself (scripts/fever-engine.js,
+// One Trusty Fever online room: who's in it, the host's setup, and the match itself (scripts/games/fever-engine.js,
 // run here so every player sees the same game). It knows nothing about where it runs: realtime/worker.js (one
 // Cloudflare Durable Object per room) and tools/local-rooms.mjs hand it connections ({ send(text),
 // close(code, reason) }) and a click bank (realtime/bank.js), and call tick() every tickEvery() ms. `clock`,
@@ -8,15 +8,15 @@
 // v: -1 | 1 } for a fresh press (square turns), { t: 'ping' }, and from the host only { t: 'setup', bots, skill,
 // powerups, length, stake } and { t: 'start' }. To players: { t: 'room' } whenever who's in, the host, the setup
 // or whether a match is on changes; { t: 'match', you, snap, pot } when a match starts or they join one partway;
-// { t: 'steps', s } with the steps run since the last tick (scripts/fever-net.js); { t: 'pot', total, winners }
+// { t: 'steps', s } with the steps run since the last tick (scripts/games/fever-net.js); { t: 'pot', total, winners }
 // when a staked game is paid out; { t: 'bank', clicks, net } when their clicks change; { t: 'notice', message };
 // { t: 'pong' }; and { t: 'error', message } just before the room closes their connection.
 //
 // Stakes: the host can ask everyone to put in the same number of clicks (`stake`). Everyone playing pays it
 // before the game starts, or the game doesn't start; the best-placed person takes the pot (computers can't win
 // clicks, and a tie splits it); a game nobody playing stays for gives everyone their stake back.
-import { createMatch, PLAYERS, SKILLS } from '../scripts/fever-engine.js';
-import { createEncoder, ROOM_CODE, CODE_LETTERS, PROTOCOL } from '../scripts/fever-net.js';
+import { createMatch, PLAYERS, SKILLS } from '../scripts/games/fever-engine.js';
+import { createEncoder, ROOM_CODE, CODE_LETTERS, PROTOCOL } from '../scripts/games/fever-net.js';
 import { CLOSE, send, refuse, flooding, parse, randomId } from './common.js';
 import { noBank } from './bank.js';
 

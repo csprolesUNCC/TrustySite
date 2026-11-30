@@ -1,11 +1,11 @@
 import { connectToDatabase } from './db.js';
 import { authenticateUser } from './auth.js';
 import { boost } from './events.js';
-import { dayOf } from '../scripts/milestones.js';
-import { puzzleNumber } from '../scripts/trustle.js';
-import { QUEST_REWARD, ALL_BONUS, factsOf, paidToday, questStatus, toClaim } from '../scripts/quests.js';
+import { dayOf } from '../scripts/rewards/milestones.js';
+import { puzzleNumber } from '../scripts/games/trustle.js';
+import { QUEST_REWARD, ALL_BONUS, factsOf, paidToday, questStatus, toClaim } from '../scripts/rewards/quests.js';
 
-// Daily Quests (rules in scripts/quests.js), served from api/leaderboard.js as ?action=quests so they don't take up
+// Daily Quests (rules in scripts/rewards/quests.js), served from api/leaderboard.js as ?action=quests so they don't take up
 // another Vercel function. Logged in only.
 //   GET: today's quests and how far along you are: { day, quests: [{ id, kind, at, text, href, count, complete,
 //     paid }], reward, bonus, bonusPaid, times } (`reward` and `bonus` are what one quest and all three pay today,

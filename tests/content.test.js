@@ -1,10 +1,10 @@
 // The rules for the site's hand-written lists (fun facts, TV and radio lineups), from CLAUDE.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FACTS, MAX_LENGTH, factOfTheDay } from '../scripts/facts.js';
-import { CHANNELS } from '../scripts/tv-lineup.js';
-import { STATIONS, BAND } from '../scripts/radio-lineup.js';
-import { videoId, toSeconds } from '../scripts/tv-schedule.js';
+import { FACTS, MAX_LENGTH, factOfTheDay } from '../scripts/content/facts.js';
+import { CHANNELS } from '../scripts/media/tv-lineup.js';
+import { STATIONS, BAND } from '../scripts/media/radio-lineup.js';
+import { videoId, toSeconds } from '../scripts/media/tv-schedule.js';
 
 test('every fun fact is filled in, told once and at most MAX_LENGTH characters', () => {
   assert.equal(MAX_LENGTH, 360);

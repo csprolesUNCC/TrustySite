@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatch, PLAYERS } from '../scripts/fever-engine.js';
+import { createMatch, PLAYERS } from '../scripts/games/fever-engine.js';
 
 // The same seeded random numbers (mulberry32) every run, so a match plays out the same way each time.
 function seeded(seed) {

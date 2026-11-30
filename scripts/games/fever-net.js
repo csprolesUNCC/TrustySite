@@ -2,7 +2,7 @@
 // how pages/games/fever.html rebuilds the match from it. Pure JS with no DOM, so the server, the page and the
 // tests share it.
 //
-// The server runs the real match (scripts/fever-engine.js). After every update() it sends a step holding only
+// The server runs the real match (scripts/games/fever-engine.js). After every update() it sends a step holding only
 // what changed: the heads' positions, each new piece of line, the engine's other events, and players' status
 // when it changes. Positions and widths travel in tenths of a pixel. The page keeps a "mirror" with the fields
 // fever.html draws from (players, powerups, phase, round, wrapLeft...) and gets the engine's own events back

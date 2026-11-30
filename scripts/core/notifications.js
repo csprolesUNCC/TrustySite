@@ -1,4 +1,4 @@
-// Notifications: the mail button in the header (scripts/site.js) and what it says. Pure, shared by the header, the
+// Notifications: the mail button in the header (scripts/core/site.js) and what it says. Pure, shared by the header, the
 // API (utils/notifications.js) and the pretend API (tools/dev-server.mjs).
 //
 // A notification is plain data, never text written on the server, so the header words it:

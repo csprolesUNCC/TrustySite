@@ -33,9 +33,9 @@
     <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles/stylesheet.css">
-    <script>/* Item Shop theme, before the page draws (scripts/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
     <link rel="stylesheet" href="/styles/games.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -137,12 +137,12 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { fmt, toast, onSession, sessionExpired, loginHref, announceClicks } from '/scripts/site.js';
-        import { fetchBoard, renderList, renderSkeleton, renderStatus } from '/scripts/leaderboard.js';
+        import { fmt, toast, onSession, sessionExpired, loginHref, announceClicks } from '/scripts/core/site.js';
+        import { fetchBoard, renderList, renderSkeleton, renderStatus } from '/scripts/games/leaderboard.js';
         import {
             loadImage, inkSprite, setupCanvas, drawGraphPaper, sound, bindMuteButton,
             isForeignKey, isActivationKey, localBest, saveLocalBest, fontsReady, bringIntoView,
-        } from '/scripts/game-kit.js';
+        } from '/scripts/games/game-kit.js';
 
         // Board size and speed match the original game; the rules follow classic Snake. utils/snake.js checks scores
         // against the same board (a full one is TILES * TILES less the starting 3).
@@ -365,7 +365,7 @@
             overNote(text);
         };
 
-        // "+12 clicks!" for a game's reward, or why there wasn't one (scripts/game-rewards.js).
+        // "+12 clicks!" for a game's reward, or why there wasn't one (scripts/games/game-rewards.js).
         function rewardNote(reward) {
             if (!reward) return '';
             if (reward.added) {

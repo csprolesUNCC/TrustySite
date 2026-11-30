@@ -18,9 +18,9 @@
     <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles/stylesheet.css">
-    <script>/* Item Shop theme, before the page draws (scripts/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
     <link rel="stylesheet" href="/styles/profile.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -126,7 +126,7 @@
             </section>
         </div>
 
-        <!-- Changing your username (utils/rename.js). The limits are RENAME_DAYS and USERNAME_MAX in scripts/username.js. -->
+        <!-- Changing your username (utils/rename.js). The limits are RENAME_DAYS and USERNAME_MAX in scripts/core/username.js. -->
         <dialog class="modal profile-rename-dialog" id="rename-dialog" aria-labelledby="rename-title">
             <div class="modal-head">
                 <h2 id="rename-title">Change your username</h2>
@@ -147,7 +147,7 @@
             </form>
         </dialog>
 
-        <!-- HayPay, sending clicks (utils/transfer.js). The limits are TRANSFER in scripts/transfer.js. -->
+        <!-- HayPay, sending clicks (utils/transfer.js). The limits are TRANSFER in scripts/rewards/transfer.js. -->
         <dialog class="modal profile-send-dialog" id="send-dialog" aria-labelledby="send-title">
             <div class="modal-head">
                 <h2 id="send-title">HayPay: send clicks</h2>
@@ -184,14 +184,14 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { h, fmt, toast, session, sessionReady, sessionExpired, sessionRenamed, onSession, loginHref, profileHref, styleName, applyTheme, namePreview, announceBalance } from '/scripts/site.js';
-        import { TRANSFER, amountProblem } from '/scripts/transfer.js';
-        import { DEFAULTS as SHOP_DEFAULTS, itemsOf, nameStyleOf } from '/scripts/shop.js';
-        import { safeDrawing, openDrawing, rankBadge, clickIcon } from '/scripts/leaderboard.js';
-        import { nextRank, rankProgress, rankFor } from '/scripts/milestones.js';
-        import { CHANNELS } from '/scripts/tv-lineup.js';
-        import { usernameProblem } from '/scripts/username.js';
-        import { GAMES as DAILY_GAMES } from '/scripts/daily-games.js';
+        import { h, fmt, toast, session, sessionReady, sessionExpired, sessionRenamed, onSession, loginHref, profileHref, styleName, applyTheme, namePreview, announceBalance } from '/scripts/core/site.js';
+        import { TRANSFER, amountProblem } from '/scripts/rewards/transfer.js';
+        import { DEFAULTS as SHOP_DEFAULTS, itemsOf, nameStyleOf } from '/scripts/rewards/shop.js';
+        import { safeDrawing, openDrawing, rankBadge, clickIcon } from '/scripts/games/leaderboard.js';
+        import { nextRank, rankProgress, rankFor } from '/scripts/rewards/milestones.js';
+        import { CHANNELS } from '/scripts/media/tv-lineup.js';
+        import { usernameProblem } from '/scripts/core/username.js';
+        import { GAMES as DAILY_GAMES } from '/scripts/games/daily-games.js';
 
         const BIO_MAX = 300; // utils/profile.js allows the same
         const $ = (id) => document.getElementById(id);
@@ -264,7 +264,7 @@
         const emptyLine = (text) => h('p', { class: 'profile-stat-empty' }, text);
         const value = (text) => h('p', { class: 'profile-stat-value' }, text);
 
-        // Their click rank, how far it is to the next one and a bar filling up toward it (scripts/milestones.js).
+        // Their click rank, how far it is to the next one and a bar filling up toward it (scripts/rewards/milestones.js).
         function clickRank(total) {
             const next = nextRank(total);
             const left = next ? next.at - total : 0;
@@ -411,7 +411,7 @@
             show('profile');
         }
 
-        /* ---------- The profile as a picture (scripts/share-card.js) ---------- */
+        /* ---------- The profile as a picture (scripts/core/share-card.js) ---------- */
 
         function cardLines() {
             const p = profile;
@@ -431,7 +431,7 @@
             const c = profile.clicks;
             const rank = c ? rankFor(c.total) : null;
             const lines = cardLines();
-            const { openShareCard } = await import('/scripts/share-card.js');
+            const { openShareCard } = await import('/scripts/core/share-card.js');
             openShareCard({
                 eyebrow: 'Trusty fan profile',
                 title: profile.username,

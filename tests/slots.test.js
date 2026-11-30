@@ -1,4 +1,4 @@
-// Trusty Slots: the rules, the machine and its Golden Horse bonus (scripts/slots.js) and the game for clicks
+// Trusty Slots: the rules, the machine and its Golden Horse bonus (scripts/casino/slots.js) and the game for clicks
 // (utils/solo-slots-game.js), with games kept in memory and the in-memory bank from tools/mock-bank.mjs.
 import './setup-env.js'; // first, before anything that reads process.env
 import { test } from 'node:test';
@@ -8,7 +8,7 @@ import jwt from 'jsonwebtoken';
 import {
   MACHINE, BONUS, JACKPOT, BETS, CHIPS, RTP, MAX_RETURN, REELS, isBet, jackpotChance, spin, isStops, symbolAt, lineOf, payFor, scattersAt, triggers,
   play as spinMachine, tierOf, rtp,
-} from '../scripts/slots.js';
+} from '../scripts/casino/slots.js';
 import { play, cleanMove, memoryGames } from '../utils/solo-slots-game.js';
 import slotsApi from '../utils/solo-slots.js';
 import { memoryJackpot } from '../utils/slots-jackpot.js';
@@ -167,7 +167,7 @@ test('a whole spin: the line, and every free spin when it wins the bonus', () =>
 
 test('the page draws its paytable from the module and has no machine of its own', () => {
   const page = fs.readFileSync(new URL('../pages/games/slots.html', import.meta.url), 'utf8');
-  assert.match(page, /from '\/scripts\/slots\.js'/);
+  assert.match(page, /from '\/scripts\/casino\/slots\.js'/);
   assert.doesNotMatch(page, /Math\.random\(\)[^\n]*strip\.length/, 'the page never picks where a reel stops');
 });
 

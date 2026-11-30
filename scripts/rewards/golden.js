@@ -2,11 +2,11 @@
 // and catching him (clicking) pays a bonus. The server decides when one is due and hands the page a one-time
 // token, so a script can't make one appear; at most GOLDEN.perDay are caught a day (from midnight Eastern), so
 // one that catches every one still only gets a few hundred clicks. Missed ones don't count towards that.
-// Pure, shared by the API (utils/golden.js), the page's side (scripts/golden-trusty.js) and the pretend API.
+// Pure, shared by the API (utils/golden.js), the page's side (scripts/rewards/golden-trusty.js) and the pretend API.
 
 export const GOLDEN = {
   perDay: 5, // the most caught in a day
-  min: 100, // what one pays, in steps of `step` (before any event's boost, scripts/events.js)
+  min: 100, // what one pays, in steps of `step` (before any event's boost, scripts/rewards/events.js)
   max: 300,
   step: 25,
   show: 15, // seconds he stays on the page
