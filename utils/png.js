@@ -1,5 +1,6 @@
-// Minimal PNG decoder for drawings sent from a browser canvas (8-bit, non-interlaced).
-import { inflateSync } from 'node:zlib';
+// Minimal PNG decoder for drawings sent from a browser canvas (8-bit, non-interlaced), and an encoder
+// for the cleaned copy api/draw-api.js stores.
+import { inflateSync, deflateSync } from 'node:zlib';
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 const CHANNELS = { 0: 1, 2: 3, 4: 2, 6: 4 }; // grayscale, RGB, grayscale+alpha, RGBA
@@ -88,4 +89,48 @@ export function decodePng(buffer, { width: expectedWidth, height: expectedHeight
 
 export function decodePngDataUrl(dataUrl, expected) {
   return decodePng(Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'), expected);
+}
+
+/* ---------- Encoding ---------- */
+
+const CRC_TABLE = Int32Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c;
+});
+
+function crc32(bytes) {
+  let c = -1;
+  for (const byte of bytes) c = CRC_TABLE[(c ^ byte) & 255] ^ (c >>> 8);
+  return (c ^ -1) >>> 0;
+}
+
+function chunk(type, data) {
+  const out = Buffer.alloc(12 + data.length);
+  out.writeUInt32BE(data.length, 0);
+  out.write(type, 4, 'latin1');
+  data.copy(out, 8);
+  out.writeUInt32BE(crc32(out.subarray(4, 8 + data.length)), 8 + data.length);
+  return out;
+}
+
+// A black image whose only content is its alpha channel (one byte per pixel), as a PNG.
+export function encodeAlphaPng(alpha, width, height) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8; // bits per channel
+  header[9] = 4; // grayscale + alpha
+  // Rows of (gray 0, alpha) pairs, each after a 0 byte for "no filter".
+  const raw = Buffer.alloc((width * 2 + 1) * height);
+  for (let y = 0; y < height; y++) {
+    const row = y * (width * 2 + 1) + 1;
+    for (let x = 0; x < width; x++) raw[row + x * 2 + 1] = alpha[y * width + x];
+  }
+  return Buffer.concat([
+    Buffer.from(SIGNATURE),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(raw, { level: 9 })),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
 }

@@ -13,6 +13,8 @@
 import { TRUSTY, DRAW_SIZE, BRUSH_WIDTH } from './draw-reference.js';
 
 export const GRADER_VERSION = 2;
+// A pixel counts as ink when its alpha is above this.
+export const INK_ALPHA = 64;
 
 const N = DRAW_SIZE;
 const FAR = 1e9;
@@ -20,7 +22,6 @@ const INF = 1e20;
 const PARTS = ['head', 'eyes', 'mouth', 'neck', 'back', 'legs'];
 const PART_WEIGHT = { head: 0.22, eyes: 0.13, mouth: 0.13, neck: 0.08, back: 0.14, legs: 0.3 };
 const SAMPLE_STEP = 2;
-const INK_ALPHA = 64;
 const MIN_INK = 60;
 const COVER_FULL = 5;
 const COVER_ZERO = 14;

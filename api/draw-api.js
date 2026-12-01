@@ -1,12 +1,35 @@
 import { connectToDatabase } from '../utils/db.js';
 import { authenticateUser } from '../utils/auth.js';
-import { decodePngDataUrl } from '../utils/png.js';
+import { decodePngDataUrl, encodeAlphaPng } from '../utils/png.js';
 import { reportDrawing } from '../utils/moderation.js';
-import { gradeDrawing, GRADER_VERSION } from '../scripts/draw-grader.js';
+import { gradeDrawing, GRADER_VERSION, INK_ALPHA } from '../scripts/draw-grader.js';
+import { DRAW_SIZE } from '../scripts/draw-reference.js';
 
 // Drawings are shown to every visitor, so only accept a real PNG data URL of sane size.
 const PNG_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
 const MAX_IMAGE_LENGTH = 1_000_000;
+
+// The copy that gets stored and shown is redrawn from the pixels: black ink, nothing else. Faint pixels
+// the grader doesn't count as ink are only kept right next to ink (the soft edge of a line), so nothing
+// can hide in faint pixels, colors or extra PNG data, and a few huge drawings can't make the leaderboard
+// response too big to send.
+function cleanDrawing(rgba) {
+    const N = DRAW_SIZE;
+    const inkAt = (x, y) => x >= 0 && y >= 0 && x < N && y < N && rgba[(y * N + x) * 4 + 3] > INK_ALPHA;
+    const alpha = new Uint8Array(N * N);
+    for (let y = 0; y < N; y++) {
+        for (let x = 0; x < N; x++) {
+            const a = rgba[(y * N + x) * 4 + 3];
+            if (!a) continue;
+            let keep = a > INK_ALPHA;
+            for (let dy = -1; dy <= 1 && !keep; dy++) {
+                for (let dx = -1; dx <= 1 && !keep; dx++) keep = inkAt(x + dx, y + dy);
+            }
+            if (keep) alpha[y * N + x] = a;
+        }
+    }
+    return `data:image/png;base64,${encodeAlphaPng(alpha, N, N).toString('base64')}`;
+}
 
 // Scores from older graders aren't comparable, so boards and personal bests only count the current one.
 const CURRENT = { grader: GRADER_VERSION };
@@ -52,18 +75,17 @@ export default async (req, res) => {
             const user = authenticateUser(req);
             if (!user) return res.status(401).json({ error: 'Auth required' });
 
-            const { score, image } = req.body;
-            if (typeof score !== 'number' || score < 0) {
-                return res.status(400).json({ error: 'Invalid score' });
-            }
+            // The browser's score is ignored: the drawing is graded again here.
+            const { image } = req.body || {};
             if (typeof image !== 'string' || image.length > MAX_IMAGE_LENGTH || !PNG_DATA_URL.test(image)) {
                 return res.status(400).json({ error: 'Invalid image' });
             }
 
-            // Grade the drawing here rather than trusting the score the browser sent.
+            let pixels;
             let graded;
             try {
-                graded = gradeDrawing(decodePngDataUrl(image, { width: 500, height: 500 }).data).score;
+                pixels = decodePngDataUrl(image, { width: DRAW_SIZE, height: DRAW_SIZE }).data;
+                graded = gradeDrawing(pixels).score;
             } catch {
                 return res.status(400).json({ error: 'Invalid image' });
             }
@@ -85,7 +107,7 @@ export default async (req, res) => {
                         userId: user.userId,
                         name: user.username,
                         score: graded,
-                        drawing: image,
+                        drawing: cleanDrawing(pixels),
                         grader: GRADER_VERSION,
                         timestamp: new Date()
                     },
