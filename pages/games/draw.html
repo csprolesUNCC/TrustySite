@@ -55,8 +55,8 @@
 
         <div class="container game-layout">
             <section class="game-main" aria-label="Game">
-                <div class="draw-hud" aria-live="polite">
-                    <span class="draw-phase" id="phase">Ready?</span>
+                <div class="draw-hud">
+                    <span class="draw-phase" id="phase" aria-live="polite">Ready?</span>
                     <div class="timer-bar" aria-hidden="true"><div class="timer-fill" id="timer-fill"></div></div>
                     <span class="draw-time" id="time">25s</span>
                 </div>
@@ -110,7 +110,7 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { onSession, sessionReady, loginHref, toast, fmt } from '/scripts/core/site.js';
+        import { onSession, sessionReady, sessionExpired, loginHref, toast } from '/scripts/core/site.js';
         import { fetchBoard, renderList, renderSkeleton, renderStatus } from '/scripts/games/leaderboard.js';
         import { DRAW_SIZE, TRUSTY, strokeTrusty } from '/scripts/games/draw-reference.js';
         import { gradeDrawing, warmUpGrader } from '/scripts/games/draw-grader.js';
@@ -123,6 +123,7 @@
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
         let phase = 'idle'; // idle | memorize | draw | done
+        let round = 0;
         let phaseEndsAt = 0;
         let ticker = null;
         let drawingPointer = null;
@@ -133,13 +134,18 @@
 
         /* ---------- HUD ---------- */
 
+        // Runs 10 times a second, so text only changes when it's different (the phase is a live region).
+        function setText(el, text) {
+            if (el.textContent !== text) el.textContent = text;
+        }
+
         function setHud(label, fraction, seconds, mode) {
-            $('phase').textContent = label;
+            setText($('phase'), label);
             const fill = $('timer-fill');
             fill.style.transform = `scaleX(${Math.max(0, Math.min(1, fraction))})`;
             fill.classList.toggle('is-memorize', mode === 'memorize');
             fill.classList.toggle('is-low', mode === 'draw' && seconds <= 5);
-            $('time').textContent = seconds == null ? '' : `${seconds}s`;
+            setText($('time'), seconds == null ? '' : `${seconds}s`);
         }
 
         function tick() {
@@ -163,6 +169,7 @@
 
         function startRound() {
             stopTicker();
+            round++;
             drawingPointer = null;
             $('overlay-start').hidden = true;
             bringIntoView();
@@ -272,6 +279,19 @@
 
         function pct(n) { return `${Math.round(Math.max(0, n) * 100)}%`; }
 
+        function showScore(score, newBest) {
+            setHud(score === 100 ? 'Perfect!' : `${score}%!`, 0, null, 'done');
+            $('stat-last').textContent = `${score}%`;
+            renderBest();
+            const message = $('result-message');
+            message.hidden = false;
+            message.textContent = [
+                score === 100 ? '\u{1F389} PERFECT!' : `You scored ${score}%.`,
+                newBest ? 'New personal best!' : (loggedIn ? `Your best is ${best}%.` : ''),
+                'The real Trusty is shown in green.',
+            ].filter(Boolean).join(' ');
+        }
+
         function grade() {
             if (phase !== 'draw') return;
             stopTicker();
@@ -291,26 +311,16 @@
 
             let newBest = false;
             if (loggedIn) {
-                if (result.final > best) {
-                    newBest = true;
-                    best = result.final;
-                    submitScore(result.final, image);
-                }
+                newBest = result.final > best;
+                // Every drawing that scores goes to the API: a new best for the leaderboard, and this week's board either way.
+                if (result.final > 0) submitScore(result.final, image, newBest, best);
+                if (newBest) best = result.final;
             } else if (saveLocalBest('draw', result.final)) {
                 newBest = true;
                 best = result.final;
             }
 
-            setHud(result.final === 100 ? 'Perfect!' : `${result.final}%!`, 0, null, 'done');
-            $('stat-last').textContent = `${result.final}%`;
-            renderBest();
-            const message = $('result-message');
-            message.hidden = false;
-            message.textContent = [
-                result.final === 100 ? '\u{1F389} PERFECT!' : `You scored ${result.final}%.`,
-                newBest ? 'New personal best!' : (loggedIn ? `Your best is ${best}%.` : ''),
-                'The real Trusty is shown in green.',
-            ].filter(Boolean).join(' ');
+            showScore(result.final, newBest);
             $('breakdown').hidden = false;
             $('bd-coverage').textContent = pct(result.coverage);
             $('bd-precision').textContent = pct(result.precision);
@@ -322,7 +332,14 @@
             $('restart-btn').focus({ preventScroll: true });
         }
 
-        async function submitScore(final, image) {
+        // If a new best isn't saved, `previousBest` comes back, so the next round that beats it is still a new best.
+        async function submitScore(final, image, isBest, previousBest) {
+            const sentIn = round;
+            const notSaved = () => {
+                if (!isBest || best !== final) return;
+                best = previousBest;
+                renderBest();
+            };
             try {
                 const res = await fetch('/api/draw-api?action=submit', {
                     method: 'POST',
@@ -330,18 +347,30 @@
                     body: JSON.stringify({ score: final, image }),
                 });
                 if (res.status === 401) {
+                    sessionExpired();
                     toast('Your session expired. Log in again to save drawings.', 'error');
                     return;
                 }
                 if (!res.ok) throw new Error(String(res.status));
                 const data = await res.json().catch(() => ({}));
+                const saved = res.status === 201;
+                // The server grades the drawing again, and its score is the one that counts.
                 if (typeof data.score === 'number' && data.score !== final) {
-                    $('stat-last').textContent = `${data.score}%`;
-                    setHud(`${data.score}%!`, 0, null, 'done');
+                    if (!saved) notSaved();
+                    else if (best === final) best = data.score;
+                    if (round === sentIn) showScore(data.score, saved);
+                    else renderBest();
                 }
-                toast(res.status === 201 ? 'Drawing saved to the leaderboard!' : 'Nice drawing! Not a new high score.', res.status === 201 ? 'success' : 'info');
-                await Promise.all([loadPersonalBest(), loadBoard({ fresh: true })]);
+                if (saved) {
+                    toast('Drawing saved to the leaderboard!', 'success');
+                    await Promise.all([loadPersonalBest(), loadBoard({ fresh: true })]);
+                } else if (isBest) {
+                    // The account already has a better drawing (from another device, say).
+                    toast('Nice drawing! Not a new high score.', 'info');
+                    await loadPersonalBest();
+                }
             } catch {
+                notSaved();
                 toast('Couldn’t save your drawing. Check your connection.', 'error');
             }
         }
@@ -401,7 +430,7 @@
 
         // Show Trusty faintly behind the start screen so the page isn't blank.
         strokeTrusty(ctx, { lineWidth: 6, color: '#000000', lineJoin: 'miter' });
-        setHud('Ready?', 1, 25, 'idle');
+        setHud('Ready?', 1, DRAW_MS / 1000, 'idle');
         loadBoard();
         sessionReady.then(loadPersonalBest);
     </script>

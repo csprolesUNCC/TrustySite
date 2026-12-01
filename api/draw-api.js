@@ -1,15 +1,23 @@
 import { connectToDatabase } from '../utils/db.js';
 import { authenticateUser } from '../utils/auth.js';
 import { cachePublic } from '../utils/cache.js';
-import { decodePngDataUrl } from '../utils/png.js';
+import { decodePngDataUrl, encodeAlphaPng } from '../utils/png.js';
 import { reportDrawing } from '../utils/moderation.js';
 import { recordWeekly } from '../utils/weekly.js';
 import { boardBefore, notifyPassed } from '../utils/notifications.js';
-import { gradeDrawing, GRADER_VERSION } from '../scripts/games/draw-grader.js';
+import { gradeDrawing, cleanInk, GRADER_VERSION } from '../scripts/games/draw-grader.js';
+import { DRAW_SIZE } from '../scripts/games/draw-reference.js';
 
 // Drawings are shown to every visitor, so only accept a real PNG data URL of sane size.
 const PNG_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
 const MAX_IMAGE_LENGTH = 1_000_000;
+
+// The copy that gets stored and shown is redrawn from the pixels as black ink (cleanInk), never the upload
+// itself, so nothing can hide in faint pixels, colors or extra PNG data, and a few huge drawings can't make the
+// leaderboard response too big to send.
+function cleanDrawing(rgba) {
+    return `data:image/png;base64,${encodeAlphaPng(cleanInk(rgba), DRAW_SIZE, DRAW_SIZE).toString('base64')}`;
+}
 
 // Scores from older graders aren't comparable, so boards and personal bests only count the current one.
 const CURRENT = { grader: GRADER_VERSION };
@@ -56,18 +64,17 @@ export default async (req, res) => {
             const user = authenticateUser(req);
             if (!user) return res.status(401).json({ error: 'Auth required' });
 
-            const { score, image } = req.body || {};
-            if (typeof score !== 'number' || score < 0) {
-                return res.status(400).json({ error: 'Invalid score' });
-            }
+            // The browser's score is ignored: the drawing is graded again here.
+            const { image } = req.body || {};
             if (typeof image !== 'string' || image.length > MAX_IMAGE_LENGTH || !PNG_DATA_URL.test(image)) {
                 return res.status(400).json({ error: 'Invalid image' });
             }
 
-            // Grade the drawing here rather than trusting the score the browser sent.
+            let pixels;
             let graded;
             try {
-                graded = gradeDrawing(decodePngDataUrl(image, { width: 500, height: 500 }).data).score;
+                pixels = decodePngDataUrl(image, { width: DRAW_SIZE, height: DRAW_SIZE }).data;
+                graded = gradeDrawing(pixels).score;
             } catch {
                 return res.status(400).json({ error: 'Invalid image' });
             }
@@ -96,7 +103,7 @@ export default async (req, res) => {
                         userId: user.userId,
                         name: user.username,
                         score: graded,
-                        drawing: image,
+                        drawing: cleanDrawing(pixels),
                         grader: GRADER_VERSION,
                         timestamp
                     },
