@@ -3,6 +3,7 @@ import { rankFor, nextRank, rankProgress, dailyBonus, dayOf, CLICKER, pressPays,
 import { DEFAULTS as SHOP_DEFAULTS, itemById, cleanStyle, LETTER_FONTS, BY_LETTER } from '/scripts/rewards/shop.js';
 import { cleanEvent, isOn, boostLine, whenLine } from '/scripts/rewards/events.js';
 import { NOTES, BOARD_LABELS, BOARD_TOP, cleanNote, noteHref, agoLine, ordinal } from '/scripts/core/notifications.js';
+import { startSketch } from '/scripts/core/sketch.js';
 
 const LS_FLAG = 'isUserLoggedIn';
 const LS_USER = 'username';
@@ -954,5 +955,6 @@ document.documentElement.dataset.auth = session.loggedIn ? 'in' : 'out';
 if (session.loggedIn) applyTheme(lsGet(LS_THEME));
 else applyTheme(null);
 setupEvent();
+startSketch();
 sessionReady.then(({ loggedIn }) => { if (loggedIn) loadGolden(); });
 document.addEventListener('trusty:session', (e) => { if (e.detail.loggedIn) loadGolden(); });

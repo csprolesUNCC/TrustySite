@@ -360,10 +360,14 @@ p:last-child { margin-bottom: 0; }
   font-size: 1.35rem;
 }
 
-/* Sticky note */
+/* Sticky note. Its bottom-right corner is folded up: the background stops short of the corner (--peel is how far
+   in the fold is) and ::after is the back of the folded flap. Hovering one peels the corner further up. */
+@property --peel { syntax: "<length>"; inherits: true; initial-value: 15px; }
 .sticky-note {
+  --note: var(--note-yellow);
+  --peel: 15px;
   position: relative;
-  background: var(--note-yellow);
+  background: linear-gradient(315deg, transparent var(--peel), var(--note) calc(var(--peel) + .5px));
   padding: 22px 24px 26px;
   border-radius: 2px 2px 4px 2px;
   box-shadow: 0 1px 1px rgba(0, 0, 0, .06), 0 14px 22px -12px rgba(0, 0, 0, .35);
@@ -375,10 +379,16 @@ p:last-child { margin-bottom: 0; }
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 26px;
-  height: 26px;
-  background: linear-gradient(135deg, rgba(0, 0, 0, .0) 50%, rgba(0, 0, 0, .08) 50%, rgba(255, 255, 255, .5) 100%);
-  border-top-left-radius: 4px;
+  width: calc(var(--peel) * 1.4142);
+  height: calc(var(--peel) * 1.4142);
+  background: linear-gradient(315deg, transparent 50%, color-mix(in srgb, var(--note), #fff 30%) 50%, color-mix(in srgb, var(--note), #000 9%) 100%);
+  border-top-left-radius: 3px;
+  filter: drop-shadow(-1px -1px 1.5px rgba(0, 0, 0, .16));
+  pointer-events: none;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sticky-note { transition: --peel .35s var(--ease-out); }
+  .sticky-note:hover { --peel: 28px; }
 }
 .sticky-note h2, .sticky-note h3 {
   font-family: var(--font-hand);
@@ -387,9 +397,9 @@ p:last-child { margin-bottom: 0; }
   line-height: 1.1;
   margin: 0 0 .35em;
 }
-.sticky-note.pink { background: var(--note-pink); }
-.sticky-note.blue { background: var(--note-blue); }
-.sticky-note.green { background: var(--note-green); }
+.sticky-note.pink { --note: var(--note-pink); }
+.sticky-note.blue { --note: var(--note-blue); }
+.sticky-note.green { --note: var(--note-green); }
 .sticky-note.tilt-left { transform: rotate(-1.6deg); }
 
 /* Tape strip */
@@ -2960,3 +2970,85 @@ dialog.reader::backdrop { background: #1e1f23; }
 .wins-empty { margin: 12px 0 0; color: var(--pencil); }
 .wins-empty[hidden] { display: none; }
 
+/* =========================================================================
+   Hand-drawn touches (scripts/core/sketch.js, loaded by site.js)
+   ========================================================================= */
+
+/* Wobbly ink: the SVG filters sketch.js puts in the page bend the outer few pixels of a card, panel or button
+   (its border and shadow) as if drawn by hand, and leave everything further in (text, pictures) as it is. It
+   only goes on once the filters are in the page (html.sketchy). A filtered element holds its position: fixed
+   children and re-runs the filter whenever anything in it repaints, so it stays off boxes with a game, a video,
+   a dialog or a full-screen scene inside. Hovering a card link or a button makes the line "boil". */
+html.sketchy :is(.card, .panel):not(:has(canvas, video, iframe, dialog, .stage, .slots-fx, .cine, .shop-preview-bar)) {
+  filter: url(#sketch-box-a);
+}
+html.sketchy .btn:not(.btn-ghost) { filter: url(#sketch-btn-a); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html.sketchy .card-link:not(:has(canvas, video, iframe, dialog, .stage)):hover { animation: sketch-boil-box .5s steps(1) infinite; }
+  html.sketchy .btn:not(.btn-ghost, :disabled):hover { animation: sketch-boil-btn .5s steps(1) infinite; }
+}
+@keyframes sketch-boil-box {
+  0% { filter: url(#sketch-box-a); }
+  33% { filter: url(#sketch-box-b); }
+  66% { filter: url(#sketch-box-c); }
+}
+@keyframes sketch-boil-btn {
+  0% { filter: url(#sketch-btn-a); }
+  33% { filter: url(#sketch-btn-b); }
+  66% { filter: url(#sketch-btn-c); }
+}
+
+/* Cards, sticky notes and photos settle onto the page as they scroll into view: they come in a little low,
+   and tipped, and are flat by the time they're all the way in. The individual translate and rotate
+   properties stack on top of each one's own transform (tilts, hover lifts) instead of replacing it.
+   No fade: a box half-faded when the page opens would read as low contrast. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* A tipped box near the screen's edge mustn't make the page scroll sideways while it settles. */
+    main { overflow-x: clip; }
+    main :is(.card, .sticky-note, .polaroid) {
+      animation: sketch-settle linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 85%;
+    }
+    main :is(.card, .sticky-note, .polaroid):nth-child(even) { --settle-tilt: 1.2deg; }
+  }
+}
+@keyframes sketch-settle {
+  from { translate: 0 40px; rotate: var(--settle-tilt, -1.2deg); }
+  to { translate: none; rotate: none; }
+}
+
+/* Doodles in a notebook sheet's margin, between the punch holes. sketch.js picks one or two for each sheet on
+   every visit and draws them in the first time they're on screen; now and then one of them wiggles. */
+.doodle {
+  position: absolute;
+  width: 42px; /* a picture's box is sized by sketch.js */
+  height: 42px;
+  color: var(--pencil);
+  pointer-events: none;
+  rotate: var(--doodle-tilt, 0deg);
+}
+.doodle.blue { color: var(--blue); }
+.doodle.red { color: var(--red); }
+.doodle svg { width: 100%; height: 100%; overflow: visible; }
+/* A picture of Trusty (TRUSTY_PICTURES in sketch.js) is wiped in left to right instead of drawn. */
+/* The tilt makes the doodle its own layer, so it's the box that's multiplied into the paper (an .ink class on the
+   picture would only blend inside the box). */
+.doodle-pic { mix-blend-mode: multiply; }
+.doodle-pic img { width: 100%; height: 100%; object-fit: contain; filter: brightness(1.03); clip-path: inset(0 100% 0 0); }
+.doodle-pic.is-drawn img { clip-path: inset(0 0 0 0); transition: clip-path 1s var(--ease-out); }
+.doodle path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.doodle.is-drawn path { stroke-dashoffset: 0; transition: stroke-dashoffset 1.1s var(--ease-out) var(--doodle-delay, 0s); }
+.doodle.wiggles { animation: doodle-wiggle 11s ease-in-out var(--doodle-wait, 4s) infinite; }
+@keyframes doodle-wiggle {
+  0%, 92%, 100% { transform: none; }
+  94% { transform: rotate(-12deg) scale(1.08); }
+  96% { transform: rotate(10deg) scale(1.08); }
+  98% { transform: rotate(-5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .doodle path, .doodle.is-drawn path { stroke-dashoffset: 0; transition: none; }
+  .doodle-pic img, .doodle-pic.is-drawn img { clip-path: none; transition: none; }
+  .doodle.wiggles { animation: none; }
+}
