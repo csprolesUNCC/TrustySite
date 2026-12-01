@@ -2478,11 +2478,15 @@ dialog.reader::backdrop { background: #1e1f23; }
 }
 /* Blackletter's letters are Unicode bold Fraktur (fraktur() in scripts/rewards/shop.js), already heavy. */
 .uname[data-font="blackletter"] .uname-ink { font-weight: 400; letter-spacing: .02em; }
-/* Quill writes the name in from left to right when it shows up, and again on hover. */
+/* Quill writes the name in from left to right when it shows up, and again on hover. A mask only covers its box,
+   and Caveat's last letter (an e's tail) swings past the box's edge, so the box gets padding for the mask to
+   reach over it, taken back with a negative margin so the name sits where it would anyway. */
 .uname[data-font="quill"] .uname-ink {
   font-family: var(--font-hand);
   font-weight: 700;
   font-size: 1.15em;
+  padding: .15em .3em .15em .15em;
+  margin: 0 -.3em 0 -.15em;
   -webkit-mask: linear-gradient(90deg, #000 45%, transparent 55%) 0 0 / 230% 100% no-repeat;
   mask: linear-gradient(90deg, #000 45%, transparent 55%) 0 0 / 230% 100% no-repeat;
   animation: quill-write 2.2s .15s ease-in-out both;
