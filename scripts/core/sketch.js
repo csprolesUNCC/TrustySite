@@ -1,40 +1,7 @@
-// Hand-drawn touches for every page (site.js loads it): the wobbly-ink SVG filters that styles/stylesheet.css puts
-// on cards, panels and buttons once html.sketchy is set, and doodles in the margins of notebook sheets. All of it is
-// decoration: nothing here changes what's on a page or what can be pressed.
+// Doodles in the margins of notebook sheets, on every page (site.js loads it). Decoration only: nothing here
+// changes what's on a page or what can be pressed.
 
 const NS = 'http://www.w3.org/2000/svg';
-
-// Each filter bends the whole box a pixel or two with noise (feDisplacementMap), then lays the untouched box back
-// over everything but its outer edge (the alpha eroded by `edge`), so only the border and shadow wobble. Three
-// seeds of each, for the hover "boil".
-function filter(id, seed, { edge, scale, freq, y }) {
-  return `<filter id="${id}" x="-15%" y="${-y}%" width="130%" height="${100 + 2 * y}%" color-interpolation-filters="sRGB">`
-    + `<feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="2" seed="${seed}" result="noise"/>`
-    + `<feDisplacementMap in="SourceGraphic" in2="noise" scale="${scale}" xChannelSelector="R" yChannelSelector="G" result="bent"/>`
-    + `<feMorphology in="SourceAlpha" operator="erode" radius="${edge}" result="core"/>`
-    + `<feComposite in="SourceGraphic" in2="core" operator="in" result="inside"/>`
-    + '<feMerge><feMergeNode in="bent"/><feMergeNode in="inside"/></feMerge></filter>';
-}
-
-function addFilters() {
-  if (document.getElementById('sketch-filters')) return;
-  const box = { edge: 7, scale: 4.5, freq: 0.022, y: 15 };
-  const btn = { edge: 5, scale: 3.2, freq: 0.04, y: 35 };
-  const svg = document.createElementNS(NS, 'svg');
-  svg.id = 'sketch-filters';
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  svg.setAttribute('width', '0');
-  svg.setAttribute('height', '0');
-  svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
-  // A fixed string with no page or user data in it.
-  svg.innerHTML = '<defs>'
-    + filter('sketch-box-a', 3, box) + filter('sketch-box-b', 11, box) + filter('sketch-box-c', 27, box)
-    + filter('sketch-btn-a', 5, btn) + filter('sketch-btn-b', 17, btn) + filter('sketch-btn-c', 41, btn)
-    + '</defs>';
-  document.body.prepend(svg);
-  document.documentElement.classList.add('sketchy');
-}
 
 /* ---------- Margin doodles ---------- */
 
@@ -174,7 +141,6 @@ function addDoodles() {
 }
 
 export function startSketch() {
-  addFilters();
   const later = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
   later(() => addDoodles());
 }

@@ -2971,36 +2971,12 @@ dialog.reader::backdrop { background: #1e1f23; }
 .wins-empty[hidden] { display: none; }
 
 /* =========================================================================
-   Hand-drawn touches (scripts/core/sketch.js, loaded by site.js)
+   Settling cards and margin doodles (doodles: scripts/core/sketch.js, loaded by site.js)
    ========================================================================= */
 
-/* Wobbly ink: the SVG filters sketch.js puts in the page bend the outer few pixels of a card, panel or button
-   (its border and shadow) as if drawn by hand, and leave everything further in (text, pictures) as it is. It
-   only goes on once the filters are in the page (html.sketchy). A filtered element holds its position: fixed
-   children and re-runs the filter whenever anything in it repaints, so it stays off boxes with a game, a video,
-   a dialog or a full-screen scene inside. Hovering a card link or a button makes the line "boil". */
-html.sketchy :is(.card, .panel):not(:has(canvas, video, iframe, dialog, .stage, .slots-fx, .cine, .shop-preview-bar)) {
-  filter: url(#sketch-box-a);
-}
-html.sketchy .btn:not(.btn-ghost) { filter: url(#sketch-btn-a); }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  html.sketchy .card-link:not(:has(canvas, video, iframe, dialog, .stage)):hover { animation: sketch-boil-box .5s steps(1) infinite; }
-  html.sketchy .btn:not(.btn-ghost, :disabled):hover { animation: sketch-boil-btn .5s steps(1) infinite; }
-}
-@keyframes sketch-boil-box {
-  0% { filter: url(#sketch-box-a); }
-  33% { filter: url(#sketch-box-b); }
-  66% { filter: url(#sketch-box-c); }
-}
-@keyframes sketch-boil-btn {
-  0% { filter: url(#sketch-btn-a); }
-  33% { filter: url(#sketch-btn-b); }
-  66% { filter: url(#sketch-btn-c); }
-}
-
 /* Cards, sticky notes and photos settle onto the page as they scroll into view: they come in a little low,
-   and tipped, and are flat by the time they're all the way in. The individual translate and rotate
-   properties stack on top of each one's own transform (tilts, hover lifts) instead of replacing it.
+   and tipped, and are flat by the time they're all the way in. The individual translate, rotate and
+   scale properties stack on top of each one's own transform (tilts, hover lifts) instead of replacing it.
    No fade: a box half-faded when the page opens would read as low contrast. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
@@ -3009,14 +2985,18 @@ html.sketchy .btn:not(.btn-ghost) { filter: url(#sketch-btn-a); }
     main :is(.card, .sticky-note, .polaroid) {
       animation: sketch-settle linear both;
       animation-timeline: view();
-      animation-range: entry 0% entry 85%;
+      animation-range: entry 0% cover 45%;
     }
-    main :is(.card, .sticky-note, .polaroid):nth-child(even) { --settle-tilt: 1.2deg; }
+    main :is(.card, .sticky-note, .polaroid):nth-child(even) { --settle-tilt: 3.5deg; }
+    /* Side by side, the later ones land a moment after the first. */
+    main :is(.card, .sticky-note, .polaroid):nth-child(3n + 2) { animation-range: entry 10% cover 50%; }
+    main :is(.card, .sticky-note, .polaroid):nth-child(3n) { animation-range: entry 20% cover 55%; }
   }
 }
 @keyframes sketch-settle {
-  from { translate: 0 40px; rotate: var(--settle-tilt, -1.2deg); }
-  to { translate: none; rotate: none; }
+  from { translate: 0 120px; rotate: var(--settle-tilt, -3.5deg); scale: .9; }
+  70% { translate: 0 -6px; rotate: calc(var(--settle-tilt, -3.5deg) * -0.15); scale: 1.01; }
+  to { translate: none; rotate: none; scale: none; }
 }
 
 /* Doodles in a notebook sheet's margin, between the punch holes. sketch.js picks one or two for each sheet on
