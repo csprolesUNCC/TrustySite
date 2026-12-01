@@ -4,22 +4,37 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Leaderboards — Trusty da Horse</title>
-    <meta name="description" content="Are you the ultimate Trusty fan? See the top clickers and the best Flappy Trusty, Draw Trusty and Trustis players.">
+    <meta name="description" content="Are you the ultimate Trusty fan? See the top clickers, the best Flappy Trusty, Draw Trusty, Trustis and Trusty Snake players, and this week's prize race.">
     <link rel="canonical" href="https://trustydahorse.com/pages/leaderboard.html">
     <meta name="theme-color" content="#fbf8f0">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Trusty da Horse">
+    <meta property="og:url" content="https://trustydahorse.com/pages/leaderboard.html">
     <meta property="og:title" content="Trusty da Horse Leaderboards">
     <meta property="og:description" content="Are you the ultimate Trusty fan? Check the rankings!">
-    <meta property="og:image" content="https://trustydahorse.com/images/trusty.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/images/mobile-icon.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="/images/icon-32x32.png">
-    <link rel="icon" type="image/png" sizes="16x16" href="/images/icon-16x16.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Permanent+Marker&display=swap">
+    <meta property="og:image" content="https://trustydahorse.com/images/trusty/trusty.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- Where this page sits on the site, for Google to show in place of its address -->
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://trustydahorse.com/"},
+                {"@type": "ListItem", "position": 2, "name": "Games", "item": "https://trustydahorse.com/pages/games.html"},
+                {"@type": "ListItem", "position": 3, "name": "Leaderboards", "item": "https://trustydahorse.com/pages/leaderboard.html"}
+            ]
+        }
+    </script>
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/mobile-icon.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/images/icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/icons/icon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/icons/icon-16x16.png">
+    <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles/stylesheet.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -36,17 +51,40 @@
         <section class="section-tight container" aria-label="Leaderboards">
             <div class="tabs" role="tablist" aria-label="Choose a leaderboard">
                 <button class="tab" role="tab" type="button" id="tab-clicks" aria-controls="panel-clicks" aria-selected="true" data-board="clicks">Top Clickers</button>
+                <button class="tab" role="tab" type="button" id="tab-weekly" aria-controls="panel-weekly" aria-selected="false" tabindex="-1" data-board="weekly">This Week</button>
                 <button class="tab" role="tab" type="button" id="tab-flappy" aria-controls="panel-flappy" aria-selected="false" tabindex="-1" data-board="flappy">Flappy Trusty</button>
                 <button class="tab" role="tab" type="button" id="tab-draw" aria-controls="panel-draw" aria-selected="false" tabindex="-1" data-board="draw">Draw Trusty</button>
                 <button class="tab" role="tab" type="button" id="tab-trustis" aria-controls="panel-trustis" aria-selected="false" tabindex="-1" data-board="trustis">Trustis</button>
+                <button class="tab" role="tab" type="button" id="tab-snake" aria-controls="panel-snake" aria-selected="false" tabindex="-1" data-board="snake">Trusty Snake</button>
             </div>
 
             <div class="lb-panel" role="tabpanel" id="panel-clicks" aria-labelledby="tab-clicks" data-board="clicks">
+                <h2 class="sr-only">Top Clickers</h2>
                 <div class="lb-side">
                     <div data-podium></div>
                     <div class="sticky-note lb-note">
                         <h3>How to climb</h3>
                         <p data-me-note>Every click on Trusty in the header counts. Log in and start clicking!</p>
+                        <!-- DAILY and RANKS in scripts/rewards/milestones.js (tests/milestones.test.js checks they match) -->
+                        <p id="daily-rule">Your first click each day also earns a bonus: +25 clicks, plus 10 more for every day in a row, up to +250.</p>
+                        <!-- CLICKER in scripts/rewards/milestones.js (tests/milestones.test.js checks it matches) -->
+                        <p id="clicker-rule">Trusty gets tired, though: after 10,000 clicks in a day only 1 in every 10 counts, and he stops counting at 15,000 a day until midnight Eastern.</p>
+                        <details class="rank-list">
+                            <summary>See every click rank</summary>
+                            <dl class="rank-table" id="rank-table">
+                                <dt><span class="rank-badge" data-level="1">Foal</span></dt><dd>100</dd>
+                                <dt><span class="rank-badge" data-level="2">Pony</span></dt><dd>500</dd>
+                                <dt><span class="rank-badge" data-level="3">Trotter</span></dt><dd>1,000</dd>
+                                <dt><span class="rank-badge" data-level="4">Stallion</span></dt><dd>5,000</dd>
+                                <dt><span class="rank-badge" data-level="5">Racehorse</span></dt><dd>10,000</dd>
+                                <dt><span class="rank-badge" data-level="6">Derby Winner</span></dt><dd>25,000</dd>
+                                <dt><span class="rank-badge" data-level="7">Trusty’s Best Friend</span></dt><dd>50,000</dd>
+                                <dt><span class="rank-badge" data-level="8">Legend of the Notebook</span></dt><dd>100,000</dd>
+                                <dt><span class="rank-badge" data-level="9">Triple Crown</span></dt><dd>250,000</dd>
+                                <dt><span class="rank-badge" data-level="10">Pegasus</span></dt><dd>500,000</dd>
+                                <dt><span class="rank-badge" data-level="11">Trusty Himself</span></dt><dd>1,000,000</dd>
+                            </dl>
+                        </details>
                     </div>
                 </div>
                 <div class="panel">
@@ -55,7 +93,20 @@
                 </div>
             </div>
 
+            <!-- This week's boards (scripts/games/weekly.js, utils/weekly.js); the prizes come from the API, since admins set them -->
+            <div class="lb-panel lb-weekly" role="tabpanel" id="panel-weekly" aria-labelledby="tab-weekly" data-board="weekly" hidden>
+                <h2 class="sr-only">This week</h2>
+                <div class="sticky-note pink lb-note weekly-note">
+                    <h3>Weekly prizes</h3>
+                    <p id="weekly-rule">Every game’s board starts over each week, at midnight Eastern on Sunday night. When it does, the top 3 on each board win clicks.</p>
+                    <p data-weekly-when></p>
+                    <p data-me-note>Your best game this week is what counts, so it doesn’t have to beat your all-time best.</p>
+                </div>
+                <div class="weekly-grid" data-weekly></div>
+            </div>
+
             <div class="lb-panel" role="tabpanel" id="panel-flappy" aria-labelledby="tab-flappy" data-board="flappy" hidden>
+                <h2 class="sr-only">Flappy Trusty</h2>
                 <div class="lb-side">
                     <div data-podium></div>
                     <div class="sticky-note blue lb-note">
@@ -71,6 +122,7 @@
             </div>
 
             <div class="lb-panel" role="tabpanel" id="panel-draw" aria-labelledby="tab-draw" data-board="draw" hidden>
+                <h2 class="sr-only">Draw Trusty</h2>
                 <div class="lb-side">
                     <div data-podium></div>
                     <div class="sticky-note pink lb-note">
@@ -86,6 +138,7 @@
             </div>
 
             <div class="lb-panel" role="tabpanel" id="panel-trustis" aria-labelledby="tab-trustis" data-board="trustis" hidden>
+                <h2 class="sr-only">Trustis</h2>
                 <div class="lb-side">
                     <div data-podium></div>
                     <div class="sticky-note green lb-note">
@@ -99,33 +152,144 @@
                     <ol class="board" data-list aria-label="Trustis, rank 4 to 10"></ol>
                 </div>
             </div>
+
+            <div class="lb-panel" role="tabpanel" id="panel-snake" aria-labelledby="tab-snake" data-board="snake" hidden>
+                <h2 class="sr-only">Trusty Snake</h2>
+                <div class="lb-side">
+                    <div data-podium></div>
+                    <div class="sticky-note lb-note">
+                        <h3>Longest Trustys</h3>
+                        <p data-me-note>Only the top 10 make the board.</p>
+                        <a class="btn btn-sm" href="/pages/games/snake.html">Play Trusty Snake</a>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h2 class="panel-title">Top 10</h2>
+                    <ol class="board" data-list aria-label="Trusty Snake, rank 4 to 10"></ol>
+                </div>
+            </div>
         </section>
     </main>
 
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { h, session, sessionReady } from '/scripts/site.js';
-        import { BOARDS, fetchBoard, renderList, renderPodium, renderSkeleton, renderStatus } from '/scripts/leaderboard.js';
+        import { h, fmt, session, sessionReady, profileHref, styleName } from '/scripts/core/site.js';
+        import { BOARDS, fetchBoard, fetchWeekly, renderList, renderPodium, renderSkeleton, renderStatus } from '/scripts/games/leaderboard.js';
+        import { rankFor } from '/scripts/rewards/milestones.js';
+        import { WEEKLY_BOARDS, PLACES, prizeLine, weekLine, dateLine } from '/scripts/games/weekly.js';
 
         const MAX_ROWS = 50;
         const tabs = [...document.querySelectorAll('[role="tab"]')];
         const panels = Object.fromEntries([...document.querySelectorAll('[role="tabpanel"]')].map((p) => [p.dataset.board, p]));
         const loaded = new Set();
 
-        function meNote(key, entries) {
+        // The clicks board only sends the top MAX_ROWS, so further down your rank comes from your profile.
+        async function clicksRank() {
+            try {
+                const res = await fetch(`/api/leaderboard?action=profile&u=${encodeURIComponent(session.username)}`);
+                const data = res.ok ? await res.json() : null;
+                return data && data.clicks ? data.clicks : null;
+            } catch { return null; }
+        }
+
+        // Your click rank (scripts/rewards/milestones.js), after your place on the clicks board.
+        function rankNote(clicks) {
+            const rank = rankFor(clicks);
+            return rank ? ` Your rank: ${rank.name}.` : '';
+        }
+
+        async function meNote(key, entries) {
             const board = BOARDS[key];
             if (!session.loggedIn) return null;
             const index = entries.findIndex((e) => e.name === session.username);
-            if (index === -1) {
+            if (index !== -1) {
+                const score = entries[index].score;
                 return key === 'clicks'
-                    ? 'You haven’t clicked Trusty yet. He’s up in the header, waiting.'
-                    : 'You’re not on this board yet. Go set a high score!';
+                    ? `You’re #${index + 1} with ${board.format(score)} clicks.${rankNote(score)}`
+                    : `You’re #${index + 1} with ${board.format(score)}.`;
             }
-            return `You’re #${index + 1} with ${board.format(entries[index].score)}${key === 'clicks' ? ' clicks' : ''}.`;
+            if (key !== 'clicks') return 'You’re not on this board yet. Go set a high score!';
+            const mine = entries.length >= MAX_ROWS ? await clicksRank() : null;
+            return mine
+                ? `You’re #${mine.rank} with ${board.format(mine.total)} clicks.${rankNote(mine.total)} Keep going!`
+                : 'You haven’t clicked Trusty yet. He’s up in the header, waiting.';
+        }
+
+        /* ---------- This week (scripts/games/weekly.js): all four boards from one request ---------- */
+
+        const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
+        const nameLink = (name) => styleName(h('a', { href: profileHref(name), title: `${name}'s profile` }, name), name);
+
+        function weeklyBoard(game) {
+            const list = h('ol', { class: 'board', 'aria-label': `${BOARDS[game].label} this week` });
+            const players = h('span', { class: 'weekly-players' });
+            const last = h('p', { class: 'weekly-last', hidden: true });
+            renderSkeleton(list, 5);
+            const section = h('section', { class: 'panel weekly-board', 'aria-labelledby': `weekly-${game}` },
+                h('h3', { class: 'panel-title', id: `weekly-${game}` }, BOARDS[game].label, players),
+                list, last);
+            return { section, list, players, last };
+        }
+
+        // What last week paid on this board.
+        function lastLine(game, last) {
+            if (!last) return null;
+            const when = `Last week (${weekLine(last.week)})`;
+            if (!last.winners.length) {
+                return [h('strong', null, `${when}:`), last.on === false
+                    ? ' no prizes that week.'
+                    : ` nobody won, since only ${plural(last.players, 'player')} played (it takes ${fmt(last.minPlayers || 1)}).`];
+            }
+            return [h('strong', null, `${when}:`), ' ', ...last.winners.flatMap((w, i) => [
+                i ? ' · ' : '', `${['1st', '2nd', '3rd'][w.place - 1] || `#${w.place}`} `, nameLink(w.name),
+                ` (${BOARDS[game].format(w.score)}) won ${fmt(w.prize)}`])];
+        }
+
+        async function loadWeekly() {
+            const panel = panels.weekly;
+            const grid = panel.querySelector('[data-weekly]');
+            const boards = Object.fromEntries(WEEKLY_BOARDS.map((game) => [game, weeklyBoard(game)]));
+            grid.replaceChildren(...Object.values(boards).map((b) => b.section));
+            loaded.add('weekly');
+            try {
+                const data = await fetchWeekly();
+                const { settings } = data;
+                const people = settings.minPlayers === 1 ? '1 person' : `${fmt(settings.minPlayers)} people`;
+                panel.querySelector('#weekly-rule').textContent = settings.on
+                    ? `Every game’s board starts over each week, at midnight Eastern on Sunday night. When it does, the top ${PLACES} on each board win ${prizeLine(settings)} (1st / 2nd / 3rd), as long as at least ${people} played it that week.`
+                    : 'Every game’s board starts over each week, at midnight Eastern on Sunday night. Weekly prizes are taking a break right now, but the boards still count.';
+                panel.querySelector('[data-weekly-when]').textContent = `This week is ${weekLine(data.week)}: it ends at midnight after ${dateLine(data.ends)}.`;
+                for (const game of WEEKLY_BOARDS) {
+                    const b = boards[game];
+                    const board = data.boards[game] || { players: 0, entries: [], last: null };
+                    b.players.textContent = plural(board.players, 'player');
+                    if (board.entries.length) renderList(b.list, board.entries, { key: game, thumbs: false });
+                    else renderStatus(b.list, 'Nobody has played this week yet. Be the first!');
+                    const line = lastLine(game, board.last);
+                    b.last.hidden = !line;
+                    b.last.replaceChildren(...(line || []));
+                }
+                await sessionReady;
+                if (session.loggedIn) {
+                    const mine = WEEKLY_BOARDS.flatMap((game) => {
+                        const at = (data.boards[game]?.entries || []).findIndex((e) => e.name === session.username);
+                        return at === -1 ? [] : [`#${at + 1} on ${BOARDS[game].label}`];
+                    });
+                    panel.querySelector('[data-me-note]').textContent = mine.length
+                        ? `This week you’re ${mine.join(', ')}.${mine.some((m) => /^#[1-3] /.test(m)) ? ' Hold on to it until Sunday night!' : ''}`
+                        : 'You’re not on a board this week yet. Every game you finish counts.';
+                }
+            } catch {
+                loaded.delete('weekly');
+                grid.replaceChildren(h('p', { class: 'board-error' },
+                    'Couldn’t load this week’s boards. ',
+                    h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: loadWeekly }, 'Try again')));
+            }
         }
 
         async function load(key) {
+            if (key === 'weekly') return loadWeekly();
             const panel = panels[key];
             const list = panel.querySelector('[data-list]');
             const podium = panel.querySelector('[data-podium]');
@@ -138,7 +302,7 @@
                 if (rest.length) renderList(list, rest, { key, startRank: 4 });
                 else renderStatus(list, entries.length ? 'That’s everyone so far.' : 'No scores yet. Be the first!');
                 await sessionReady;
-                const note = meNote(key, entries);
+                const note = await meNote(key, entries);
                 if (note) panel.querySelector('[data-me-note]').textContent = note;
             } catch (err) {
                 loaded.delete(key);

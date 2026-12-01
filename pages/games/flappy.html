@@ -9,18 +9,33 @@
     <meta name="theme-color" content="#fbf8f0">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Trusty da Horse">
+    <meta property="og:url" content="https://trustydahorse.com/pages/games/flappy.html">
     <meta property="og:title" content="Flappy Trusty">
     <meta property="og:description" content="How far can Trusty the Horse fly through the deadly pipes?">
-    <meta property="og:image" content="https://trustydahorse.com/images/flappy_thumbnail.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/images/mobile-icon.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="/images/icon-32x32.png">
-    <link rel="icon" type="image/png" sizes="16x16" href="/images/icon-16x16.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Permanent+Marker&display=swap">
+    <meta property="og:image" content="https://trustydahorse.com/images/thumbnails/flappy.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- Where this page sits on the site, for Google to show in place of its address -->
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://trustydahorse.com/"},
+                {"@type": "ListItem", "position": 2, "name": "Games", "item": "https://trustydahorse.com/pages/games.html"},
+                {"@type": "ListItem", "position": 3, "name": "Flappy Trusty", "item": "https://trustydahorse.com/pages/games/flappy.html"}
+            ]
+        }
+    </script>
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/mobile-icon.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/images/icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/icons/icon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/icons/icon-16x16.png">
+    <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles/stylesheet.css">
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
     <link rel="stylesheet" href="/styles/games.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -93,7 +108,8 @@
                         <div class="stat"><span class="stat-label">Last flight</span><span class="stat-value" id="stat-last">0</span></div>
                         <div class="stat"><span class="stat-label" id="stat-best-label">Best</span><span class="stat-value" id="stat-best">0</span></div>
                     </div>
-                    <p class="side-note" data-auth-show="out">Playing as a guest, so your best only saves on this device. <a id="login-link" href="/pages/auth/login.html">Log in</a> to get on the leaderboard.</p>
+                    <p class="side-note" data-auth-show="out">Playing as a guest, so your best only saves on this device. <a id="login-link" href="/pages/auth/login.html">Log in</a> to get on the leaderboard and earn clicks.</p>
+                    <p class="side-note" data-auth-show="in">Every flight earns 2 clicks a point, up to 500 clicks a day.</p>
                 </div>
 
                 <div class="panel">
@@ -117,12 +133,12 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { onSession, sessionReady, loginHref, toast, fmt } from '/scripts/site.js';
-        import { fetchBoard, renderList, renderSkeleton, renderStatus } from '/scripts/leaderboard.js';
+        import { onSession, sessionReady, sessionExpired, loginHref, toast, fmt, announceClicks } from '/scripts/core/site.js';
+        import { fetchBoard, renderList, renderSkeleton, renderStatus } from '/scripts/games/leaderboard.js';
         import {
             loadImage, inkSprite, setupCanvas, offscreen, drawRuledPaper, sound, bindMuteButton,
             bindFocusMode, isForeignKey, isActivationKey, localBest, saveLocalBest, fontsReady, bringIntoView,
-        } from '/scripts/game-kit.js';
+        } from '/scripts/games/game-kit.js';
 
         // Physics, timing and hitbox are identical to the original game so leaderboard scores stay comparable.
         const W = 800, H = 600;
@@ -255,7 +271,7 @@
 
         async function loadArt() {
             const [classic, detailed, seahorse] = await Promise.all([
-                loadImage('/images/trusty.png'), loadImage('/images/detailed_horse.jpg'), loadImage('/images/seahorse.jpg'),
+                loadImage('/images/trusty/trusty-v2-768.webp'), loadImage('/images/trusty/detailed_horse-768.webp'), loadImage('/images/trusty/seahorse-768.webp'),
             ]);
             const size = { width: HORSE_W * scale, height: HORSE_H * scale };
             sprites = {
@@ -483,10 +499,21 @@
             showOverlay('over');
             $('again-btn').focus({ preventScroll: true });
 
-            if (loggedIn && isBest) await submitScore(final);
+            // Every logged-in game that scored goes to the API: a new best for the leaderboard, and clicks either way.
+            if (loggedIn && final > 0) await submitScore(final, isBest);
         }
 
-        async function submitScore(final) {
+        // "+12 clicks!" for a game's reward, or why there wasn't one (scripts/games/game-rewards.js).
+        function rewardNote(reward) {
+            if (!reward) return '';
+            if (reward.added) {
+                announceClicks(reward.clicks, reward.added);
+                return ` +${fmt(reward.added)} clicks!`;
+            }
+            return reward.today >= reward.cap ? ` That’s today’s ${fmt(reward.cap)} clicks from Flappy.` : '';
+        }
+
+        async function submitScore(final, isBest) {
             try {
                 const res = await fetch('/api/flappy-api', {
                     method: 'POST',
@@ -494,13 +521,21 @@
                     body: JSON.stringify({ score: final }),
                 });
                 if (res.status === 401) {
+                    sessionExpired();
                     $('over-sub').textContent = 'Your session expired, so this score wasn’t saved. Log in again to save scores.';
                     return;
                 }
                 if (!res.ok) throw new Error(String(res.status));
-                $('over-sub').textContent = 'High score saved to the leaderboard!';
-                toast('High score saved!', 'success');
-                await Promise.all([loadPersonalBest(), loadBoard()]);
+                const data = await res.json().catch(() => ({}));
+                const earned = rewardNote(data.reward);
+                if (res.status === 201) {
+                    $('over-sub').textContent = `High score saved to the leaderboard!${earned}`;
+                    toast('High score saved!', 'success');
+                    await Promise.all([loadPersonalBest(), loadBoard({ fresh: true })]);
+                } else {
+                    if (isBest) await loadPersonalBest(); // the account already has a better game (from another device, say)
+                    $('over-sub').textContent = `Your best is ${fmt(best)}.${earned}`;
+                }
             } catch {
                 $('over-sub').textContent = 'Couldn’t save your score. Check your connection.';
             }
@@ -554,11 +589,11 @@
             } catch { /* keep the last known best */ }
         }
 
-        async function loadBoard() {
+        async function loadBoard({ fresh = false } = {}) {
             const list = $('board');
             if (!list.children.length) renderSkeleton(list, 5);
             try {
-                const entries = await fetchBoard('flappy');
+                const entries = await fetchBoard('flappy', { fresh });
                 if (entries.length) renderList(list, entries.slice(0, 10), { key: 'flappy' });
                 else renderStatus(list, 'No scores yet! Be the first.');
             } catch {

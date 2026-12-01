@@ -9,17 +9,31 @@
     <meta name="theme-color" content="#fbf8f0">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Trusty da Horse">
+    <meta property="og:url" content="https://trustydahorse.com/pages/comics.html">
     <meta property="og:title" content="Trusty Comics">
     <meta property="og:description" content="Hand-drawn Trusty da Horse comics, straight off the notebook paper.">
     <meta property="og:image" content="https://trustydahorse.com/images/comics/datractorcrew/s1/e1/p1.jpg">
-    <link rel="apple-touch-icon" sizes="180x180" href="/images/mobile-icon.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="/images/icon-32x32.png">
-    <link rel="icon" type="image/png" sizes="16x16" href="/images/icon-16x16.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Permanent+Marker&display=swap">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- Where this page sits on the site, for Google to show in place of its address -->
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://trustydahorse.com/"},
+                {"@type": "ListItem", "position": 2, "name": "Comics", "item": "https://trustydahorse.com/pages/comics.html"}
+            ]
+        }
+    </script>
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/mobile-icon.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/images/icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/icons/icon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/icons/icon-16x16.png">
+    <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles/stylesheet.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -35,7 +49,7 @@
 
         <section class="section-tight container" aria-label="Comic series">
             <article class="card card-link series">
-                <div class="card-media"><img src="/images/comics/datractorcrew/s1/e1/p1.jpg" alt="" width="1022" height="1330" decoding="async" style="object-position: top center"></div>
+                <div class="card-media"><img src="/images/comics/datractorcrew/s1/e1/cover.webp" alt="" width="640" height="833" fetchpriority="high" decoding="async" style="object-position: top center"></div>
                 <div class="card-body">
                     <p class="eyebrow">Where it all started!</p>
                     <h2 class="card-title"><a href="/pages/comics/datractorcrew/datractorcrew.html">Da Tractor Crew</a></h2>

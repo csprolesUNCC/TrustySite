@@ -9,18 +9,33 @@
     <meta name="theme-color" content="#fbf8f0">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Trusty da Horse">
+    <meta property="og:url" content="https://trustydahorse.com/pages/games/trustis.html">
     <meta property="og:title" content="Trustis">
     <meta property="og:description" content="Fit the Trustys Together!">
-    <meta property="og:image" content="https://trustydahorse.com/images/trustis.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/images/mobile-icon.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="/images/icon-32x32.png">
-    <link rel="icon" type="image/png" sizes="16x16" href="/images/icon-16x16.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Permanent+Marker&display=swap">
+    <meta property="og:image" content="https://trustydahorse.com/images/thumbnails/trustis.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- Where this page sits on the site, for Google to show in place of its address -->
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://trustydahorse.com/"},
+                {"@type": "ListItem", "position": 2, "name": "Games", "item": "https://trustydahorse.com/pages/games.html"},
+                {"@type": "ListItem", "position": 3, "name": "Trustis", "item": "https://trustydahorse.com/pages/games/trustis.html"}
+            ]
+        }
+    </script>
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/mobile-icon.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/images/icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/icons/icon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/icons/icon-16x16.png">
+    <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles/stylesheet.css">
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
     <link rel="stylesheet" href="/styles/games.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -121,7 +136,8 @@
                 <div class="panel">
                     <h2 class="panel-title">Top Stackers</h2>
                     <ol class="board" id="leaderboard" aria-label="Trustis top 10"></ol>
-                    <p class="side-note" data-auth-show="out">Playing as a guest, so your best only saves on this device. <a id="login-link" href="/pages/auth/login.html">Log in</a> to get on the leaderboard.</p>
+                    <p class="side-note" data-auth-show="out">Playing as a guest, so your best only saves on this device. <a id="login-link" href="/pages/auth/login.html">Log in</a> to get on the leaderboard and earn clicks.</p>
+                    <p class="side-note" data-auth-show="in">Every game earns 100 clicks for each 10,000 points, up to 500 clicks a day.</p>
                     <div class="panel-foot"><a class="text-link" href="/pages/leaderboard.html#trustis">Full leaderboard</a></div>
                 </div>
                 <div class="panel desktop-only">
@@ -148,9 +164,9 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { fmt, toast, onSession, sessionExpired, loginHref } from '/scripts/site.js';
-        import { fetchBoard, renderList, renderSkeleton, renderStatus } from '/scripts/leaderboard.js';
-        import { loadImage, setupCanvas, drawGraphPaper, isActivationKey, localBest, saveLocalBest, bringIntoView } from '/scripts/game-kit.js';
+        import { fmt, toast, onSession, sessionExpired, loginHref, announceClicks } from '/scripts/core/site.js';
+        import { fetchBoard, renderList, renderSkeleton, renderStatus } from '/scripts/games/leaderboard.js';
+        import { loadImage, setupCanvas, drawGraphPaper, isActivationKey, localBest, saveLocalBest, bringIntoView } from '/scripts/games/game-kit.js';
 
         /* ---------- Rules (standard "Guideline" Tetris) ---------- */
         const COLS = 10;
@@ -567,7 +583,8 @@
             else overNote(isBest ? 'Saving your score…' : `Your best is ${fmt(best)}.`);
             showOverlay('over');
             $('again-btn').focus({ preventScroll: true });
-            if (loggedIn && isBest) submitScore({ score, lines, level });
+            // Every logged-in game that scored goes to the API: a new best for the leaderboard, and clicks either way.
+            if (loggedIn && score > 0) submitScore({ score, lines, level }, isBest);
         }
 
         function pause() {
@@ -651,8 +668,19 @@
             overNote(text);
         };
 
-        // A logged-in player's new best goes on the leaderboard (utils/trustis.js).
-        async function submitScore(game) {
+        // "+100 clicks!" for a game's reward, or why there wasn't one (scripts/games/game-rewards.js).
+        function rewardNote(reward) {
+            if (!reward) return '';
+            if (reward.added) {
+                announceClicks(reward.clicks, reward.added);
+                return ` +${fmt(reward.added)} clicks!`;
+            }
+            return reward.today >= reward.cap ? ` That’s today’s ${fmt(reward.cap)} clicks from Trustis.` : '';
+        }
+
+        // A logged-in player's game goes to utils/trustis.js: a new best goes on the leaderboard, and every game
+        // earns its clicks.
+        async function submitScore(game, isBest) {
             try {
                 const res = await fetch('/api/leaderboard?action=trustis', {
                     method: 'POST',
@@ -662,18 +690,20 @@
                 if (res.status === 401) {
                     sessionExpired();
                     notSaved('Not saved: your login expired.');
-                } else if (res.status === 201) {
+                    return;
+                }
+                if (!res.ok) throw new Error(String(res.status));
+                const earned = rewardNote((await res.json().catch(() => ({}))).reward);
+                if (res.status === 201) {
                     best = Math.max(best, game.score);
                     setStat('best', best);
-                    overNote('Saved to the leaderboard!');
+                    overNote(`Saved to the leaderboard!${earned}`);
                     toast('High score saved!', 'success');
-                    loadLeaderboard();
-                } else if (res.ok) {
-                    // The account already has a better game (from another device, say).
-                    await loadPersonalBest();
-                    notSaved(`Your best is ${fmt(best)}.`);
+                    loadLeaderboard({ fresh: true });
                 } else {
-                    throw new Error(String(res.status));
+                    // Not a best, or the account already has a better game (from another device, say).
+                    if (isBest) await loadPersonalBest();
+                    notSaved(`Your best is ${fmt(best)}.${earned}`);
                 }
             } catch {
                 notSaved('Couldn’t save your score.');
@@ -691,11 +721,11 @@
             } catch { /* keep the last known best */ }
         }
 
-        async function loadLeaderboard() {
+        async function loadLeaderboard({ fresh = false } = {}) {
             const list = $('leaderboard');
             if (!list.children.length) renderSkeleton(list, 5);
             try {
-                const entries = await fetchBoard('trustis');
+                const entries = await fetchBoard('trustis', { fresh });
                 if (entries.length) renderList(list, entries.slice(0, 10), { key: 'trustis' });
                 else renderStatus(list, 'No scores yet! Be the first.');
             } catch {
@@ -973,7 +1003,7 @@
 
         /* ---------- Load ---------- */
         (async () => {
-            sprites = await loadImage('/images/sprites.png');
+            sprites = await loadImage('/images/sprites/trustis.png');
             paper = paintPaper();
             newQueue();
             state = 'intro';

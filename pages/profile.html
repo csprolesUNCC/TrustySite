@@ -4,22 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Profile — Trusty da Horse</title>
-    <meta name="description" content="A Trusty fan's profile: their bio, clicks, high scores, Trustle stats and favorite Trusty TV channel.">
+    <meta name="description" content="A Trusty fan's profile: their bio, clicks, high scores, Trustle and daily games stats and favorite Trusty TV channel.">
     <meta name="theme-color" content="#fbf8f0">
     <meta property="og:type" content="profile">
     <meta property="og:site_name" content="Trusty da Horse">
     <meta property="og:title" content="Trusty Fan Profile">
     <meta property="og:description" content="Clicks, high scores, Trustle streaks and more.">
-    <meta property="og:image" content="https://trustydahorse.com/images/trusty.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/images/mobile-icon.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="/images/icon-32x32.png">
-    <link rel="icon" type="image/png" sizes="16x16" href="/images/icon-16x16.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Permanent+Marker&display=swap">
+    <meta property="og:image" content="https://trustydahorse.com/images/trusty/trusty.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/mobile-icon.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/images/icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/icons/icon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/icons/icon-16x16.png">
+    <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles/stylesheet.css">
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
     <link rel="stylesheet" href="/styles/profile.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -27,14 +28,14 @@
     <trusty-header></trusty-header>
 
     <main id="main">
-        <div class="container section" id="state-loading">
+        <div class="container section page-state" id="state-loading">
             <p class="muted" role="status">Flipping to the right page…</p>
         </div>
 
         <!-- No such user, no user picked while logged out, or the request failed -->
-        <div class="container notfound" id="state-message" hidden>
+        <div class="container notfound page-state" id="state-message" hidden>
             <div class="sheet notfound-sheet">
-                <img class="ink" src="/images/seahorse.jpg" alt="" width="1536" height="1173">
+                <img class="ink" src="/images/trusty/seahorse-768.webp" alt="" width="768" height="587">
                 <div>
                     <p class="eyebrow" id="message-eyebrow"></p>
                     <h1 id="message-title"></h1>
@@ -53,6 +54,10 @@
                 <div class="profile-rename" id="rename" hidden>
                     <button class="btn btn-outline btn-sm" type="button" id="rename-open">Change username</button>
                     <p class="profile-rename-note" id="rename-note"></p>
+                </div>
+                <!-- Someone else's profile, logged in: HayPay, sending them clicks (utils/transfer.js) -->
+                <div class="profile-rename" id="send" hidden>
+                    <button class="btn btn-sm" type="button" id="send-open">Send clicks</button>
                 </div>
             </header>
 
@@ -83,18 +88,45 @@
                 </aside>
             </section>
 
+            <!-- Your own profile only: the Item Shop's themes you own, to pick from (utils/shop.js) -->
+            <section class="section-tight container" id="look" aria-labelledby="look-title" hidden>
+                <div class="panel profile-look">
+                    <div class="profile-look-head">
+                        <h2 class="panel-title" id="look-title">Your themes</h2>
+                        <a class="btn btn-sm btn-highlight" href="/pages/shop.html">Item Shop</a>
+                    </div>
+                    <p class="muted">Pick the colors the site shows you. Only you see your theme; your name’s look shows to everyone.</p>
+                    <div class="profile-themes" id="look-themes" role="group" aria-label="Your themes"></div>
+                    <p class="profile-look-name" id="look-name"></p>
+                    <p class="form-status" id="look-status" role="status"></p>
+                </div>
+            </section>
+
+            <!-- Your own profile only: HayPay, sending clicks to anyone and your last payments (utils/transfer.js) -->
+            <section class="section-tight container" id="haypay" aria-labelledby="haypay-title" hidden>
+                <div class="panel">
+                    <div class="profile-look-head">
+                        <h2 class="panel-title" id="haypay-title">HayPay</h2>
+                        <button class="btn btn-sm" type="button" id="haypay-open">Send clicks</button>
+                    </div>
+                    <p class="muted" id="haypay-rule"></p>
+                    <ul class="profile-payments" id="haypay-list" aria-label="Your last payments"></ul>
+                </div>
+            </section>
+
             <section class="section-tight container" aria-labelledby="stats-title">
                 <div class="section-head">
                     <div>
                         <h2 id="stats-title">Stats</h2>
                         <p>These fill themselves in from playing while logged in.</p>
                     </div>
+                    <button class="btn btn-outline btn-sm" type="button" id="card-btn" hidden>Share as a picture</button>
                 </div>
                 <div class="profile-stats" id="stats"></div>
             </section>
         </div>
 
-        <!-- Changing your username (utils/rename.js). The limits are RENAME_DAYS and USERNAME_MAX in scripts/username.js. -->
+        <!-- Changing your username (utils/rename.js). The limits are RENAME_DAYS and USERNAME_MAX in scripts/core/username.js. -->
         <dialog class="modal profile-rename-dialog" id="rename-dialog" aria-labelledby="rename-title">
             <div class="modal-head">
                 <h2 id="rename-title">Change your username</h2>
@@ -114,15 +146,52 @@
                 </div>
             </form>
         </dialog>
+
+        <!-- HayPay, sending clicks (utils/transfer.js). The limits are TRANSFER in scripts/rewards/transfer.js. -->
+        <dialog class="modal profile-send-dialog" id="send-dialog" aria-labelledby="send-title">
+            <div class="modal-head">
+                <h2 id="send-title">HayPay: send clicks</h2>
+                <button class="btn btn-ghost btn-icon" type="button" id="send-close" aria-label="Close">✕</button>
+            </div>
+            <form class="modal-body" id="send-form" novalidate>
+                <p class="profile-send-info" id="send-info"></p>
+                <!-- From your own profile: find who to send to -->
+                <div class="field" id="send-search-field" hidden>
+                    <label for="send-search">Who to send to</label>
+                    <input type="search" id="send-search" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Start typing a username" aria-describedby="send-search-hint">
+                    <span class="hint" id="send-search-hint" aria-live="polite"></span>
+                </div>
+                <ul class="profile-send-results" id="send-results" aria-label="Matching players"></ul>
+                <p class="profile-send-to" id="send-to"></p>
+                <div class="field">
+                    <label for="send-amount">Clicks</label>
+                    <input type="number" id="send-amount" min="1" step="1" inputmode="numeric" required aria-describedby="send-amount-hint">
+                    <span class="hint" id="send-amount-hint"></span>
+                </div>
+                <div class="field">
+                    <label for="send-note">Note (optional)</label>
+                    <input type="text" id="send-note" maxlength="100" autocomplete="off" placeholder="For the pizza">
+                </div>
+                <p class="form-status" id="send-status" role="status"></p>
+                <div class="btn-row">
+                    <button class="btn" type="submit" id="send-save">Send</button>
+                    <button class="btn btn-ghost" type="button" id="send-cancel">Cancel</button>
+                </div>
+            </form>
+        </dialog>
     </main>
 
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { h, fmt, toast, session, sessionReady, sessionExpired, sessionRenamed, onSession, loginHref, profileHref } from '/scripts/site.js';
-        import { safeDrawing, openDrawing } from '/scripts/leaderboard.js';
-        import { CHANNELS } from '/scripts/tv-lineup.js';
-        import { usernameProblem } from '/scripts/username.js';
+        import { h, fmt, toast, session, sessionReady, sessionExpired, sessionRenamed, onSession, loginHref, profileHref, styleName, applyTheme, namePreview, announceBalance } from '/scripts/core/site.js';
+        import { TRANSFER, amountProblem } from '/scripts/rewards/transfer.js';
+        import { DEFAULTS as SHOP_DEFAULTS, itemsOf, nameStyleOf } from '/scripts/rewards/shop.js';
+        import { safeDrawing, openDrawing, rankBadge, clickIcon } from '/scripts/games/leaderboard.js';
+        import { nextRank, rankProgress, rankFor } from '/scripts/rewards/milestones.js';
+        import { CHANNELS } from '/scripts/media/tv-lineup.js';
+        import { usernameProblem } from '/scripts/core/username.js';
+        import { GAMES as DAILY_GAMES } from '/scripts/games/daily-games.js';
 
         const BIO_MAX = 300; // utils/profile.js allows the same
         const $ = (id) => document.getElementById(id);
@@ -195,11 +264,48 @@
         const emptyLine = (text) => h('p', { class: 'profile-stat-empty' }, text);
         const value = (text) => h('p', { class: 'profile-stat-value' }, text);
 
-        function clicksCard() {
-            const c = profile.clicks;
+        // Their click rank, how far it is to the next one and a bar filling up toward it (scripts/rewards/milestones.js).
+        function clickRank(total) {
+            const next = nextRank(total);
+            const left = next ? next.at - total : 0;
+            return h('div', { class: 'profile-click-rank' },
+                rankBadge(total),
+                h('p', { class: 'profile-stat-detail' }, next ? `${fmt(left)} ${left === 1 ? 'click' : 'clicks'} to ${next.name}` : 'The top rank!'),
+                h('span', { class: 'profile-rank-bar', style: `--w: ${Math.round(rankProgress(total) * 100)}%`, 'aria-hidden': 'true' }));
+        }
+
+        const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmt(Math.abs(n))}`;
+        const GAME_NAMES = { blackjack: 'Blackjack', craps: 'Craps', slots: 'Slots', poker: 'Poker', fever: 'Fever pots' };
+
+        // Trusty's own profile: his click total is the house's net at the casino (utils/house.js), everything players
+        // have lost minus everything they've won, plus any clicks of his own.
+        function houseCard() {
+            const { total, games } = profile.house;
+            const own = profile.clicks ? profile.clicks.total : 0;
+            const all = total + own;
+            const played = Object.keys(GAME_NAMES).filter((game) => games[game]);
             return statCard('Trusty clicks', 'is-clicks',
-                c ? [value(fmt(c.total)), rankLine(c.rank, '/pages/leaderboard.html')]
-                  : emptyLine(profile.isMe ? 'No clicks yet. Trusty’s up in the header, waiting.' : 'No clicks yet.'));
+                value(all < 0 ? signed(all) : fmt(all)),
+                all > 0 ? clickRank(all) : null,
+                h('p', { class: 'profile-stat-detail' }, total >= 0
+                    ? `${fmt(total)} won off players at the casino.`
+                    : `Down ${fmt(-total)} at the casino. The players are winning… for now.`),
+                played.length ? h('p', { class: 'profile-stat-detail' }, played.map((game) => `${GAME_NAMES[game]} ${signed(games[game])}`).join(' · ')) : null,
+                own ? h('p', { class: 'profile-stat-detail' }, `Plus ${fmt(own)} from clicking himself.`) : null);
+        }
+
+        // Plus their click rank, their daily bonus streak, and how betting clicks went this month, at Blackjack,
+        // Craps, the Slots, Poker and on Fever pots.
+        function clicksCard() {
+            if (profile.house) return houseCard();
+            const c = profile.clicks;
+            const bets = profile.bets || {};
+            const played = Object.entries(GAME_NAMES).filter(([game]) => typeof bets[game] === 'number');
+            return statCard('Trusty clicks', 'is-clicks',
+                c ? [value(fmt(c.total)), clickRank(c.total), rankLine(c.rank, '/pages/leaderboard.html')]
+                  : emptyLine(profile.isMe ? 'No clicks yet. Trusty’s up in the header, waiting.' : 'No clicks yet.'),
+                c && c.streak > 0 ? h('p', { class: 'profile-stat-detail' }, `Daily bonus streak: ${fmt(c.streak)} ${c.streak === 1 ? 'day' : 'days'}`) : null,
+                played.length ? h('p', { class: 'profile-stat-detail' }, `This month: ${played.map(([game, name]) => `${name} ${signed(bets[game])}`).join(' · ')}`) : null);
         }
 
         function flappyCard() {
@@ -236,6 +342,14 @@
                 profile.isMe ? h('a', { class: 'text-link', href: '/pages/games/trustis.html' }, 'Play Trustis') : null);
         }
 
+        function snakeCard() {
+            const s = profile.snake;
+            return statCard('Trusty Snake best', 'is-snake',
+                s ? [value(fmt(s.score)), rankLine(s.rank, '/pages/leaderboard.html#snake')]
+                  : emptyLine('Hasn’t fed Trusty any snacks yet.'),
+                profile.isMe ? h('a', { class: 'text-link', href: '/pages/games/snake.html' }, 'Play Trusty Snake') : null);
+        }
+
         function trustleCard() {
             const t = profile.trustle;
             if (!t) {
@@ -259,16 +373,151 @@
                 h('a', { class: 'text-link', href: '/pages/games/trustle.html' }, 'Play today’s Trustle'));
         }
 
+        // The other sites' games they've posted on the Daily Games board (utils/daily.js), one line each.
+        function dailyCard() {
+            const d = profile.daily || {};
+            const pct = (s) => `${s.played ? Math.round((s.won / s.played) * 100) : 0}% won`;
+            const streak = (s) => (s.streak > 1 ? `${fmt(s.streak)}\u2011day streak` : null);
+            const lines = {
+                wordle: (s) => [pct(s), s.average !== null ? `${s.average} guesses on average` : null, streak(s)],
+                connections: (s) => [pct(s), `${fmt(s.perfect)} perfect`, streak(s)],
+                krillion: (s) => [`${fmt(s.average)} on average`, `best ${fmt(s.best)}`, streak(s)],
+                rngdle: (s) => [`${fmt(s.average)} EP on average`, `best ${fmt(s.best)} EP`, streak(s)],
+            };
+            const played = Object.keys(DAILY_GAMES).filter((game) => d[game] && d[game].played);
+            return statCard('Daily Games', 'is-daily',
+                played.length
+                    ? h('ul', { class: 'profile-daily' }, played.map((game) => h('li', null,
+                        h('span', { class: 'profile-daily-game' }, `${DAILY_GAMES[game].name} · ${fmt(d[game].played)} played`),
+                        h('span', { class: 'profile-stat-detail' }, lines[game](d[game]).filter(Boolean).join(' · ')))))
+                    : emptyLine(profile.isMe ? 'You haven’t posted a Wordle, Connections, Krillion or RNGdle yet.' : 'Hasn’t posted any daily games yet.'),
+                h('a', { class: 'text-link', href: '/pages/daily.html' }, 'See today’s boards'));
+        }
+
         function render() {
             document.title = `${profile.username} — Trusty da Horse`;
-            $('profile-name').textContent = profile.username;
+            // Trusty's own account is the house, never on the clicks board.
+            const clickPlace = !profile.house && profile.clicks ? profile.clicks.rank : 0;
+            $('profile-name').replaceChildren(...[styleName(h('span', null, profile.username), profile.username), clickIcon(clickPlace)].filter(Boolean));
             const since = new Date(profile.memberSince);
             $('profile-since').textContent = Number.isNaN(since.getTime()) ? '' : `Trusty fan since ${joinedFormat.format(since)}.`;
             renderRename();
             renderBio();
             renderTv();
-            $('stats').replaceChildren(clicksCard(), flappyCard(), drawCard(), trustisCard(), trustleCard());
+            loadLook();
+            loadWallet();
+            $('stats').replaceChildren(clicksCard(), flappyCard(), drawCard(), trustisCard(), snakeCard(), trustleCard(), dailyCard());
+            $('card-btn').hidden = Boolean(profile.house);
             show('profile');
+        }
+
+        /* ---------- The profile as a picture (scripts/core/share-card.js) ---------- */
+
+        function cardLines() {
+            const p = profile;
+            const t = p.trustle;
+            const lines = [
+                p.flappy && `Flappy Trusty best: ${fmt(p.flappy.score)} (#${fmt(p.flappy.rank)})`,
+                t && t.played && `Trustle: ${Math.round((t.won / t.played) * 100)}% won${t.streak > 1 ? `, ${fmt(t.streak)}-day streak` : ''}`,
+                p.trustis && `Trustis best: ${fmt(p.trustis.score)} (#${fmt(p.trustis.rank)})`,
+                p.snake && `Trusty Snake best: ${fmt(p.snake.score)} (#${fmt(p.snake.rank)})`,
+                p.draw && `Draw Trusty best: ${fmt(p.draw.score)}% (#${fmt(p.draw.rank)})`,
+            ];
+            return lines.filter(Boolean).slice(0, 4);
+        }
+
+        $('card-btn').addEventListener('click', async () => {
+            if (!profile || profile.house) return;
+            const c = profile.clicks;
+            const rank = c ? rankFor(c.total) : null;
+            const lines = cardLines();
+            const { openShareCard } = await import('/scripts/core/share-card.js');
+            openShareCard({
+                eyebrow: 'Trusty fan profile',
+                title: profile.username,
+                big: fmt(c ? c.total : 0),
+                sub: `clicks${rank ? ` · ${rank.name}` : ''}${c && c.rank ? ` · #${fmt(c.rank)} on the board` : ''}`,
+                lines: lines.length ? lines : ['Just getting started!'],
+                filename: `trusty-${profile.username}.png`,
+                text: `${location.origin}${profileHref(profile.username)}`,
+                dialogTitle: profile.isMe ? 'Share your profile' : `Share ${profile.username}’s profile`,
+            });
+        });
+
+        /* ---------- Your themes (the Item Shop, utils/shop.js) ---------- */
+
+        // What the shop says you have ({ owned, equipped }), once it's answered.
+        let shop = null;
+        let switching = false;
+
+        function renderLook() {
+            const mine = profile && profile.isMe && session.loggedIn;
+            $('look').hidden = !mine || !shop;
+            if (!mine || !shop) return;
+            const themes = itemsOf('theme').filter((t) => t.id === SHOP_DEFAULTS.theme || shop.owned.includes(t.id));
+            $('look-themes').replaceChildren(...themes.map((t) => h('button', {
+                type: 'button',
+                class: 'profile-theme',
+                'aria-pressed': String(shop.equipped.theme === t.id),
+                disabled: switching,
+                onclick: () => pickTheme(t),
+            },
+            h('span', { class: 'profile-theme-swatch', style: `--sw-page: ${t.swatch[0]}; --sw-ink: ${t.swatch[1]}`, 'aria-hidden': 'true' }),
+            t.name)));
+            const style = nameStyleOf(shop);
+            $('look-name').replaceChildren(
+                themes.length > 1 ? '' : 'Only the Notebook so far: the Item Shop has more. ',
+                'Your name: ', namePreview(profile.username, style),
+                style ? '' : ' (plain for now)');
+        }
+
+        async function loadLook() {
+            if (!profile.isMe || !session.loggedIn || shop) { renderLook(); return; }
+            try {
+                const res = await fetch('/api/leaderboard?action=shop');
+                if (!res.ok) return;
+                const data = await res.json();
+                shop = { owned: Array.isArray(data.owned) ? data.owned : [], equipped: { ...SHOP_DEFAULTS, ...(data.equipped || {}) } };
+            } catch { /* no theme picker this time */ }
+            renderLook();
+        }
+
+        async function pickTheme(theme) {
+            if (switching || shop.equipped.theme === theme.id) return;
+            switching = true;
+            const status = $('look-status');
+            status.dataset.tone = 'info';
+            status.textContent = 'Switching…';
+            renderLook();
+            try {
+                const res = await fetch('/api/leaderboard?action=shop', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ do: 'equip', id: theme.id }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 401) {
+                    sessionExpired();
+                    status.dataset.tone = 'error';
+                    status.replaceChildren('Your login expired. ', h('a', { href: loginHref() }, 'Log in again'), ' to switch themes.');
+                    return;
+                }
+                if (!res.ok) {
+                    status.dataset.tone = 'error';
+                    status.textContent = data.error || 'Couldn’t switch themes. Try again?';
+                    return;
+                }
+                shop = { owned: Array.isArray(data.owned) ? data.owned : shop.owned, equipped: { ...SHOP_DEFAULTS, ...(data.equipped || {}) } };
+                applyTheme(shop.equipped.theme);
+                status.textContent = '';
+                toast(`${theme.name} is on.`, 'success');
+            } catch {
+                status.dataset.tone = 'error';
+                status.textContent = 'Couldn’t reach the server. Check your connection and try again.';
+            } finally {
+                switching = false;
+                renderLook();
+            }
         }
 
         /* ---------- Editing your bio ---------- */
@@ -345,8 +594,10 @@
             if (!rename) return;
             const next = rename.next ? new Date(rename.next) : null;
             const waiting = Boolean(next) && !Number.isNaN(next.getTime());
-            $('rename-open').hidden = Boolean(rename.admin) || waiting;
-            $('rename-note').textContent = rename.admin
+            $('rename-open').hidden = Boolean(rename.admin || rename.house) || waiting;
+            $('rename-note').textContent = rename.house
+                ? 'Trusty keeps his name, since his casino winnings go by it.'
+                : rename.admin
                 ? 'Admin accounts keep their username, since the admin panel goes by it.'
                 : waiting ? `You can change your username again on ${joinedFormat.format(next)}.` : '';
         }
@@ -419,10 +670,199 @@
             }
         });
 
+        /* ---------- HayPay: sending clicks to other players (utils/transfer.js) ---------- */
+
+        const TRANSFER_API = '/api/leaderboard?action=transfer';
+        const sendDialog = $('send-dialog');
+        const sendSearch = $('send-search');
+        const sendAmount = $('send-amount');
+        const whenFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+        // What the API says about your clicks and payments ({ clicks, canSend, sendableAt, left, house, recent }).
+        let wallet = null;
+        // Who the dialog sends to.
+        let sendTo = null;
+        let searchTimer = 0;
+        let searchSeq = 0;
+        let sending = false;
+
+        const notYet = () => {
+            const at = new Date(wallet.sendableAt);
+            return `Accounts can send clicks once they’re ${TRANSFER.minAgeDays} days old${Number.isNaN(at.getTime()) ? '' : `: yours can from ${joinedFormat.format(at)}`}.`;
+        };
+        const nameLinkOf = (name) => styleName(h('a', { href: profileHref(name) }, name), name);
+
+        function renderSend() {
+            const ready = Boolean(profile && session.loggedIn && wallet && !wallet.house);
+            $('send-open').textContent = profile ? `Send clicks to ${profile.username}` : 'Send clicks';
+            $('send').hidden = !ready || profile.isMe || Boolean(profile.house);
+            $('haypay').hidden = !ready || !profile.isMe;
+            if (!ready || !profile.isMe) return;
+            $('haypay-rule').textContent = wallet.canSend
+                ? `HayPay is how you send your clicks to another player: up to ${fmt(TRANSFER.max)} at a time and ${fmt(TRANSFER.perDay)} a day. Payments can’t be undone, so check the name first.`
+                : `HayPay is how you send your clicks to another player. ${notYet()}`;
+            const recent = Array.isArray(wallet.recent) ? wallet.recent : [];
+            $('haypay-list').replaceChildren(...(recent.length ? recent.map((p) => {
+                const at = new Date(p.at);
+                return h('li', null,
+                    h('span', { class: 'profile-payment-amount' }, `${p.sent ? '−' : '+'}${fmt(p.amount)}`),
+                    h('span', null, p.sent ? 'to ' : 'from ', typeof p.name === 'string' ? nameLinkOf(p.name) : 'someone'),
+                    p.note ? h('span', { class: 'profile-payment-note' }, `“${p.note}”`) : null,
+                    Number.isNaN(at.getTime()) ? null : h('span', { class: 'profile-payment-when' }, whenFormat.format(at)));
+            }) : [h('li', { class: 'muted' }, 'No payments yet, either way.')]));
+        }
+
+        async function loadWallet() {
+            if (!session.loggedIn) { wallet = null; renderSend(); return; }
+            try {
+                const res = await fetch(TRANSFER_API);
+                if (res.status === 401) { wallet = null; return; }
+                if (!res.ok) return;
+                wallet = await res.json();
+            } catch { /* no Send clicks this time */ }
+            renderSend();
+        }
+
+        function renderSendInfo() {
+            const info = $('send-info');
+            if (!wallet.canSend) { info.textContent = notYet(); return; }
+            const left = Math.min(wallet.left, TRANSFER.max);
+            info.textContent = `You have ${fmt(wallet.clicks)} clicks${wallet.left < TRANSFER.perDay ? ` and can send ${fmt(wallet.left)} more today` : ''}.`;
+            sendAmount.max = Math.max(1, Math.min(left, wallet.clicks));
+            $('send-amount-hint').textContent = `From ${fmt(TRANSFER.min)} to ${fmt(TRANSFER.max)} at a time.`;
+        }
+
+        function renderSendTo() {
+            $('send-to').replaceChildren(...(sendTo ? ['To: ', styleName(h('span', null, sendTo), sendTo)] : [profile.isMe ? 'Pick who to send to.' : '']));
+            for (const button of $('send-results').querySelectorAll('button')) {
+                button.setAttribute('aria-pressed', String(button.dataset.name === sendTo));
+            }
+        }
+
+        async function searchNames() {
+            const q = sendSearch.value.trim();
+            const seq = ++searchSeq;
+            const hint = $('send-search-hint');
+            if (!q) { $('send-results').replaceChildren(); hint.textContent = ''; return; }
+            try {
+                const res = await fetch(`${TRANSFER_API}&q=${encodeURIComponent(q)}`);
+                if (res.status === 401) { sessionExpired(); return; }
+                const data = await res.json().catch(() => ({}));
+                if (seq !== searchSeq) return; // a newer search is on its way
+                const names = Array.isArray(data.names) ? data.names.filter((n) => typeof n === 'string') : [];
+                hint.textContent = names.length ? `${names.length === 1 ? '1 player' : `${names.length} players`} found.` : `Nobody’s name starts with “${q}”.`;
+                $('send-results').replaceChildren(...names.map((name) => h('li', null,
+                    h('button', {
+                        type: 'button',
+                        class: 'btn btn-outline btn-sm',
+                        dataset: { name },
+                        'aria-pressed': String(name === sendTo),
+                        onclick: () => { sendTo = name; renderSendTo(); sendAmount.focus(); },
+                    }, styleName(h('span', null, name), name)))));
+            } catch {
+                if (seq === searchSeq) hint.textContent = 'Couldn’t look that up. Check your connection?';
+            }
+        }
+
+        function openSend(name) {
+            if (!wallet) return;
+            sendTo = name;
+            const searching = !name;
+            $('send-title').textContent = name ? `HayPay: send clicks to ${name}` : 'HayPay: send clicks';
+            $('send-search-field').hidden = !searching;
+            sendSearch.value = '';
+            $('send-search-hint').textContent = '';
+            $('send-results').replaceChildren();
+            sendAmount.value = '';
+            sendAmount.removeAttribute('aria-invalid');
+            $('send-note').value = '';
+            $('send-status').textContent = '';
+            $('send-save').disabled = !wallet.canSend;
+            renderSendInfo();
+            renderSendTo();
+            sendDialog.showModal();
+            (searching ? sendSearch : sendAmount).focus();
+        }
+
+        $('send-open').addEventListener('click', () => openSend(profile.username));
+        $('haypay-open').addEventListener('click', () => openSend(null));
+        $('send-close').addEventListener('click', () => sendDialog.close());
+        $('send-cancel').addEventListener('click', () => sendDialog.close());
+        sendDialog.addEventListener('click', (e) => { if (e.target === sendDialog) sendDialog.close(); });
+        sendAmount.addEventListener('input', () => sendAmount.removeAttribute('aria-invalid'));
+        sendSearch.addEventListener('input', () => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(searchNames, 250);
+        });
+        // Enter in the search box picks the only match instead of sending.
+        sendSearch.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            const only = $('send-results').querySelectorAll('button');
+            if (only.length === 1) only[0].click();
+        });
+
+        $('send-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (sending || !wallet) return;
+            const status = $('send-status');
+            const amount = Number(sendAmount.value);
+            status.dataset.tone = 'error';
+            if (!wallet.canSend) { status.textContent = notYet(); return; }
+            if (!sendTo) { status.textContent = 'Pick who to send to first.'; sendSearch.focus(); return; }
+            const problem = amountProblem(amount)
+                || (amount > wallet.clicks ? `You only have ${fmt(wallet.clicks)} clicks.` : '')
+                || (amount > wallet.left ? `You can only send ${fmt(wallet.left)} more clicks today.` : '');
+            if (problem) {
+                sendAmount.setAttribute('aria-invalid', 'true');
+                status.textContent = problem;
+                sendAmount.focus();
+                return;
+            }
+            if (!confirm(`Send ${fmt(amount)} ${amount === 1 ? 'click' : 'clicks'} to ${sendTo}? This can’t be undone.`)) return;
+            sending = true;
+            $('send-save').disabled = true;
+            status.dataset.tone = 'info';
+            status.textContent = 'Sending…';
+            try {
+                const res = await fetch(TRANSFER_API, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ to: sendTo, amount, note: $('send-note').value }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 401) {
+                    sessionExpired();
+                    status.dataset.tone = 'error';
+                    status.replaceChildren('Your login expired. ', h('a', { href: loginHref() }, 'Log in again'), ' to send clicks.');
+                    return;
+                }
+                if (Number.isSafeInteger(data.clicks)) { wallet.clicks = data.clicks; announceBalance(data.clicks); }
+                if (Number.isSafeInteger(data.left)) wallet.left = data.left;
+                if (!res.ok) {
+                    status.dataset.tone = 'error';
+                    status.textContent = data.error || 'Couldn’t send those clicks. Try again?';
+                    renderSendInfo();
+                    return;
+                }
+                const to = data.sent && typeof data.sent.to === 'string' ? data.sent.to : sendTo;
+                sendDialog.close();
+                toast(`Sent ${fmt(amount)} ${amount === 1 ? 'click' : 'clicks'} to ${to}!`, 'success');
+                loadWallet();
+            } catch {
+                status.dataset.tone = 'error';
+                status.textContent = 'Couldn’t reach the server. Check your connection and try again.';
+            } finally {
+                sending = false;
+                $('send-save').disabled = !wallet.canSend;
+            }
+        });
+
         // Logging out elsewhere on the page hides the edit and rename buttons.
         onSession(() => {
             if (!profile) return;
             renderRename();
+            renderLook();
+            loadWallet();
             if ($('bio-form').hidden) renderBio();
         });
 

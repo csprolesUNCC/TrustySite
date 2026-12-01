@@ -1,34 +1,22 @@
 import { connectToDatabase } from '../utils/db.js';
 import { authenticateUser } from '../utils/auth.js';
+import { cachePublic } from '../utils/cache.js';
 import { decodePngDataUrl, encodeAlphaPng } from '../utils/png.js';
 import { reportDrawing } from '../utils/moderation.js';
-import { gradeDrawing, GRADER_VERSION, INK_ALPHA } from '../scripts/draw-grader.js';
-import { DRAW_SIZE } from '../scripts/draw-reference.js';
+import { recordWeekly } from '../utils/weekly.js';
+import { boardBefore, notifyPassed } from '../utils/notifications.js';
+import { gradeDrawing, cleanInk, GRADER_VERSION } from '../scripts/games/draw-grader.js';
+import { DRAW_SIZE } from '../scripts/games/draw-reference.js';
 
 // Drawings are shown to every visitor, so only accept a real PNG data URL of sane size.
 const PNG_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
 const MAX_IMAGE_LENGTH = 1_000_000;
 
-// The copy that gets stored and shown is redrawn from the pixels: black ink, nothing else. Faint pixels
-// the grader doesn't count as ink are only kept right next to ink (the soft edge of a line), so nothing
-// can hide in faint pixels, colors or extra PNG data, and a few huge drawings can't make the leaderboard
-// response too big to send.
+// The copy that gets stored and shown is redrawn from the pixels as black ink (cleanInk), never the upload
+// itself, so nothing can hide in faint pixels, colors or extra PNG data, and a few huge drawings can't make the
+// leaderboard response too big to send.
 function cleanDrawing(rgba) {
-    const N = DRAW_SIZE;
-    const inkAt = (x, y) => x >= 0 && y >= 0 && x < N && y < N && rgba[(y * N + x) * 4 + 3] > INK_ALPHA;
-    const alpha = new Uint8Array(N * N);
-    for (let y = 0; y < N; y++) {
-        for (let x = 0; x < N; x++) {
-            const a = rgba[(y * N + x) * 4 + 3];
-            if (!a) continue;
-            let keep = a > INK_ALPHA;
-            for (let dy = -1; dy <= 1 && !keep; dy++) {
-                for (let dx = -1; dx <= 1 && !keep; dx++) keep = inkAt(x + dx, y + dy);
-            }
-            if (keep) alpha[y * N + x] = a;
-        }
-    }
-    return `data:image/png;base64,${encodeAlphaPng(alpha, N, N).toString('base64')}`;
+    return `data:image/png;base64,${encodeAlphaPng(cleanInk(rgba), DRAW_SIZE, DRAW_SIZE).toString('base64')}`;
 }
 
 // Scores from older graders aren't comparable, so boards and personal bests only count the current one.
@@ -55,6 +43,7 @@ export default async (req, res) => {
                 .limit(10)
                 .toArray();
             // `id` and `at` pick out this exact drawing for the Report button (see utils/moderation.js).
+            cachePublic(req, res);
             return res.status(200).json(scores.map(({ _id, timestamp, ...entry }) => ({ ...entry, id: _id, at: timestamp })));
         }
 
@@ -90,6 +79,11 @@ export default async (req, res) => {
                 return res.status(400).json({ error: 'Invalid image' });
             }
 
+            // Every drawing goes on this week's board (utils/weekly.js) if it's the player's best this week. It
+            // shares its timestamp with the saved drawing, so taking that drawing down takes this down too.
+            const timestamp = new Date();
+            await recordWeekly(user, 'draw', graded, timestamp);
+
             const existingScore = await collection.findOne(
                 { userId: user.userId, ...CURRENT },
                 { sort: { score: -1 } }
@@ -99,6 +93,8 @@ export default async (req, res) => {
                 return res.status(200).json({ message: 'Not a new high score', score: graded });
             }
 
+            // Anyone this passes on the board's top 10 hears about it (utils/notifications.js).
+            const top = await boardBefore(collection, CURRENT);
             // A new drawing starts with no reports; the old one's reports were about a different picture.
             await collection.updateOne(
                 { userId: user.userId },
@@ -109,12 +105,13 @@ export default async (req, res) => {
                         score: graded,
                         drawing: cleanDrawing(pixels),
                         grader: GRADER_VERSION,
-                        timestamp: new Date()
+                        timestamp
                     },
                     $unset: { reports: '', reportedBy: '' }
                 },
                 { upsert: true }
             );
+            await notifyPassed('draw', top, user, graded);
             return res.status(201).json({ message: 'Score saved!', score: graded });
         }
 

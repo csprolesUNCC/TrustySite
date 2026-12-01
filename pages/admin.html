@@ -7,15 +7,16 @@
     <meta name="description" content="Admin tools for Trusty da Horse.">
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#fbf8f0">
-    <link rel="apple-touch-icon" sizes="180x180" href="/images/mobile-icon.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="/images/icon-32x32.png">
-    <link rel="icon" type="image/png" sizes="16x16" href="/images/icon-16x16.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Permanent+Marker&display=swap">
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/mobile-icon.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/images/icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/icons/icon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/icons/icon-16x16.png">
+    <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles/stylesheet.css">
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
     <link rel="stylesheet" href="/styles/admin.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -23,14 +24,14 @@
     <trusty-header></trusty-header>
 
     <main id="main">
-        <div class="container section" id="state-loading">
+        <div class="container section page-state" id="state-loading">
             <p class="muted" role="status">Checking your admin badge…</p>
         </div>
 
         <!-- Logged out, or not an admin -->
-        <div class="container notfound" id="state-message" hidden>
+        <div class="container notfound page-state" id="state-message" hidden>
             <div class="sheet notfound-sheet">
-                <img class="ink" src="/images/seahorse.jpg" alt="" width="1536" height="1173">
+                <img class="ink" src="/images/trusty/seahorse-768.webp" alt="" width="768" height="587">
                 <div>
                     <p class="eyebrow" id="message-eyebrow"></p>
                     <h1 id="message-title"></h1>
@@ -44,13 +45,17 @@
             <header class="page-head container">
                 <p class="eyebrow">Admins only</p>
                 <h1>Admin Panel</h1>
-                <p class="lead">Look over Draw Trusty drawings and usernames, and take down anything that doesn’t belong on the site.</p>
+                <p class="lead">Look over Draw Trusty drawings, usernames and Daily Games results, take down anything that doesn’t belong on the site, start events that boost the site’s rewards, set what the weekly leaderboards pay, and see who’s sending other players big HayPay payments.</p>
             </header>
 
             <section class="section-tight container" aria-label="Admin tools">
                 <div class="tabs" role="tablist" aria-label="Admin tools">
                     <button class="tab" role="tab" type="button" id="tab-drawings" aria-controls="panel-drawings" aria-selected="true" data-tab="drawings">Drawings</button>
                     <button class="tab" role="tab" type="button" id="tab-users" aria-controls="panel-users" aria-selected="false" tabindex="-1" data-tab="users">Usernames</button>
+                    <button class="tab" role="tab" type="button" id="tab-daily" aria-controls="panel-daily" aria-selected="false" tabindex="-1" data-tab="daily">Daily Games</button>
+                    <button class="tab" role="tab" type="button" id="tab-events" aria-controls="panel-events" aria-selected="false" tabindex="-1" data-tab="events">Events</button>
+                    <button class="tab" role="tab" type="button" id="tab-weekly" aria-controls="panel-weekly" aria-selected="false" tabindex="-1" data-tab="weekly">Weekly</button>
+                    <button class="tab" role="tab" type="button" id="tab-payments" aria-controls="panel-payments" aria-selected="false" tabindex="-1" data-tab="payments">Payments</button>
                 </div>
 
                 <div role="tabpanel" id="panel-drawings" aria-labelledby="tab-drawings" data-tab="drawings">
@@ -71,6 +76,95 @@
                     </div>
                     <div id="users"></div>
                 </div>
+
+                <div role="tabpanel" id="panel-daily" aria-labelledby="tab-daily" data-tab="daily" hidden>
+                    <div class="admin-head">
+                        <p class="admin-summary" id="daily-summary" role="status"></p>
+                    </div>
+                    <ul class="admin-flagged admin-daily" id="daily" aria-label="Daily Games results that were flagged or reported, newest first"></ul>
+                </div>
+
+                <div role="tabpanel" id="panel-events" aria-labelledby="tab-events" data-tab="events" hidden>
+                    <div class="admin-head">
+                        <p class="admin-summary" id="events-summary" role="status"></p>
+                        <button class="btn btn-danger btn-sm" type="button" id="event-end" hidden>End it now</button>
+                    </div>
+                    <form class="panel admin-event-form" id="event-form" novalidate>
+                        <h2 class="panel-title">Start an event</h2>
+                        <p class="muted">An event multiplies what the rewards you pick pay (never their daily caps, so reaching a cap takes as long as ever), from midnight Eastern on its first day to midnight after its last. Everyone sees a banner at the top of every page while it’s on or coming up. Starting one replaces any other.</p>
+                        <div class="field">
+                            <label for="event-name">Name</label>
+                            <input type="text" id="event-name" maxlength="60" required placeholder="Thanksgiving Feast">
+                        </div>
+                        <div class="field">
+                            <label for="event-text">Message (optional)</label>
+                            <textarea id="event-text" rows="2" maxlength="200" placeholder="Happy Thanksgiving from Trusty!"></textarea>
+                        </div>
+                        <fieldset class="field admin-event-boosts">
+                            <legend>What it boosts</legend>
+                            <div id="event-boosts"></div>
+                        </fieldset>
+                        <div class="admin-event-row">
+                            <div class="field">
+                                <label for="event-times">By</label>
+                                <select id="event-times"></select>
+                            </div>
+                            <div class="field">
+                                <label for="event-from">First day</label>
+                                <input type="date" id="event-from" required>
+                            </div>
+                            <div class="field">
+                                <label for="event-to">Last day</label>
+                                <input type="date" id="event-to" required>
+                            </div>
+                        </div>
+                        <div class="btn-row">
+                            <button class="btn" type="submit" id="event-save">Start event</button>
+                        </div>
+                        <p class="form-status" id="event-status" role="status"></p>
+                    </form>
+                </div>
+
+                <div role="tabpanel" id="panel-weekly" aria-labelledby="tab-weekly" data-tab="weekly" hidden>
+                    <div class="admin-head">
+                        <p class="admin-summary" id="weekly-summary" role="status"></p>
+                    </div>
+                    <form class="panel admin-event-form" id="weekly-form" novalidate>
+                        <h2 class="panel-title">Weekly prizes</h2>
+                        <p class="muted">When a week ends (midnight Eastern on Sunday night), the top 3 on each game’s weekly board (Flappy Trusty, Draw Trusty, Trustis and Trusty Snake) are paid these clicks, if enough people played it that week. A change counts for the week that’s on now. Flappy, Trustis and Snake scores come from the browser and could be made up, so take a fake one down below before the week ends.</p>
+                        <label class="admin-check"><input type="checkbox" id="weekly-on"> Pay weekly prizes</label>
+                        <div class="admin-event-row">
+                            <div class="field">
+                                <label for="weekly-prize-1">1st place</label>
+                                <input type="number" id="weekly-prize-1" min="0" step="1" inputmode="numeric" required>
+                            </div>
+                            <div class="field">
+                                <label for="weekly-prize-2">2nd place</label>
+                                <input type="number" id="weekly-prize-2" min="0" step="1" inputmode="numeric" required>
+                            </div>
+                            <div class="field">
+                                <label for="weekly-prize-3">3rd place</label>
+                                <input type="number" id="weekly-prize-3" min="0" step="1" inputmode="numeric" required>
+                            </div>
+                            <div class="field">
+                                <label for="weekly-min">Fewest players</label>
+                                <input type="number" id="weekly-min" min="1" step="1" inputmode="numeric" required>
+                            </div>
+                        </div>
+                        <div class="btn-row">
+                            <button class="btn" type="submit" id="weekly-save">Save prizes</button>
+                        </div>
+                        <p class="form-status" id="weekly-status" role="status"></p>
+                    </form>
+                    <div class="admin-weekly" id="weekly-boards"></div>
+                </div>
+
+                <div role="tabpanel" id="panel-payments" aria-labelledby="tab-payments" data-tab="payments" hidden>
+                    <div class="admin-head">
+                        <p class="admin-summary" id="payments-summary" role="status"></p>
+                    </div>
+                    <ul class="admin-flagged" id="payments" aria-label="Big HayPay payments, newest first"></ul>
+                </div>
             </section>
         </div>
     </main>
@@ -78,8 +172,13 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { h, fmt, toast, sessionReady, sessionExpired, loginHref, profileHref } from '/scripts/site.js';
-        import { openDrawing } from '/scripts/leaderboard.js';
+        import { h, fmt, toast, sessionReady, sessionExpired, loginHref, profileHref, eventChanged } from '/scripts/core/site.js';
+        import { openDrawing, BOARDS, fetchWeekly } from '/scripts/games/leaderboard.js';
+        import { BOARD_NAMES, describe } from '/scripts/games/daily-games.js';
+        import { BOOSTS, BOOST_KEYS, TIMES, MAX_DAYS, cleanEvent, boostLine, whenLine, isOn, daysIn } from '/scripts/rewards/events.js';
+        import { dayOf } from '/scripts/rewards/milestones.js';
+        import { WEEKLY_BOARDS, PLACES, MAX_PRIZE, MAX_MIN_PLAYERS, cleanSettings, prizeLine, weekLine, dateLine } from '/scripts/games/weekly.js';
+        import { TRANSFER } from '/scripts/rewards/transfer.js';
 
         // Everything here comes from utils/moderation.js (?action=admin on api/leaderboard.js), which checks
         // that you're an admin on every request. Names come from other users, so they're only ever set as text.
@@ -285,11 +384,331 @@
             }
         }
 
+        /* ---------- Daily Games ---------- */
+
+        // Results on the Daily Games board (utils/daily.js) that were flagged when they were posted (they show
+        // Sus? there) or that players reported. Looks fine clears both; Remove takes the result off the board for good.
+        let dailyResults = [];
+
+        function summarizeDaily() {
+            $('daily-summary').textContent = dailyResults.length
+                ? `${plural(dailyResults.length, 'result')} flagged or reported.`
+                : 'Nothing flagged or reported. Everyone’s being honest, apparently.';
+        }
+
+        function dailyItem(r) {
+            const item = h('li', null,
+                nameLink(r.name, 'admin-user-name'),
+                h('span', null, `${BOARD_NAMES[r.game] || r.game}${r.n !== null && r.n !== undefined ? ` #${fmt(r.n)}` : ''}: ${describe(r.game, r.result)}`),
+                h('span', { class: 'admin-flags' }, [...r.flags, r.reports ? plural(r.reports, 'report') : null].filter(Boolean).join(' · ')),
+                h('span', { class: 'admin-user-joined' }, formatDate(r.at)),
+                h('span', { class: 'btn-row' },
+                    h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => moderateDaily(r, item, 'dismiss') }, 'Looks fine'),
+                    h('button', { type: 'button', class: 'btn btn-danger btn-sm', onclick: () => moderateDaily(r, item, 'remove') }, 'Remove')));
+            return item;
+        }
+
+        async function moderateDaily(r, item, action) {
+            if (action === 'remove' && !confirm(`Take ${r.name}’s ${BOARD_NAMES[r.game]} result off the board? They can’t post that puzzle again.`)) return;
+            const buttons = [...item.querySelectorAll('button')];
+            buttons.forEach((b) => { b.disabled = true; });
+            try {
+                const { res, data, denied } = await request('', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'daily', do: action, id: r.id }),
+                });
+                if (denied) return;
+                if (!res.ok && res.status !== 409) throw new Error(data.error);
+                const next = item.nextElementSibling || item.previousElementSibling;
+                item.remove();
+                dailyResults = dailyResults.filter((x) => x !== r);
+                summarizeDaily();
+                toast(res.status === 409 ? (data.error || 'Already taken down.') : action === 'remove' ? 'Result taken down.' : 'Cleared.', 'success');
+                next?.querySelector('button')?.focus();
+            } catch {
+                buttons.forEach((b) => { b.disabled = false; });
+                toast('Couldn’t do that. Try again?', 'error');
+            }
+        }
+
+        async function loadDaily() {
+            const summary = $('daily-summary');
+            summary.textContent = 'Loading results…';
+            try {
+                const { res, data, denied } = await request('&view=daily');
+                if (denied) return;
+                if (!res.ok || !Array.isArray(data.results)) throw new Error(`HTTP ${res.status}`);
+                dailyResults = data.results.map((r) => ({ ...r, flags: Array.isArray(r.flags) ? r.flags : [], reports: Number(r.reports) || 0 }));
+                $('daily').replaceChildren(...dailyResults.map(dailyItem));
+                summarizeDaily();
+            } catch {
+                loaded.delete('daily');
+                $('daily').replaceChildren();
+                summary.replaceChildren('Couldn’t load the results. ', retryButton('daily'));
+            }
+        }
+
+        /* ---------- Events ---------- */
+
+        // Events and boosts (scripts/rewards/events.js), from utils/events.js (?action=event on api/leaderboard.js, which
+        // checks you're an admin when you save). Loaded past the CDN, so a change shows here at once.
+        const EVENT_API = '/api/leaderboard?action=event';
+        const plusDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+        let currentEvent = null;
+
+        $('event-boosts').replaceChildren(...BOOST_KEYS.map((key) => h('label', { class: 'admin-check' },
+            h('input', { type: 'checkbox', name: 'boost', value: key }), ` ${BOOSTS[key][0].toUpperCase()}${BOOSTS[key].slice(1)}`)));
+        $('event-times').replaceChildren(...TIMES.map((n) => h('option', { value: n }, `${n}x`)));
+        $('event-from').value = dayOf();
+        $('event-to').value = plusDays(dayOf(), 2);
+
+        function summarizeEvent() {
+            const today = dayOf();
+            const e = currentEvent;
+            $('events-summary').textContent = e
+                ? `${isOn(e, today) ? 'On now' : 'Coming up'}: “${e.name}”, ${boostLine(e)}, ${whenLine(e, today)}.`
+                : 'No event on or coming up. Rewards pay their usual amounts.';
+            $('event-end').hidden = !e;
+        }
+
+        async function eventRequest(body) {
+            const res = await fetch(EVENT_API + (body ? '' : '&fresh=1'), body ? {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            } : undefined);
+            const data = await res.json().catch(() => ({}));
+            if (res.status === 401) { sessionExpired(); needLogin(); }
+            else if (res.status === 403) notAdmin();
+            return { res, data, denied: res.status === 401 || res.status === 403 };
+        }
+
+        async function loadEvents() {
+            $('events-summary').textContent = 'Loading the event…';
+            try {
+                const { res, data, denied } = await eventRequest();
+                if (denied) return;
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                currentEvent = cleanEvent(data.event);
+                summarizeEvent();
+            } catch {
+                loaded.delete('events');
+                $('events-summary').replaceChildren('Couldn’t load the event. ', retryButton('events'));
+            }
+        }
+
+        $('event-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const status = $('event-status');
+            const event = {
+                name: $('event-name').value,
+                text: $('event-text').value,
+                boosts: [...document.querySelectorAll('#event-boosts input:checked')].map((box) => box.value),
+                times: Number($('event-times').value),
+                from: $('event-from').value,
+                to: $('event-to').value,
+            };
+            status.dataset.tone = 'error';
+            if (!event.name.trim()) { status.textContent = 'Give the event a name.'; return; }
+            if (!event.boosts.length) { status.textContent = 'Pick at least one thing for it to boost.'; return; }
+            if (!event.from || !event.to || event.to < event.from) { status.textContent = 'The last day can’t be before the first.'; return; }
+            if (daysIn(event.from, event.to) > MAX_DAYS) { status.textContent = `An event can run ${MAX_DAYS} days at most.`; return; }
+            if (event.to < dayOf()) { status.textContent = 'That event would already be over.'; return; }
+            if (currentEvent && !confirm(`Replace “${currentEvent.name}” with this event?`)) return;
+            $('event-save').disabled = true;
+            status.textContent = 'Saving…';
+            delete status.dataset.tone;
+            try {
+                const { res, data, denied } = await eventRequest(event);
+                if (denied) return;
+                if (!res.ok) throw new Error(data.error || 'Couldn’t save the event.');
+                currentEvent = cleanEvent(data.event);
+                eventChanged(currentEvent);
+                summarizeEvent();
+                status.dataset.tone = 'success';
+                status.textContent = 'Event saved. Other visitors see it within a minute.';
+            } catch (error) {
+                status.dataset.tone = 'error';
+                status.textContent = error.message;
+            } finally {
+                $('event-save').disabled = false;
+            }
+        });
+
+        $('event-end').addEventListener('click', async () => {
+            if (!currentEvent || !confirm(`End “${currentEvent.name}” now? Rewards go back to their usual amounts.`)) return;
+            $('event-end').disabled = true;
+            try {
+                const { res, denied } = await eventRequest({ do: 'end' });
+                if (denied) return;
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                currentEvent = null;
+                eventChanged(null);
+                summarizeEvent();
+                toast('Event ended.', 'success');
+            } catch {
+                toast('Couldn’t end the event. Try again?', 'error');
+            } finally {
+                $('event-end').disabled = false;
+            }
+        });
+
+        /* ---------- Weekly ---------- */
+
+        // The weekly boards and their prizes (scripts/games/weekly.js), from utils/weekly.js (?action=weekly on
+        // api/leaderboard.js, which checks you're an admin for &admin=1 and every POST).
+        const WEEKLY_API = '/api/leaderboard?action=weekly';
+        const prizeInputs = Array.from({ length: PLACES }, (_, i) => $(`weekly-prize-${i + 1}`));
+        prizeInputs.forEach((input) => { input.max = MAX_PRIZE; });
+        $('weekly-min').max = MAX_MIN_PLAYERS;
+        let weeklySettings = null;
+
+        function showWeeklySettings(settings) {
+            weeklySettings = settings;
+            $('weekly-on').checked = settings.on;
+            prizeInputs.forEach((input, i) => { input.value = settings.prizes[i]; });
+            $('weekly-min').value = settings.minPlayers;
+        }
+
+        function weeklyLine(data) {
+            const s = data.settings;
+            return `This week is ${weekLine(data.week)} and ends at midnight after ${dateLine(data.ends)}. ${s.on
+                ? `Each board pays its top ${PLACES} ${prizeLine(s)}, with at least ${plural(s.minPlayers, 'player')}.`
+                : 'Weekly prizes are off.'}`;
+        }
+
+        function weeklyItem(game, entry, place) {
+            const item = h('li', null,
+                nameLink(entry.name, 'admin-user-name'),
+                h('span', null, `#${place}: ${BOARDS[game].format(entry.score)}`),
+                h('span', { class: 'admin-user-joined' }, formatDate(entry.at)),
+                h('span', { class: 'btn-row' },
+                    h('button', { type: 'button', class: 'btn btn-danger btn-sm', onclick: () => removeWeekly(game, entry, item) }, 'Take down')));
+            return item;
+        }
+
+        function weeklySection(game, board) {
+            const last = board.last;
+            const lastText = !last ? null
+                : last.winners.length ? `Last week (${weekLine(last.week)}) paid ${last.winners.map((w) => `${w.name} ${fmt(w.prize)}`).join(', ')}.`
+                : `Last week (${weekLine(last.week)}) paid nobody (${plural(last.players, 'player')}${last.on === false ? ', prizes off' : ''}).`;
+            return h('section', { class: 'admin-users', 'aria-labelledby': `weekly-title-${game}` },
+                h('h2', { class: 'admin-subhead', id: `weekly-title-${game}` }, `${BOARDS[game].label} (${plural(board.players, 'player')})`),
+                lastText ? h('p', { class: 'muted' }, lastText) : null,
+                board.entries.length
+                    ? h('ul', { class: 'admin-flagged' }, board.entries.map((entry, i) => weeklyItem(game, entry, i + 1)))
+                    : h('p', { class: 'muted' }, 'Nobody has played this week yet.'));
+        }
+
+        async function loadWeekly() {
+            const summary = $('weekly-summary');
+            summary.textContent = 'Loading the weekly boards…';
+            try {
+                const data = await fetchWeekly({ admin: true });
+                showWeeklySettings(cleanSettings(data.settings));
+                summary.textContent = weeklyLine(data);
+                $('weekly-boards').replaceChildren(...WEEKLY_BOARDS.map((game) => weeklySection(game, data.boards[game] || { players: 0, entries: [], last: null })));
+            } catch (error) {
+                if (error.status === 401) { sessionExpired(); return needLogin(); }
+                if (error.status === 403) return notAdmin();
+                loaded.delete('weekly');
+                $('weekly-boards').replaceChildren();
+                summary.replaceChildren('Couldn’t load the weekly boards. ', retryButton('weekly'));
+            }
+        }
+
+        async function weeklyPost(body) {
+            const res = await fetch(WEEKLY_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            const data = await res.json().catch(() => ({}));
+            if (res.status === 401) { sessionExpired(); needLogin(); }
+            else if (res.status === 403) notAdmin();
+            return { res, data, denied: res.status === 401 || res.status === 403 };
+        }
+
+        async function removeWeekly(game, entry, item) {
+            if (!confirm(`Take ${entry.name}’s ${BOARDS[game].format(entry.score)} off this week’s ${BOARDS[game].label} board? They can’t get back on it until next week. Their all-time best stays.`)) return;
+            const buttons = [...item.querySelectorAll('button')];
+            buttons.forEach((b) => { b.disabled = true; });
+            try {
+                const { res, data, denied } = await weeklyPost({ do: 'remove', id: entry.id });
+                if (denied) return;
+                if (!res.ok && res.status !== 409) throw new Error(data.error);
+                toast(res.status === 409 ? (data.error || 'Already taken down.') : 'Score taken down.', 'success');
+                loadWeekly();
+            } catch {
+                buttons.forEach((b) => { b.disabled = false; });
+                toast('Couldn’t take that score down. Try again?', 'error');
+            }
+        }
+
+        $('weekly-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const status = $('weekly-status');
+            const settings = cleanSettings({
+                on: $('weekly-on').checked,
+                prizes: prizeInputs.map((input) => Number(input.value)),
+                minPlayers: Number($('weekly-min').value),
+            });
+            status.dataset.tone = 'error';
+            if (!settings) {
+                status.textContent = `Each place pays a whole number of clicks from 0 to ${fmt(MAX_PRIZE)}, and it takes from 1 to ${fmt(MAX_MIN_PLAYERS)} players.`;
+                return;
+            }
+            $('weekly-save').disabled = true;
+            status.textContent = 'Saving…';
+            delete status.dataset.tone;
+            try {
+                const { res, data, denied } = await weeklyPost({ do: 'settings', ...settings });
+                if (denied) return;
+                if (!res.ok) throw new Error(data.error || 'Couldn’t save the prizes.');
+                showWeeklySettings(cleanSettings(data.settings) || settings);
+                status.dataset.tone = 'success';
+                status.textContent = 'Saved. The leaderboard page shows the new prizes within a minute.';
+                loadWeekly();
+            } catch (error) {
+                status.dataset.tone = 'error';
+                status.textContent = error.message;
+            } finally {
+                $('weekly-save').disabled = false;
+            }
+        });
+
+        /* ---------- Payments ---------- */
+
+        // HayPay payments of TRANSFER.review clicks or more (utils/transfer.js), newest first. They can't be
+        // undone from here: this is for seeing who's passing clicks to whom.
+        const STATUS_NAMES = { pending: 'didn’t finish', refunded: 'refunded' };
+
+        async function loadPayments() {
+            const summary = $('payments-summary');
+            summary.textContent = 'Loading payments…';
+            try {
+                const { res, data, denied } = await request('&view=transfers');
+                if (denied) return;
+                if (!res.ok || !Array.isArray(data.payments)) throw new Error(`HTTP ${res.status}`);
+                const payments = data.payments;
+                const total = payments.filter((p) => p.status === 'done').reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+                summary.textContent = payments.length
+                    ? `${plural(payments.length, 'payment')} of ${fmt(TRANSFER.review)} clicks or more, ${fmt(total)} clicks in all. Newest first.`
+                    : `Nobody has sent ${fmt(TRANSFER.review)} clicks or more yet.`;
+                $('payments').replaceChildren(...payments.map((p) => h('li', null,
+                    h('span', null, nameLink(p.from, 'admin-user-name'), ' → ', nameLink(p.to, 'admin-user-name')),
+                    h('span', null, `${fmt(p.amount)} clicks${STATUS_NAMES[p.status] ? ` (${STATUS_NAMES[p.status]})` : ''}`),
+                    p.note ? h('span', { class: 'admin-flags' }, `“${p.note}”`) : null,
+                    h('span', { class: 'admin-user-joined' }, formatDate(p.at)))));
+            } catch {
+                loaded.delete('payments');
+                $('payments').replaceChildren();
+                summary.replaceChildren('Couldn’t load the payments. ', retryButton('payments'));
+            }
+        }
+
         /* ---------- Tabs ---------- */
 
         const tabs = [...document.querySelectorAll('[role="tab"]')];
         const panels = Object.fromEntries([...document.querySelectorAll('[role="tabpanel"]')].map((p) => [p.dataset.tab, p]));
-        const loaders = { drawings: loadDrawings, users: loadUsers };
+        const loaders = { drawings: loadDrawings, users: loadUsers, daily: loadDaily, events: loadEvents, weekly: loadWeekly, payments: loadPayments };
         const loaded = new Set();
 
         function load(key) {

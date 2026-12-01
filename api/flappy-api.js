@@ -1,5 +1,12 @@
 import { connectToDatabase } from '../utils/db.js';
 import { authenticateUser } from '../utils/auth.js';
+import { cachePublic } from '../utils/cache.js';
+import { rewardGame } from '../utils/game-rewards.js';
+import { recordWeekly } from '../utils/weekly.js';
+import { boardBefore, notifyPassed } from '../utils/notifications.js';
+
+// Far past anything a person can reach (a pencil every ~1.5 seconds is ~2,400 an hour).
+const MAX_SCORE = 100000;
 
 export default async (req, res) => {
     const { method } = req;
@@ -14,23 +21,30 @@ export default async (req, res) => {
             const user = authenticateUser(req);
             if (!user) return res.status(401).json({ error: 'Auth required' });
 
-            const { score } = req.body;
-            if (typeof score !== 'number' || score < 0) {
+            // The score comes from the browser, so all this can check is that it's a believable whole number.
+            const score = req.body?.score;
+            if (!Number.isSafeInteger(score) || score < 0 || score > MAX_SCORE) {
                 return res.status(400).json({ error: 'Invalid score' });
             }
 
+            // Every finished game earns clicks (utils/game-rewards.js), best or not, and goes on this week's board
+            // (utils/weekly.js) if it's their best this week.
+            const [reward] = await Promise.all([rewardGame(user, 'flappy', score), recordWeekly(user, 'flappy', score)]);
             const existingScore = await collection.findOne({ userId: user.userId });
 
             if (existingScore && score <= existingScore.score) {
-                return res.status(200).json({ message: 'Not a new high score' });
+                return res.status(200).json({ message: 'Not a new high score', reward });
             }
 
+            // Anyone this passes on the board's top 10 hears about it (utils/notifications.js).
+            const top = await boardBefore(collection);
             await collection.updateOne(
                 { userId: user.userId },
                 { $set: { userId: user.userId, name: user.username, score, timestamp: new Date() } },
                 { upsert: true }
             );
-            return res.status(201).json({ message: 'Score updated!' });
+            await notifyPassed('flappy', top, user, score);
+            return res.status(201).json({ message: 'Score updated!', reward });
         }
 
         // --- 2. GET HIGH SCORE OR LEADERBOARD (GET) ---
@@ -52,6 +66,7 @@ export default async (req, res) => {
                 .limit(10)
                 .toArray();
 
+            cachePublic(req, res);
             return res.status(200).json(scores);
         }
 

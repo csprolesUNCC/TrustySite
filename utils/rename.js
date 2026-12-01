@@ -1,14 +1,15 @@
 import { ObjectId } from 'mongodb';
+import { isHouse } from './house.js';
 import { connectToDatabase } from './db.js';
 import connectToUsersDatabase from './connect.js';
-import { authenticateUser, isAdmin, setAuthCookie } from './auth.js';
-import { usernameProblem, RENAME_DAYS } from '../scripts/username.js';
+import { authenticateUser, isAdmin, setAuthCookie, tokenRevoked } from './auth.js';
+import { usernameProblem, RENAME_DAYS } from '../scripts/core/username.js';
 
 // Changing your username (the Change username button on your own profile, pages/profile.html), served from
 // api/leaderboard.js as ?action=rename so it doesn't take up another Vercel function.
 //   POST { username }: renames the logged-in account, at most once every RENAME_DAYS days. Answers
 //     { username, nextRename } and sets a login cookie with the new name.
-// The new name has to follow the sign-up rules (scripts/username.js) and can't be anyone else's, capitals
+// The new name has to follow the sign-up rules (scripts/core/username.js) and can't be anyone else's, capitals
 // aside. ADMINS (utils/auth.js) go by name, so admin accounts can't be renamed and nobody can take an admin's
 // name. The account keeps its old names in `pastUsernames`.
 // The game collections keep a copy of each player's name (NAME_COPIES) for the boards, so a rename copies the
@@ -24,8 +25,11 @@ const NAME_COPIES = [
     ['scores', 'name'], // Flappy Trusty
     ['draw_scores', 'name'],
     ['trustis_scores', 'name'],
+    ['snake_scores', 'name'],
     ['trustle', 'username'],
     ['profiles', 'username'],
+    ['daily_scores', 'name'],
+    ['weekly_scores', 'name'],
 ];
 
 /**
@@ -35,8 +39,13 @@ const NAME_COPIES = [
  */
 export async function copyName(userId, username) {
     const db = await connectToDatabase();
-    await Promise.all(NAME_COPIES.map(([collection, field]) =>
-        db.collection(collection).updateMany({ userId: String(userId) }, { $set: { [field]: username } })));
+    await Promise.all([
+        ...NAME_COPIES.map(([collection, field]) =>
+            db.collection(collection).updateMany({ userId: String(userId) }, { $set: { [field]: username } })),
+        // HayPay payments (utils/transfer.js) keep both names, by who sent and who received.
+        db.collection('transfers').updateMany({ from: String(userId) }, { $set: { fromName: username } }),
+        db.collection('transfers').updateMany({ to: String(userId) }, { $set: { toName: username } }),
+    ]);
 }
 
 /**
@@ -52,20 +61,25 @@ export function nextRename(account) {
 
 /**
  * @param {object} user - The payload from authenticateUser.
- * @returns {Promise<string>} The account's username now, which isn't the token's if it was renamed since the
- * token was made. The token's when the account can't be looked up.
+ * @returns {Promise<{ username: string, revoked: boolean }>} The account's username now, which isn't the token's
+ * if it was renamed since the token was made, and whether the token was made before the account's password was
+ * last reset (tokenRevoked in utils/auth.js), so it no longer counts. The token's name, not revoked, when the
+ * account can't be looked up.
  */
-export async function currentUsername(user) {
+export async function currentAccount(user) {
     try {
         const { db } = await connectToUsersDatabase();
         const account = await db.collection('users').findOne(
             { _id: new ObjectId(String(user.userId)) },
-            { projection: { username: 1 } }
+            { projection: { username: 1, passwordChangedAt: 1 } }
         );
-        return account && typeof account.username === 'string' ? account.username : user.username;
+        return {
+            username: account && typeof account.username === 'string' ? account.username : user.username,
+            revoked: tokenRevoked(user, account),
+        };
     } catch (error) {
-        console.error('Username lookup failed:', error);
-        return user.username;
+        console.error('Account lookup failed:', error);
+        return { username: user.username, revoked: false };
     }
 }
 
@@ -74,6 +88,7 @@ export default async function rename(req, res) {
     const user = authenticateUser(req);
     if (!user) return res.status(401).json({ error: 'Authentication required' });
     if (isAdmin(user)) return res.status(403).json({ error: 'Admin accounts keep their username: the admin panel goes by it.' });
+    if (isHouse(user.username)) return res.status(403).json({ error: 'Trusty keeps his name: his casino winnings go by it.' });
 
     const sent = req.body && req.body.username;
     const username = typeof sent === 'string' ? sent.trim() : '';
@@ -84,15 +99,16 @@ export default async function rename(req, res) {
         const { db } = await connectToUsersDatabase();
         const accounts = db.collection('users');
         const _id = new ObjectId(String(user.userId));
-        const account = await accounts.findOne({ _id }, { projection: { username: 1, usernameChangedAt: 1 } });
-        if (!account) return res.status(401).json({ error: 'Authentication required' });
+        const account = await accounts.findOne({ _id }, { projection: { username: 1, usernameChangedAt: 1, passwordChangedAt: 1 } });
+        if (!account || tokenRevoked(user, account)) return res.status(401).json({ error: 'Authentication required' });
+        if (isHouse(account.username)) return res.status(403).json({ error: 'Trusty keeps his name: his casino winnings go by it.' });
         if (account.username === username) return res.status(400).json({ error: 'That’s already your username.' });
         const next = nextRename(account);
         if (next) {
             return res.status(429).json({ error: `You can only change your username once every ${RENAME_DAYS} days.`, nextRename: next });
         }
 
-        const taken = isAdmin({ username }) || await accounts.findOne(
+        const taken = isAdmin({ username }) || isHouse(username) || await accounts.findOne(
             { username, _id: { $ne: _id } },
             { collation: CASE_INSENSITIVE, projection: { _id: 1 } }
         );

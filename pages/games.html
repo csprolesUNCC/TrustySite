@@ -4,22 +4,36 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Games — Trusty da Horse</title>
-    <meta name="description" content="Play Trustle, Trusty Fever, Flappy Trusty, Trustis, Draw Trusty, Trusty Snake, Blackjack and more. Log in to get your name on the leaderboards.">
+    <meta name="description" content="Play Trustle, Trusty Fever, Flappy Trusty, Trustis, Draw Trusty, Trusty Snake and more, and compare your daily Wordle and Connections. Log in to get your name on the leaderboards.">
     <link rel="canonical" href="https://trustydahorse.com/pages/games.html">
     <meta name="theme-color" content="#fbf8f0">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Trusty da Horse">
+    <meta property="og:url" content="https://trustydahorse.com/pages/games.html">
     <meta property="og:title" content="Trusty's Game Corner">
     <meta property="og:description" content="Try your luck and skill with Trusty Da Horse in a variety of fun (and probably rigged) games!">
-    <meta property="og:image" content="https://trustydahorse.com/images/trusty.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/images/mobile-icon.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="/images/icon-32x32.png">
-    <link rel="icon" type="image/png" sizes="16x16" href="/images/icon-16x16.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Permanent+Marker&display=swap">
+    <meta property="og:image" content="https://trustydahorse.com/images/trusty/trusty.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- Where this page sits on the site, for Google to show in place of its address -->
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://trustydahorse.com/"},
+                {"@type": "ListItem", "position": 2, "name": "Games", "item": "https://trustydahorse.com/pages/games.html"}
+            ]
+        }
+    </script>
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/mobile-icon.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/images/icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/icons/icon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/icons/icon-16x16.png">
+    <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles/stylesheet.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -31,6 +45,7 @@
             <p class="eyebrow">Trusty's Game Corner</p>
             <h1>Play with Trusty!</h1>
             <p class="lead">Try your luck and skill with Trusty Da Horse in a variety of fun (and probably rigged) games!</p>
+            <p>Blackjack, Craps, Slots and Poker for clicks are at <a href="/pages/casino.html">the Casino</a>.</p>
         </header>
 
         <section class="section-tight container" aria-labelledby="originals-title">
@@ -44,7 +59,7 @@
 
             <div class="grid" style="--grid-min: 280px">
                 <article class="card card-link">
-                    <div class="card-media"><img src="/images/fever_thumbnail.png" alt="" width="1200" height="900" loading="lazy" decoding="async"></div>
+                    <div class="card-media"><img src="/images/thumbnails/fever.webp" alt="" width="800" height="600" fetchpriority="high" decoding="async"></div>
                     <div class="card-body">
                         <ul class="tags"><li class="tag tag-new">New</li><li class="tag">Up to 4 players</li></ul>
                         <h3 class="card-title"><a href="/pages/games/fever.html">Trusty Fever</a></h3>
@@ -52,7 +67,7 @@
                     </div>
                 </article>
                 <article class="card card-link">
-                    <div class="card-media"><img src="/images/trustle_thumbnail.png" alt="" width="1200" height="900" loading="lazy" decoding="async"></div>
+                    <div class="card-media"><img src="/images/thumbnails/trustle.webp" alt="" width="800" height="600" decoding="async"></div>
                     <div class="card-body">
                         <ul class="tags"><li class="tag tag-new">New</li><li class="tag tag-green">Daily</li><li class="tag">Touch-friendly</li></ul>
                         <h3 class="card-title"><a href="/pages/games/trustle.html">Trustle</a></h3>
@@ -60,7 +75,7 @@
                     </div>
                 </article>
                 <article class="card card-link">
-                    <div class="card-media"><img src="/images/flappy_thumbnail.png" alt="" width="1200" height="900" loading="lazy" decoding="async"></div>
+                    <div class="card-media"><img src="/images/thumbnails/flappy.webp" alt="" width="800" height="600" loading="lazy" decoding="async"></div>
                     <div class="card-body">
                         <ul class="tags"><li class="tag tag-gold">Leaderboard</li><li class="tag">Touch-friendly</li></ul>
                         <h3 class="card-title"><a href="/pages/games/flappy.html">Flappy Trusty</a></h3>
@@ -68,7 +83,7 @@
                     </div>
                 </article>
                 <article class="card card-link">
-                    <div class="card-media"><img src="/images/trustis.png" alt="" width="1200" height="900" loading="lazy" decoding="async"></div>
+                    <div class="card-media"><img src="/images/thumbnails/trustis.webp" alt="" width="800" height="600" loading="lazy" decoding="async"></div>
                     <div class="card-body">
                         <ul class="tags"><li class="tag tag-new">New</li><li class="tag tag-gold">Leaderboard</li><li class="tag">Touch-friendly</li></ul>
                         <h3 class="card-title"><a href="/pages/games/trustis.html">Trustis</a></h3>
@@ -76,7 +91,7 @@
                     </div>
                 </article>
                 <article class="card card-link">
-                    <div class="card-media"><img src="/images/draw_thumbnail.png" alt="" width="1200" height="900" loading="lazy" decoding="async"></div>
+                    <div class="card-media"><img src="/images/thumbnails/draw.webp" alt="" width="800" height="600" loading="lazy" decoding="async"></div>
                     <div class="card-body">
                         <ul class="tags"><li class="tag tag-gold">Leaderboard</li><li class="tag">Touch-friendly</li></ul>
                         <h3 class="card-title"><a href="/pages/games/draw.html">Draw Trusty</a></h3>
@@ -84,21 +99,23 @@
                     </div>
                 </article>
                 <article class="card card-link">
-                    <div class="card-media"><img src="/images/snake_thumbnail.png" alt="" width="1200" height="900" loading="lazy" decoding="async"></div>
+                    <div class="card-media"><img src="/images/thumbnails/snake.webp" alt="" width="800" height="600" loading="lazy" decoding="async"></div>
                     <div class="card-body">
                         <ul class="tags"><li class="tag">Touch-friendly</li></ul>
                         <h3 class="card-title"><a href="/pages/games/snake.html">Trusty Snake</a></h3>
                         <p>How long can you make him????</p>
                     </div>
                 </article>
-                <article class="card card-link">
-                    <div class="card-media"><img src="/images/blackjack_thumbnail.png" alt="" width="1200" height="900" loading="lazy" decoding="async"></div>
-                    <div class="card-body">
-                        <ul class="tags"><li class="tag">Touch-friendly</li></ul>
-                        <h3 class="card-title"><a href="/pages/games/casino.html">Trusty Blackjack</a></h3>
-                        <p>Beat the dealer! Test your luck at the horse casino.</p>
-                    </div>
-                </article>
+            </div>
+        </section>
+
+        <section class="section-tight container" aria-labelledby="daily-title">
+            <div class="section-head">
+                <div>
+                    <h2 id="daily-title">Daily Games</h2>
+                    <p>Today’s Trustle, plus everyone’s Wordle, Connections, Krillion and RNGdle. Paste your results and see who did best.</p>
+                </div>
+                <a class="btn btn-highlight" href="/pages/daily.html">See today’s boards</a>
             </div>
         </section>
 
@@ -112,7 +129,7 @@
 
             <div class="grid" style="--grid-min: 250px">
                 <article class="card card-link">
-                    <div class="card-media"><img src="/images/driving_thumbnail.png" alt="" width="620" height="426" loading="lazy" decoding="async"></div>
+                    <div class="card-media"><img src="/images/thumbnails/driving.webp" alt="" width="620" height="426" loading="lazy" decoding="async"></div>
                     <div class="card-body">
                         <ul class="tags"><li class="tag tag-quiet">Hosted externally</li><li class="tag tag-quiet">Keyboard</li></ul>
                         <h3 class="card-title"><a href="/pages/games/driving.html">Trusty's Traffic Crime Simulator</a></h3>
@@ -120,7 +137,7 @@
                     </div>
                 </article>
                 <article class="card card-link">
-                    <div class="card-media"><img src="/images/crazycattle.png" alt="" width="904" height="654" loading="lazy" decoding="async"></div>
+                    <div class="card-media"><img src="/images/thumbnails/crazycattle.webp" alt="" width="800" height="579" loading="lazy" decoding="async"></div>
                     <div class="card-body">
                         <ul class="tags"><li class="tag tag-quiet">Hosted externally</li><li class="tag tag-quiet">Keyboard</li></ul>
                         <h3 class="card-title"><a href="/pages/games/crazycattle.html">Trusty's Crazy Cattle 3D!</a></h3>
@@ -128,7 +145,7 @@
                     </div>
                 </article>
                 <article class="card card-link">
-                    <div class="card-media"><img src="/images/gta.jpg" alt="" width="280" height="180" loading="lazy" decoding="async"></div>
+                    <div class="card-media"><img src="/images/thumbnails/gta.jpg" alt="" width="280" height="180" loading="lazy" decoding="async"></div>
                     <div class="card-body">
                         <ul class="tags"><li class="tag tag-quiet">Hosted externally</li><li class="tag tag-quiet">Keyboard</li></ul>
                         <h3 class="card-title"><a href="/pages/games/gta.html">Grand Theft Trusty</a></h3>
@@ -136,7 +153,7 @@
                     </div>
                 </article>
                 <article class="card card-link">
-                    <div class="card-media"><img src="/images/football_thumbnail.png" alt="" width="2155" height="1517" loading="lazy" decoding="async"></div>
+                    <div class="card-media"><img src="/images/thumbnails/football.webp" alt="" width="800" height="563" loading="lazy" decoding="async"></div>
                     <div class="card-body">
                         <ul class="tags"><li class="tag tag-quiet">Hosted externally</li><li class="tag tag-quiet">Keyboard</li></ul>
                         <h3 class="card-title"><a href="/pages/games/football.html">Trusty NFL '94</a></h3>

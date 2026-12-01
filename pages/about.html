@@ -9,17 +9,31 @@
     <meta name="theme-color" content="#fbf8f0">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Trusty da Horse">
+    <meta property="og:url" content="https://trustydahorse.com/pages/about.html">
     <meta property="og:title" content="Who is Trusty?">
     <meta property="og:description" content="A stick-figure horse born on notebook paper in 8th grade math class.">
-    <meta property="og:image" content="https://trustydahorse.com/images/trusty.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/images/mobile-icon.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="/images/icon-32x32.png">
-    <link rel="icon" type="image/png" sizes="16x16" href="/images/icon-16x16.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Permanent+Marker&display=swap">
+    <meta property="og:image" content="https://trustydahorse.com/images/trusty/trusty.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- Where this page sits on the site, for Google to show in place of its address -->
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://trustydahorse.com/"},
+                {"@type": "ListItem", "position": 2, "name": "About Trusty", "item": "https://trustydahorse.com/pages/about.html"}
+            ]
+        }
+    </script>
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/mobile-icon.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/images/icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/icons/icon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/icons/icon-16x16.png">
+    <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/styles/stylesheet.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -77,19 +91,19 @@
             </div>
             <div class="forms-grid">
                 <figure class="polaroid">
-                    <img class="ink" src="/images/trusty.png" alt="Classic Trusty, the stick-figure horse" width="1536" height="1173" loading="lazy" decoding="async">
+                    <img class="ink" src="/images/trusty/trusty-v2.webp" alt="Classic Trusty, the stick-figure horse" width="1536" height="1173" loading="lazy" decoding="async">
                     <figcaption>Classic Trusty</figcaption>
                 </figure>
                 <figure class="polaroid">
-                    <img src="/images/detailed_horse.jpg" alt="A detailed photo of a brown horse galloping" width="1536" height="1173" loading="lazy" decoding="async">
+                    <img src="/images/trusty/detailed_horse-768.webp" alt="A detailed photo of a brown horse galloping" width="768" height="587" loading="lazy" decoding="async">
                     <figcaption>Detailed Trusty<small>Flappy Trusty, 10 points</small></figcaption>
                 </figure>
                 <figure class="polaroid">
-                    <img class="ink" src="/images/seahorse.jpg" alt="Seahorse Trusty: a stick figure with a curly tail" width="1536" height="1173" loading="lazy" decoding="async">
+                    <img class="ink" src="/images/trusty/seahorse-768.webp" alt="Seahorse Trusty: a stick figure with a curly tail" width="768" height="587" loading="lazy" decoding="async">
                     <figcaption>Seahorse Trusty<small>Flappy Trusty, 20 points</small></figcaption>
                 </figure>
                 <figure class="polaroid">
-                    <img src="/images/3dSample.jpg" alt="A low-poly 3D horse" width="1280" height="720" loading="lazy" decoding="async">
+                    <img src="/images/trusty/3dSample.webp" alt="A low-poly 3D horse" width="1280" height="720" loading="lazy" decoding="async">
                     <figcaption>3D Trusty<small><a href="/pages/viewer.html">Spin him around</a></small></figcaption>
                 </figure>
             </div>

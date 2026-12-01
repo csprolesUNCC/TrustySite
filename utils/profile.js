@@ -3,14 +3,19 @@ import connectToUsersDatabase from './connect.js';
 import { authenticateUser, isAdmin } from './auth.js';
 import { cleanText } from './text.js';
 import { nextRename } from './rename.js';
-import { GRADER_VERSION } from '../scripts/draw-grader.js';
-import { puzzleNumber, cleanGame, statsFrom } from '../scripts/trustle.js';
-import { CHANNELS } from '../scripts/tv-lineup.js';
+import { GRADER_VERSION } from '../scripts/games/draw-grader.js';
+import { puzzleNumber, cleanGame, statsFrom } from '../scripts/games/trustle.js';
+import { CHANNELS } from '../scripts/media/tv-lineup.js';
+import { dayOf, dailyStatus } from '../scripts/rewards/milestones.js';
+import { monthOf } from './bank.js';
+import { isHouse, houseWinnings } from './house.js';
+import { dailyStats } from './daily.js';
 
 // Profile pages (pages/profile.html), served from api/leaderboard.js as ?action=profile so they don't
 // take up another Vercel function.
 //   GET ?u=<username>: anyone can see a profile. The stats come from the game data the site already
-//     keeps; only the bio is written by the user. Never returns an email. Your own profile also says
+//     keeps; only the bio is written by the user. Never returns an email. Trusty's own account (utils/house.js)
+//     also gets `house: { total, games }`, what he's won from everyone at the casino. Your own profile also says
 //     whether you can change your username yet (`rename`, see utils/rename.js).
 //   POST { bio }: saves the logged-in user's own bio (in the `profiles` collection of the game db).
 
@@ -44,25 +49,30 @@ async function getProfile(req, res) {
     const flappyCol = db.collection('scores');
     const drawCol = db.collection('draw_scores');
     const trustisCol = db.collection('trustis_scores');
+    const snakeCol = db.collection('snake_scores');
     const best = { sort: { score: -1, timestamp: 1 } };
-    const [clickDoc, flappyDoc, drawDoc, trustisDoc, trustleDoc, profileDoc] = await Promise.all([
-        clicksCol.findOne({ userId }, { projection: { clicks: 1, tvSeconds: 1 } }),
+    const [clickDoc, flappyDoc, drawDoc, trustisDoc, snakeDoc, trustleDoc, profileDoc, daily] = await Promise.all([
+        clicksCol.findOne({ userId }, { projection: { clicks: 1, tvSeconds: 1, 'bank.stats': 1, daily: 1 } }),
         flappyCol.findOne({ userId }, { ...best, projection: { score: 1, timestamp: 1 } }),
         drawCol.findOne({ userId, grader: GRADER_VERSION }, { ...best, projection: { score: 1, timestamp: 1, drawing: 1 } }),
         trustisCol.findOne({ userId }, { ...best, projection: { score: 1, lines: 1, level: 1, timestamp: 1 } }),
+        snakeCol.findOne({ userId }, { ...best, projection: { score: 1, timestamp: 1 } }),
         db.collection('trustle').findOne({ userId }, { projection: { games: 1 } }),
         db.collection('profiles').findOne({ userId }, { projection: { bio: 1 } }),
+        dailyStats(db, userId), // the other sites' games on the Daily Games board (utils/daily.js)
     ]);
 
     const hasClicks = clickDoc && clickDoc.clicks > 0;
     const hasFlappy = flappyDoc && typeof flappyDoc.score === 'number';
     const hasDraw = drawDoc && typeof drawDoc.score === 'number';
     const hasTrustis = trustisDoc && typeof trustisDoc.score === 'number';
-    const [clickRank, flappyRank, drawRank, trustisRank] = await Promise.all([
+    const hasSnake = snakeDoc && typeof snakeDoc.score === 'number';
+    const [clickRank, flappyRank, drawRank, trustisRank, snakeRank] = await Promise.all([
         hasClicks ? rankOf(clicksCol, 'clicks', clickDoc) : null,
         hasFlappy ? rankOf(flappyCol, 'score', flappyDoc, { ties: true }) : null,
         hasDraw ? rankOf(drawCol, 'score', drawDoc, { filter: { grader: GRADER_VERSION }, ties: true }) : null,
         hasTrustis ? rankOf(trustisCol, 'score', trustisDoc, { ties: true }) : null,
+        hasSnake ? rankOf(snakeCol, 'score', snakeDoc, { ties: true }) : null,
     ]);
 
     // Trustle stats are worked out from the synced history, the same way the game page does it.
@@ -81,16 +91,30 @@ async function getProfile(req, res) {
         if (Number(watched[key]) > 0) tv[key] = Number(watched[key]);
     }
 
+    // How betting clicks went this month (utils/bank.js keeps a running total per game), for games played.
+    const month = monthOf(new Date());
+    const stats = (clickDoc && clickDoc.bank && clickDoc.bank.stats) || {};
+    const bets = {};
+    for (const game of ['blackjack', 'craps', 'slots', 'poker', 'fever']) {
+        if (stats[game] && Number.isFinite(stats[game][month])) bets[game] = stats[game][month];
+    }
+
+    // Trusty's own account also has the house's casino winnings (utils/house.js).
+    const house = isHouse(account.username) ? await houseWinnings(clicksCol) : null;
+
     const me = authenticateUser(req);
     const isMe = Boolean(me && String(me.userId) === userId);
     return res.status(200).json({
         username: account.username,
         memberSince: account.createdAt || account._id.getTimestamp(),
         isMe,
-        // Admin accounts can't change their username; `next` is when everyone else can again (null: now).
-        rename: isMe ? { admin: isAdmin(account), next: nextRename(account) } : null,
+        // Admin accounts and Trusty's can't change their username; `next` is when everyone else can again (null: now).
+        rename: isMe ? { admin: isAdmin(account), house: isHouse(account.username), next: nextRename(account) } : null,
         bio: profileDoc && typeof profileDoc.bio === 'string' ? profileDoc.bio : '',
-        clicks: hasClicks ? { total: clickDoc.clicks, rank: clickRank } : null,
+        // `streak`: days in a row they've collected the header clicker's daily bonus (api/clicks.js), 0 once one's missed.
+        clicks: hasClicks ? { total: clickDoc.clicks, rank: clickRank, streak: dailyStatus(clickDoc.daily, dayOf(new Date())).streak } : null,
+        bets,
+        house,
         flappy: hasFlappy ? { score: flappyDoc.score, rank: flappyRank } : null,
         draw: hasDraw ? {
             score: drawDoc.score,
@@ -101,7 +125,9 @@ async function getProfile(req, res) {
             at: drawDoc.timestamp,
         } : null,
         trustis: hasTrustis ? { score: trustisDoc.score, rank: trustisRank, lines: trustisDoc.lines, level: trustisDoc.level } : null,
+        snake: hasSnake ? { score: snakeDoc.score, rank: snakeRank } : null,
         trustle: trustle.played ? trustle : null,
+        daily,
         tv,
     });
 }

@@ -2,8 +2,53 @@
   "outputDirectory": ".",
   "headers": [
     {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    },
+    {
+      "source": "/fonts/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
+      "source": "/(images|sound|models|data)/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }]
+    },
+    {
       "source": "/pages/games/embed/(.*)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+    },
+    {
+      "source": "/:dir(api|scripts|styles|data|sound|models|fonts)/(.*)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+    },
+    {
+      "source": "/images/((?!icons/).*)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
     }
+  ],
+  "redirects": [
+    { "source": "/index.html", "destination": "/", "permanent": true },
+    { "source": "/api/:path(.*)\\.js", "destination": "/api/:path", "permanent": false },
+    { "source": "/:dir(utils|tests|tools|realtime|node_modules|\\.git|\\.github)/(.*)", "destination": "/404.html", "permanent": false },
+    { "source": "/:file(package\\.json|package-lock\\.json|vercel\\.json|\\.vercelignore|\\.gitignore|README\\.md|CLAUDE\\.md)", "destination": "/404.html", "permanent": false },
+    { "source": "/images/trusty.png", "destination": "/images/trusty/trusty.png", "permanent": true },
+    { "source": "/images/chat_pic.jpg", "destination": "/images/trusty/chat_pic.jpg", "permanent": true },
+    { "source": "/images/3dSample.jpg", "destination": "/images/trusty/3dSample.jpg", "permanent": true },
+    { "source": "/images/blackjack_thumbnail.png", "destination": "/images/thumbnails/blackjack.png", "permanent": true },
+    { "source": "/images/crazycattle.png", "destination": "/images/thumbnails/crazycattle.png", "permanent": true },
+    { "source": "/images/draw_thumbnail.png", "destination": "/images/thumbnails/draw.png", "permanent": true },
+    { "source": "/images/driving_thumbnail.png", "destination": "/images/thumbnails/driving.png", "permanent": true },
+    { "source": "/images/fever_thumbnail.png", "destination": "/images/thumbnails/fever.png", "permanent": true },
+    { "source": "/images/flappy_thumbnail.png", "destination": "/images/thumbnails/flappy.png", "permanent": true },
+    { "source": "/images/football_thumbnail.png", "destination": "/images/thumbnails/football.png", "permanent": true },
+    { "source": "/images/gta.jpg", "destination": "/images/thumbnails/gta.jpg", "permanent": true },
+    { "source": "/images/snake_thumbnail.png", "destination": "/images/thumbnails/snake.png", "permanent": true },
+    { "source": "/images/trustis.png", "destination": "/images/thumbnails/trustis.png", "permanent": true },
+    { "source": "/images/trustle_thumbnail.png", "destination": "/images/thumbnails/trustle.png", "permanent": true }
   ]
 }

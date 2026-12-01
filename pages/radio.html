@@ -9,20 +9,35 @@
     <meta name="theme-color" content="#fbf8f0">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Trusty da Horse">
+    <meta property="og:url" content="https://trustydahorse.com/pages/radio.html">
     <meta property="og:title" content="Trusty Radio">
     <meta property="og:description" content="Always on. Tune in and listen with everyone else.">
-    <meta property="og:image" content="https://trustydahorse.com/images/trusty.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/images/mobile-icon.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="/images/icon-32x32.png">
-    <link rel="icon" type="image/png" sizes="16x16" href="/images/icon-16x16.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <meta property="og:image" content="https://trustydahorse.com/images/trusty/trusty.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- Where this page sits on the site, for Google to show in place of its address -->
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://trustydahorse.com/"},
+                {"@type": "ListItem", "position": 2, "name": "Trusty Media", "item": "https://trustydahorse.com/pages/media.html"},
+                {"@type": "ListItem", "position": 3, "name": "Trusty Radio", "item": "https://trustydahorse.com/pages/radio.html"}
+            ]
+        }
+    </script>
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/mobile-icon.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/images/icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/icons/icon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/icons/icon-16x16.png">
+    <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preconnect" href="https://www.youtube-nocookie.com">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Permanent+Marker&display=swap">
     <link rel="stylesheet" href="/styles/stylesheet.css">
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
     <link rel="stylesheet" href="/styles/tv.css">
     <link rel="stylesheet" href="/styles/radio.css">
-    <script type="module" src="/scripts/site.js"></script>
+    <script type="module" src="/scripts/core/site.js"></script>
     <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
     <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -97,6 +112,8 @@
                     <ol class="tv-guide" id="guide"></ol>
                 </div>
                 <p class="tv-note">Every station plays back to back, all day, every day. Everyone listening hears the same moment, so tell your friends to tune in.</p>
+                <p class="tv-note" data-auth-show="in">Every 10 seconds you listen earns you 5 clicks for your Trusty clicker, up to 1,250 a day from Trusty Radio and Trusty TV together.<span id="earned"></span></p>
+                <p class="tv-note" data-auth-show="out"><a id="login-link" href="/pages/auth/login.html">Log in</a> and every 10 seconds you listen earns you 5 clicks for your Trusty clicker, up to 1,250 a day from Trusty Radio and Trusty TV together.</p>
             </aside>
         </section>
     </main>
@@ -104,9 +121,10 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { h } from '/scripts/site.js';
-        import { STATIONS, BAND } from '/scripts/radio-lineup.js';
-        import { buildSchedule, onAir, upNext } from '/scripts/tv-schedule.js';
+        import { h, fmt, session, sessionExpired, announceClicks, loginHref } from '/scripts/core/site.js';
+        import { STATIONS, BAND } from '/scripts/media/radio-lineup.js';
+        import { buildSchedule, onAir, upNext, WATCH_REWARD } from '/scripts/media/tv-schedule.js';
+        import { dayOf } from '/scripts/rewards/milestones.js';
 
         const $ = (id) => document.getElementById(id);
         const radio = $('radio');
@@ -301,7 +319,7 @@
             if (!show || !(real > 0) || warned.has(show.id)) return;
             if (Math.abs(real - show.seconds) > 2) {
                 warned.add(show.id);
-                console.warn(`Trusty Radio: "${show.title || show.id}" is ${length(real)} long, but its lineup says ${length(show.seconds)}. Fix it in the lineup (scripts/radio-lineup.js) to keep the schedule right.`);
+                console.warn(`Trusty Radio: "${show.title || show.id}" is ${length(real)} long, but its lineup says ${length(show.seconds)}. Fix it in the lineup (scripts/media/radio-lineup.js) to keep the schedule right.`);
             }
         }
 
@@ -393,6 +411,64 @@
                     },
                 },
             });
+        }
+
+        /* ---------- Listening rewards ---------- */
+
+        // A logged-in listener earns WATCH_REWARD.clicks for every REWARD_EVERY seconds a song is actually
+        // playing on screen, up to WATCH_REWARD.daily a day together with Trusty TV's (api/clicks.js gives
+        // them out and enforces both).
+        const REWARD_EVERY = WATCH_REWARD.every;
+        let listened = 0;  // seconds listened toward the next reward
+        let capped = null; // the day today's clicks ran out, if they have
+        let rewarding = false;
+
+        function listening() {
+            return session.loggedIn && capped !== dayOf(now()) && !document.hidden && !offAir() && !tuning()
+                && player && typeof player.getPlayerState === 'function'
+                && broken !== current && !screen.classList.contains('is-static')
+                && player.getPlayerState() === STATE.PLAYING;
+        }
+
+        async function reward() {
+            rewarding = true;
+            try {
+                const res = await fetch('/api/clicks?action=radio', { method: 'POST' });
+                if (res.status === 401) {
+                    sessionExpired();
+                    return;
+                }
+                if (res.status === 429) {
+                    const data = await res.json().catch(() => ({}));
+                    if (data.capped) {
+                        // That's today's lot: stop asking until midnight Eastern.
+                        capped = data.day;
+                        $('earned').textContent = ` You've earned today's ${fmt(data.cap)}. More from midnight Eastern.`;
+                        return;
+                    }
+                    // A hair too soon for the server (a slow request before this one, or another tab
+                    // listening too), so these seconds still count: try again next second.
+                    listened = Math.max(listened, REWARD_EVERY - 1);
+                    return;
+                }
+                if (!res.ok) return;
+                const data = await res.json();
+                $('earned').textContent = ` You've earned ${fmt(data.today)} of today's ${fmt(data.cap)}.`;
+                announceClicks(data.clicks, data.added);
+            } catch { /* offline: this one doesn't count */ }
+            finally {
+                rewarding = false;
+            }
+        }
+
+        // Runs once a second.
+        function listenTick() {
+            if (!listening()) return;
+            listened += 1;
+            if (listened >= REWARD_EVERY && !rewarding) {
+                listened = 0;
+                reward();
+            }
         }
 
         /* ---------- Controls ---------- */
@@ -637,6 +713,7 @@
 
         /* ---------- Go ---------- */
 
+        $('login-link').href = loginHref();
         showStation();
         showStatic('Tuning in…');
         if (schedules.every((s) => !s.shows.length)) {
@@ -647,7 +724,10 @@
             if (offAir()) showStatic('Off the air');
             tune();
             let ticks = 0;
-            setInterval(() => tune(++ticks % 5 === 0), 1000);
+            setInterval(() => {
+                tune(++ticks % 5 === 0);
+                listenTick();
+            }, 1000);
             try {
                 const YT = await loadYouTube();
                 await halfVisible(screen);
