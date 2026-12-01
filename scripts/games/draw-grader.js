@@ -13,6 +13,8 @@
 import { TRUSTY, DRAW_SIZE, BRUSH_WIDTH } from './draw-reference.js';
 
 export const GRADER_VERSION = 2;
+// A pixel counts as ink when its alpha is above this.
+export const INK_ALPHA = 64;
 
 const N = DRAW_SIZE;
 const FAR = 1e9;
@@ -20,7 +22,6 @@ const INF = 1e20;
 const PARTS = ['head', 'eyes', 'mouth', 'neck', 'back', 'legs'];
 const PART_WEIGHT = { head: 0.22, eyes: 0.13, mouth: 0.13, neck: 0.08, back: 0.14, legs: 0.3 };
 const SAMPLE_STEP = 2;
-const INK_ALPHA = 64;
 const MIN_INK = 60;
 const COVER_FULL = 5;
 const COVER_ZERO = 14;
@@ -144,6 +145,31 @@ function prepareReference() {
 // Build the reference ahead of time (e.g. while the player memorizes) so grading is instant.
 export function warmUpGrader() {
   prepareReference();
+}
+
+/* ---------- Cleaning (api/draw-api.js stores this, not the upload) ---------- */
+
+/**
+ * The drawing's alpha channel (one byte per pixel) with only what belongs to its lines: ink, plus the faint
+ * pixels right next to ink that are a line's soft edge. Faint pixels anywhere else are dropped, since the
+ * grader never sees them, so they could hold anything. Ink is unchanged, so the cleaned drawing grades the same.
+ */
+export function cleanInk(rgba) {
+  if (!rgba || rgba.length !== N * N * 4) throw new Error('Drawing must be 500x500 RGBA pixels');
+  const isInk = (x, y) => x >= 0 && y >= 0 && x < N && y < N && rgba[(y * N + x) * 4 + 3] > INK_ALPHA;
+  const alpha = new Uint8Array(N * N);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const a = rgba[(y * N + x) * 4 + 3];
+      if (!a) continue;
+      let keep = a > INK_ALPHA;
+      for (let dy = -1; dy <= 1 && !keep; dy++) {
+        for (let dx = -1; dx <= 1 && !keep; dx++) keep = isInk(x + dx, y + dy);
+      }
+      if (keep) alpha[y * N + x] = a;
+    }
+  }
+  return alpha;
 }
 
 /* ---------- Grading ---------- */

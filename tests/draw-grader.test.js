@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gradeDrawing } from '../scripts/games/draw-grader.js';
+import { gradeDrawing, cleanInk, INK_ALPHA } from '../scripts/games/draw-grader.js';
 import { TRUSTY, DRAW_SIZE, BRUSH_WIDTH } from '../scripts/games/draw-reference.js';
 
 // Draws shapes into 500x500 RGBA pixels with a round brush, the way the game's canvas would.
@@ -58,4 +58,31 @@ test('the same drawing always gets the same score (the server re-grades what the
 
 test('a drawing of the wrong size is refused', () => {
   assert.throws(() => gradeDrawing(new Uint8ClampedArray(10)));
+});
+
+test('the stored copy keeps the lines and their soft edges, drops faint pixels away from them, and grades the same', () => {
+  const pixels = draw(TRUSTY);
+  // A soft edge just above the top of the head (ink at y=84), and a faint smudge far from any line.
+  const edge = 83 * DRAW_SIZE + 100;
+  const smudge = 450 * DRAW_SIZE + 30;
+  pixels[edge * 4 + 3] = 40;
+  pixels[smudge * 4 + 3] = INK_ALPHA;
+  for (let i = 0; i < 4; i++) pixels[(smudge + 1) * 4 + i] = [255, 0, 0, 30][i];
+
+  const alpha = cleanInk(pixels);
+  assert.equal(alpha[edge], 40);
+  assert.equal(alpha[smudge], 0);
+  assert.equal(alpha[smudge + 1], 0);
+  let ink = 0;
+  for (let i = 0; i < DRAW_SIZE * DRAW_SIZE; i++) {
+    if (pixels[i * 4 + 3] > INK_ALPHA) {
+      ink++;
+      assert.equal(alpha[i], pixels[i * 4 + 3]);
+    }
+  }
+  assert.ok(ink > 1000);
+
+  const cleaned = new Uint8ClampedArray(DRAW_SIZE * DRAW_SIZE * 4);
+  alpha.forEach((a, i) => { cleaned[i * 4 + 3] = a; });
+  assert.equal(gradeDrawing(cleaned).score, gradeDrawing(pixels).score);
 });

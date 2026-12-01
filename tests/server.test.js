@@ -4,7 +4,7 @@ import './setup-env.js'; // first, before anything that reads process.env
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
-import { decodePng, decodePngDataUrl } from '../utils/png.js';
+import { decodePng, decodePngDataUrl, encodeAlphaPng } from '../utils/png.js';
 import { usernameProblem, passwordProblem, USERNAME_MAX, PASSWORD_MIN } from '../scripts/core/username.js';
 import { RESET_TOKEN, newResetToken, hashResetToken } from '../utils/reset-token.js';
 import { clientIp } from '../utils/rate-limit.js';
@@ -46,6 +46,20 @@ test('decodePngDataUrl() refuses the wrong size, non-PNGs and junk', () => {
   assert.throws(() => decodePngDataUrl(url(png(400, 500)), { width: 500, height: 500 }));
   assert.throws(() => decodePngDataUrl(url(Buffer.from('not a png at all')), { width: 500, height: 500 }));
   assert.throws(() => decodePngDataUrl('data:image/png;base64,AAAA', { width: 500, height: 500 }));
+});
+
+test('encodeAlphaPng() makes a valid black PNG that decodes back to the same alpha', () => {
+  const alpha = Uint8Array.from({ length: 500 * 500 }, (_, i) => (i % 7 ? 0 : i % 256));
+  const buf = encodeAlphaPng(alpha, 500, 500);
+  for (let pos = 8; pos < buf.length;) {
+    const length = buf.readUInt32BE(pos);
+    assert.equal(buf.readUInt32BE(pos + 8 + length), zlib.crc32(buf.subarray(pos + 4, pos + 8 + length)));
+    pos += 12 + length;
+  }
+  const { data } = decodePng(buf, { width: 500, height: 500 });
+  for (let i = 0; i < alpha.length; i++) {
+    if (data[i * 4] || data[i * 4 + 1] || data[i * 4 + 2] || data[i * 4 + 3] !== alpha[i]) assert.fail(`pixel ${i}`);
+  }
 });
 
 test('username rules', () => {
