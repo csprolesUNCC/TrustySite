@@ -20,11 +20,16 @@ export const GAMES = {
   craps: { name: 'Trusty Craps', href: '/pages/games/craps.html' },
   slots: { name: 'Trusty Slots', href: '/pages/games/slots.html' },
   poker: { name: 'Trusty Poker', href: '/pages/games/poker.html' },
+  roulette: { name: 'Trusty Roulette', href: '/pages/games/roulette.html' },
+  plinko: { name: 'Horseshoe Plinko', href: '/pages/games/plinko.html' },
   fever: { name: 'Trusty Fever', href: '/pages/games/fever.html' },
 };
 
-// The pages that count as the casino: its own page and its four games.
-const CASINO_PAGES = ['/pages/casino.html', '/pages/games/casino.html', '/pages/games/craps.html', '/pages/games/slots.html', '/pages/games/poker.html'];
+// The pages that count as the casino: its own page and its six games.
+const CASINO_PAGES = [
+  '/pages/casino.html', '/pages/games/casino.html', '/pages/games/craps.html', '/pages/games/slots.html', '/pages/games/poker.html',
+  '/pages/games/roulette.html', '/pages/games/plinko.html',
+];
 export const areaOf = (pathname) => (CASINO_PAGES.includes(pathname) ? 'casino' : 'site');
 
 const MAX_WON = 1e7;

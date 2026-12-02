@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en" class="game-page">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Horseshoe Plinko — Trusty da Horse</title>
+    <meta name="description" content="Drop a horseshoe through the pegs at the horse casino! Bet your site clicks at Horseshoe Plinko, pick Low, Medium or High risk, and see where it lands.">
+    <link rel="canonical" href="https://trustydahorse.com/pages/games/plinko.html">
+    <meta name="theme-color" content="#fbf8f0">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Trusty da Horse">
+    <meta property="og:url" content="https://trustydahorse.com/pages/games/plinko.html">
+    <meta property="og:title" content="Horseshoe Plinko">
+    <meta property="og:description" content="Drop a horseshoe through the pegs. The edges pay 150 times your bet!">
+    <meta property="og:image" content="https://trustydahorse.com/images/trusty/trusty.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- Where this page sits on the site, for Google to show in place of its address -->
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://trustydahorse.com/"},
+                {"@type": "ListItem", "position": 2, "name": "The Casino", "item": "https://trustydahorse.com/pages/casino.html"},
+                {"@type": "ListItem", "position": 3, "name": "Horseshoe Plinko", "item": "https://trustydahorse.com/pages/games/plinko.html"}
+            ]
+        }
+    </script>
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/mobile-icon.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/images/icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/icons/icon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/icons/icon-16x16.png">
+    <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles/stylesheet.css">
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <link rel="stylesheet" href="/styles/games.css">
+    <script type="module" src="/scripts/core/site.js"></script>
+    <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
+    <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+    <trusty-header></trusty-header>
+
+    <main id="main">
+        <div class="container game-head">
+            <a class="back-link" href="/pages/casino.html">The Casino</a>
+            <div class="game-title-row">
+                <div>
+                    <p class="eyebrow">The horse casino</p>
+                    <h1>Horseshoe Plinko</h1>
+                </div>
+                <div class="game-actions">
+                    <button class="btn btn-outline btn-sm mute-btn" type="button" id="mute-btn" aria-pressed="false">
+                        <svg class="icon icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9c1.2 1.6 1.2 4.4 0 6M18.5 6.5c2.5 3 2.5 8 0 11"/></svg>
+                        <svg class="icon icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+                        Mute
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="container game-layout">
+            <section class="game-main" aria-label="Plinko board">
+                <div class="casino plinko">
+                    <div class="plinko-board">
+                        <!-- The pegs and the horseshoes are drawn on the canvas; where each lands is said in words below -->
+                        <canvas id="board" width="700" height="553" aria-hidden="true"></canvas>
+                        <ol class="plinko-slots" id="slots" aria-label="What each slot pays, left to right"></ol>
+                    </div>
+
+                    <p class="casino-status" id="status" role="status" aria-live="polite">Pick a bet and a risk, then drop!</p>
+
+                    <div class="roll-history plinko-history">
+                        <span class="stat-label">Last drops</span>
+                        <ol id="history" aria-label="Last drops, newest first"></ol>
+                    </div>
+
+                    <div class="casino-lobby" id="lobby" data-auth-show="out">
+                        <p class="overlay-kicker">Play for clicks</p>
+                        <h2 class="overlay-title">Log in to play</h2>
+                        <p class="lobby-sub">Your bets are your real Trusty clicks, so you need an account.</p>
+                        <div class="overlay-actions">
+                            <a class="btn btn-lg btn-highlight" id="lobby-login-link" href="/pages/auth/login.html">Log in</a>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <aside class="game-side">
+                <div class="panel casino-controls plinko-controls" id="controls" data-auth-show="in">
+                    <div class="bankroll">
+                        <div>
+                            <span class="stat-label">Your clicks</span>
+                            <span class="bankroll-amount" id="bank">…</span>
+                        </div>
+                        <div>
+                            <span class="stat-label">Drops</span>
+                            <span class="bankroll-amount" id="drops">0</span>
+                        </div>
+                    </div>
+                    <p class="side-note casino-today" id="today" hidden></p>
+
+                    <div class="slots-bet plinko-bet">
+                        <span class="stat-label" id="bet-label">Bet a drop</span>
+                        <div class="chips" role="group" aria-labelledby="bet-label">
+                            <button class="chip-btn" type="button" data-clicks="10" aria-pressed="true">10</button>
+                            <button class="chip-btn" type="button" data-clicks="20" aria-pressed="false">20</button>
+                            <button class="chip-btn" type="button" data-clicks="50" aria-pressed="false">50</button>
+                            <button class="chip-btn" type="button" data-clicks="100" aria-pressed="false">100</button>
+                        </div>
+                    </div>
+
+                    <div class="plinko-risk">
+                        <span class="stat-label" id="risk-label">Risk</span>
+                        <div class="risk-row" role="group" aria-labelledby="risk-label">
+                            <button class="risk-btn" type="button" data-risk="low" aria-pressed="false">Low</button>
+                            <button class="risk-btn" type="button" data-risk="medium" aria-pressed="true">Medium</button>
+                            <button class="risk-btn" type="button" data-risk="high" aria-pressed="false">High</button>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-highlight spin-btn" type="button" id="drop-btn" disabled>Drop</button>
+                </div>
+                <div class="panel">
+                    <h2 class="panel-title">House rules</h2>
+                    <ul class="how-to bullets">
+                        <li><span class="keys">&#9679;</span> At every peg the horseshoe goes left or right, half and half. Twelve rows down it lands in a slot, and the slot pays its number times your bet.</li>
+                        <li><span class="keys">&#9679;</span> The middle slots catch most drops; the edges hardly any (<span id="edge-odds">1 drop in 2,048</span> lands on one or the other).</li>
+                        <li><span class="keys">&#9679;</span> Low risk pays a little back on most drops. High risk pays almost nothing in the middle and <span id="high-top">150</span> times your bet on the edges. Medium is in between.</li>
+                        <li><span class="keys">&#9679;</span> Every bounce is picked on Trusty’s server the moment you press Drop. The board just shows you the way down.</li>
+                    </ul>
+                </div>
+                <div class="panel desktop-only">
+                    <h2 class="panel-title">Shortcuts</h2>
+                    <ul class="how-to">
+                        <li><span class="keys"><kbd>Space</kbd><kbd>Enter</kbd></span> Drop</li>
+                        <li><span class="keys"><kbd>1</kbd>–<kbd>4</kbd></span> Pick a bet</li>
+                        <li><span class="keys"><kbd>L</kbd><kbd>M</kbd><kbd>H</kbd></span> Low, Medium or High risk</li>
+                    </ul>
+                </div>
+                <p class="side-note">Bets are your real site clicks, 10 to 100 a drop. Once you’re 5,000 up or down for the day (more for bigger players: up to 50,000 from 250,000 clicks), betting waits until midnight.</p>
+            </aside>
+        </div>
+    </main>
+
+    <trusty-footer></trusty-footer>
+
+    <script type="module">
+        import { h, fmt, toast, session, sessionReady, onSession, sessionExpired, loginHref, announceBalance } from '/scripts/core/site.js';
+        import { isForeignKey, isActivationKey, mute, bindMuteButton, setupCanvas } from '/scripts/games/game-kit.js';
+        import { CHIPS, ROWS, RISKS, isRisk, isPath, tierOf, ways } from '/scripts/casino/plinko.js';
+
+        // Every drop is for your real site clicks. The site's API (?action=plinko, utils/solo-plinko.js) takes the
+        // bet, picks every bounce on the way down and pays out, all on the server where nobody can rig it. This
+        // page only picks a bet and a risk and plays the horseshoe's way down. The rules and what each slot pays
+        // are scripts/casino/plinko.js.
+
+        const API = '/api/leaderboard?action=plinko';
+        const RISK_KEY = 'trusty:plinko:risk';
+        const $ = (id) => document.getElementById(id);
+        const clicksText = (n) => `${fmt(n)} ${n === 1 ? 'click' : 'clicks'}`;
+        const timesText = (times) => `${times}×`;
+        const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+        let savedRisk = null;
+        try { savedRisk = localStorage.getItem(RISK_KEY); } catch { /* storage blocked */ }
+        // game: the API's last answer ({ last, history, drops, bets }). inAir: the bets of the horseshoes still on
+        // their way down, oldest first: your clicks show those taken off, and each one's payout once it lands.
+        // result: the last drop that landed.
+        const state = { game: null, failed: false, busy: false, bet: 10, risk: isRisk(savedRisk) ? savedRisk : 'medium', inAir: [], result: null };
+        const falling = () => state.inAir.length;
+        const wallet = { clicks: null, today: null, limits: null };
+
+        /* ---------- Sound ---------- */
+
+        let audio = null;
+        function tone(freq, when = 0, length = 0.06, type = 'triangle', volume = 0.04) {
+            if (mute.on) return;
+            try {
+                audio ||= new (window.AudioContext || window.webkitAudioContext)();
+                if (audio.state === 'suspended') audio.resume();
+                const at = audio.currentTime + when;
+                const osc = audio.createOscillator();
+                const gain = audio.createGain();
+                osc.type = type;
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(volume, at);
+                gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+                osc.connect(gain).connect(audio.destination);
+                osc.start(at);
+                osc.stop(at + length + 0.03);
+            } catch { /* no sound on this device */ }
+        }
+        const ping = (row) => tone(900 + row * 55, 0, 0.05, 'triangle', 0.025);
+        function landSound(tier) {
+            if (tier === 'big') [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.08, 0.24, 'square', 0.04));
+            else if (tier === 'win') [659, 988].forEach((f, i) => tone(f, i * 0.08, 0.18, 'triangle', 0.06));
+            else tone(220, 0, 0.12, 'sine', 0.06);
+        }
+
+        /* ---------- The board ---------- */
+
+        // Drawn in these units and scaled to fit (the canvas is as wide as the board; CSS keeps the shape).
+        const W = 700;
+        const H = 553;
+        const S = W / (ROWS + 2); // between two pegs, side to side
+        const TOP = 45;
+        const DY = 43; // between two rows
+        const PEG = 5.5;
+        const SHOE = 13;
+        const SIT = PEG + SHOE * 0.8; // how far above a peg the horseshoe's middle is when it touches it
+        const HOP_MS = 125;
+        const canvas = $('board');
+        const { ctx } = setupCanvas(canvas, W, H);
+
+        const pegX = (row, j) => W / 2 + (j - (row + 2) / 2) * S;
+        const pegY = (row) => TOP + row * DY;
+        // Where the horseshoe touches row `row` after `rights` bounces to the right.
+        const touchX = (row, rights) => W / 2 + (rights - row / 2) * S;
+        const slotX = (slot) => W / 2 + (slot - ROWS / 2) * S;
+
+        const glow = new Map(); // `${row}:${j}` -> when that peg was hit (performance.now())
+        const shoes = []; // horseshoes on their way down: { path, start, landed, onLand }
+
+        // A horseshoe's place `t` ms into its drop: { x, y, spin, row (the last peg row it touched, -1 before) }.
+        function placeAt(path, t) {
+            const fall = 260; // from the top of the board to the first peg
+            if (t < fall) {
+                const k = t / fall;
+                return { x: W / 2, y: -SHOE + (pegY(0) - SIT + SHOE) * k * k, spin: 0, row: -1 };
+            }
+            let rights = 0;
+            let spin = 0;
+            for (let row = 0; row < ROWS; row++) {
+                const start = fall + row * HOP_MS;
+                const dir = path[row] ? 1 : -1;
+                if (t < start + HOP_MS) {
+                    const k = (t - start) / HOP_MS;
+                    const x0 = touchX(row, rights);
+                    const y0 = pegY(row) - SIT;
+                    const last = row === ROWS - 1;
+                    const y1 = last ? H + SHOE : pegY(row + 1) - SIT;
+                    const x1 = x0 + (dir * S) / 2;
+                    // A little hop up off the peg, then down to the next one.
+                    const y = y0 + (y1 - y0) * k * k - 14 * 4 * k * (1 - k) * 0.5;
+                    return { x: x0 + (x1 - x0) * k, y, spin: spin + dir * 0.5 * k, row };
+                }
+                rights += path[row];
+                spin += dir * 0.5;
+            }
+            return null; // landed
+        }
+        const dropMs = () => 260 + ROWS * HOP_MS;
+
+        function drawShoe(x, y, spin) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(spin);
+            ctx.lineCap = 'round';
+            const gap = 0.75;
+            ctx.beginPath();
+            ctx.arc(0, 0, SHOE * 0.72, -Math.PI / 2 + gap, -Math.PI / 2 - gap + Math.PI * 2);
+            ctx.strokeStyle = '#1b1b1f';
+            ctx.lineWidth = SHOE * 0.62;
+            ctx.stroke();
+            ctx.strokeStyle = '#c3cad6';
+            ctx.lineWidth = SHOE * 0.36;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function draw(now) {
+            ctx.clearRect(0, 0, W, H);
+            for (let row = 0; row < ROWS; row++) {
+                for (let j = 0; j < row + 3; j++) {
+                    const hit = glow.get(`${row}:${j}`);
+                    const lit = hit != null && now - hit < 220;
+                    ctx.beginPath();
+                    ctx.arc(pegX(row, j), pegY(row), lit ? PEG + 2 : PEG, 0, Math.PI * 2);
+                    ctx.fillStyle = lit ? '#ffe45c' : '#fff';
+                    ctx.fill();
+                }
+            }
+            for (const shoe of shoes) {
+                const at = placeAt(shoe.path, now - shoe.start);
+                if (at) drawShoe(at.x, at.y, at.spin);
+            }
+        }
+
+        let frame = 0;
+        function tick(now) {
+            frame = 0;
+            for (const shoe of shoes) {
+                const t = now - shoe.start;
+                const at = placeAt(shoe.path, t);
+                // Light the peg it's just touched, and ping.
+                const row = at ? at.row : ROWS - 1;
+                if (row > shoe.row) {
+                    for (let r = shoe.row + 1; r <= row; r++) {
+                        const rights = shoe.path.slice(0, r).reduce((a, b) => a + b, 0);
+                        glow.set(`${r}:${rights + 1}`, now);
+                        ping(r);
+                    }
+                    shoe.row = row;
+                }
+                if (!at && !shoe.landed) {
+                    shoe.landed = true;
+                    shoe.onLand();
+                }
+            }
+            for (let i = shoes.length - 1; i >= 0; i--) if (shoes[i].landed) shoes.splice(i, 1);
+            draw(now);
+            if (shoes.length || [...glow.values()].some((at) => now - at < 220)) frame = requestAnimationFrame(tick);
+        }
+        const animate = () => { if (!frame) frame = requestAnimationFrame(tick); };
+
+        // Plays a drop out; resolves when the horseshoe lands.
+        function fall(path) {
+            if (reduceMotion.matches || document.hidden) return Promise.resolve();
+            return new Promise((resolve) => {
+                shoes.push({ path, start: performance.now(), row: -1, landed: false, onLand: resolve });
+                animate();
+            });
+        }
+
+        /* ---------- The slots ---------- */
+
+        const TIER_CLASS = { big: 'is-big', win: 'is-win', push: 'is-push' };
+        function renderSlots() {
+            const { slots } = RISKS[state.risk];
+            const list = $('slots');
+            if (list.children.length !== slots.length) list.replaceChildren(...slots.map(() => h('li', null)));
+            [...list.children].forEach((li, k) => {
+                const times = slots[k];
+                li.className = TIER_CLASS[tierOf(times)] || 'is-none';
+                li.textContent = '';
+                li.append(String(times), h('span', { class: 'x', 'aria-hidden': 'true' }, '×'), h('span', { class: 'sr-only' }, ' times'));
+            });
+        }
+        function flashSlot(slot) {
+            const li = $('slots').children[slot];
+            if (!li || reduceMotion.matches) return;
+            li.classList.remove('is-hit');
+            void li.offsetWidth;
+            li.classList.add('is-hit');
+        }
+
+        /* ---------- Rendering ---------- */
+
+        function statusText() {
+            if (!session.loggedIn) return 'Log in to play for clicks.';
+            if (state.failed) return 'The board’s stuck. Reload to try again.';
+            if (!state.game) return 'Setting up the pegs…';
+            const r = state.result;
+            if (r) {
+                const net = r.payout - r.amount;
+                const where = r.slot === 0 || r.slot === ROWS ? ' Right on the edge!' : '';
+                if (net > 0) return `${timesText(r.times)}!${where} You win ${clicksText(net)}.`;
+                if (net === 0) return `${timesText(r.times)}: you get your clicks back.`;
+                if (r.payout > 0) return `${timesText(r.times)}: ${clicksText(r.payout)} back.`;
+                return `${timesText(r.times)}: Trusty keeps your ${clicksText(r.amount)}.`;
+            }
+            return `Bet ${clicksText(state.bet)} on ${RISKS[state.risk].name} risk, then drop!`;
+        }
+
+        function renderHistory() {
+            // The drops still falling aren't in it yet.
+            const list = state.game ? [...state.game.history].reverse().slice(falling(), falling() + 12) : [];
+            $('history').replaceChildren(...list.map((d) => h('li', { class: TIER_CLASS[tierOf(d.times)] || 'is-none' }, timesText(d.times))));
+        }
+
+        function render() {
+            $('status').textContent = statusText();
+            renderSlots();
+            renderHistory();
+            $('bank').textContent = wallet.clicks != null ? fmt(wallet.clicks) : '…';
+            $('drops').textContent = fmt(state.game ? state.game.drops - falling() : 0);
+            for (const chip of document.querySelectorAll('[data-clicks]')) chip.setAttribute('aria-pressed', String(Number(chip.dataset.clicks) === state.bet));
+            for (const btn of document.querySelectorAll('[data-risk]')) btn.setAttribute('aria-pressed', String(btn.dataset.risk === state.risk));
+            $('drop-btn').disabled = state.busy || !state.game || (wallet.clicks != null && wallet.clicks < state.bet);
+            $('today').hidden = wallet.today == null;
+            if (wallet.today != null) {
+                const { lossPerDay, winPerDay } = wallet.limits || { lossPerDay: 5000, winPerDay: 5000 };
+                const today = wallet.today;
+                $('today').textContent = `Today: ${today > 0 ? '+' : today < 0 ? '−' : ''}${fmt(Math.abs(today))} clicks. You can be up to ${fmt(winPerDay)} up or ${fmt(lossPerDay)} down a day.`;
+            }
+        }
+
+        /* ---------- Your clicks ---------- */
+
+        function setWallet(mine) {
+            if (!mine || typeof mine.clicks !== 'number') return;
+            const before = wallet.clicks;
+            wallet.clicks = mine.clicks;
+            if (typeof mine.net === 'number') wallet.today = mine.net;
+            announceBalance(mine.clicks, before != null && mine.clicks > before ? mine.clicks - before : 0);
+        }
+
+        /* ---------- The API ---------- */
+
+        async function request(move) {
+            const res = await fetch(API, move
+                ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(move), credentials: 'same-origin' }
+                : { credentials: 'same-origin' });
+            if (res.status === 401) {
+                sessionExpired();
+                return null;
+            }
+            if (!res.ok) throw new Error(`Plinko API: ${res.status}`);
+            return res.json();
+        }
+
+        async function load() {
+            if (!session.loggedIn) return;
+            try {
+                const game = await request(null);
+                if (!game) return;
+                state.game = game;
+                state.failed = false;
+                wallet.limits = game.limits || wallet.limits;
+                setWallet(game.bank);
+                if (game.refunded) toast(`${fmt(game.refunded)} clicks from a game that never finished came back to you.`, 'info', 7000);
+            } catch {
+                state.failed = true;
+            }
+            render();
+        }
+
+        // Only one request at a time (two at once would race each other on the server), but horseshoes already
+        // on their way down keep falling while the next one goes.
+        async function dropOne() {
+            if ($('drop-btn').disabled) return;
+            state.busy = true;
+            render();
+            try {
+                const next = await request({ do: 'drop', amount: state.bet, risk: state.risk });
+                if (!next) return;
+                const dropped = next.drops !== state.game.drops && next.last && isPath(next.last.path);
+                state.game = next;
+                if (next.error) toast(next.error, 'info', 7000);
+                if (!dropped || !next.bank) {
+                    if (!falling()) setWallet(next.bank);
+                    return;
+                }
+                // The bet's gone the moment the horseshoe drops; the payout shows when it lands.
+                const last = next.last;
+                const air = { amount: last.amount };
+                state.inAir.push(air);
+                if (wallet.clicks != null) wallet.clicks -= last.amount;
+                state.busy = false;
+                render();
+                await fall(last.path);
+                // Horseshoes land in the order they were dropped, so the ones still falling were dropped after this
+                // answer: their bets aren't in it yet.
+                state.inAir.splice(state.inAir.indexOf(air), 1);
+                const later = state.inAir.reduce((sum, a) => sum + a.amount, 0);
+                flashSlot(last.slot);
+                landSound(tierOf(last.times));
+                state.result = last;
+                setWallet({ clicks: next.bank.clicks - later, net: next.bank.net - later });
+            } catch {
+                toast('The horseshoe got stuck. Try that again.', 'error', 5000);
+            } finally {
+                state.busy = false;
+                render();
+            }
+        }
+
+        /* ---------- Buttons and keys ---------- */
+
+        function pickBet(value) {
+            state.bet = value;
+            render();
+        }
+        function pickRisk(risk) {
+            state.risk = risk;
+            state.result = null;
+            try { localStorage.setItem(RISK_KEY, risk); } catch { /* storage blocked */ }
+            render();
+        }
+
+        // What the edges pay and how often, from the rules.
+        const count = ways();
+        $('edge-odds').textContent = `1 drop in ${fmt(2 ** ROWS / (count[0] + count[ROWS]))}`;
+        $('high-top').textContent = fmt(Math.max(...RISKS.high.slots));
+
+        bindMuteButton($('mute-btn'));
+        for (const chip of document.querySelectorAll('[data-clicks]')) chip.addEventListener('click', () => pickBet(Number(chip.dataset.clicks)));
+        for (const btn of document.querySelectorAll('[data-risk]')) btn.addEventListener('click', () => pickRisk(btn.dataset.risk));
+        $('drop-btn').addEventListener('click', dropOne);
+
+        document.addEventListener('keydown', (e) => {
+            if (isForeignKey(e) || isActivationKey(e) || !session.loggedIn) return;
+            const k = e.key.toLowerCase();
+            if (k === ' ' || k === 'enter') {
+                e.preventDefault();
+                dropOne();
+            } else if (/^[1-4]$/.test(k)) pickBet(CHIPS[Number(k) - 1]);
+            else if (k === 'l') pickRisk('low');
+            else if (k === 'm') pickRisk('medium');
+            else if (k === 'h') pickRisk('high');
+        });
+
+        // Logging out elsewhere (or a 401) puts the page back to "log in to play".
+        let wasIn = session.loggedIn;
+        onSession(({ loggedIn }) => {
+            if (loggedIn === wasIn) return;
+            wasIn = loggedIn;
+            if (!loggedIn) {
+                state.game = null;
+                state.result = null;
+                Object.assign(wallet, { clicks: null, today: null });
+            } else {
+                load();
+            }
+            render();
+        });
+
+        $('lobby-login-link').href = loginHref();
+        draw(performance.now());
+        render();
+        sessionReady.then(load);
+    </script>
+</body>
+</html>

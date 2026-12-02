@@ -12,6 +12,8 @@ import soloBlackjack from '../utils/solo-blackjack.js';
 import soloCraps from '../utils/solo-craps.js';
 import soloSlots from '../utils/solo-slots.js';
 import soloPoker from '../utils/solo-poker.js';
+import soloRoulette from '../utils/solo-roulette.js';
+import soloPlinko from '../utils/solo-plinko.js';
 import daily from '../utils/daily.js';
 import shop from '../utils/shop.js';
 import events from '../utils/events.js';
@@ -27,8 +29,9 @@ export default async (req, res) => {
     // utils/update.js), tickets into the online rooms (?action=fever, see utils/fever-online.js), the click
     // bank for betting clicks there (?action=bank, see utils/bank.js), Trusty Blackjack for one player
     // (?action=blackjack, see utils/solo-blackjack.js), Trusty Craps (?action=craps, see utils/solo-craps.js),
-    // Trusty Slots (?action=slots, see utils/solo-slots.js) and Trusty Poker against the bots (?action=poker, see
-    // utils/solo-poker.js), the Daily Games board (?action=daily, see utils/daily.js) and the Item Shop
+    // Trusty Slots (?action=slots, see utils/solo-slots.js), Trusty Poker against the bots (?action=poker, see
+    // utils/solo-poker.js), Trusty Roulette (?action=roulette, see utils/solo-roulette.js) and Horseshoe Plinko
+    // (?action=plinko, see utils/solo-plinko.js), the Daily Games board (?action=daily, see utils/daily.js) and the Item Shop
     // (?action=shop, see utils/shop.js), events and boosts (?action=event, see utils/events.js) and Daily Quests
     // (?action=quests, see utils/quests.js), the weekly leaderboards (?action=weekly, see utils/weekly.js) and
     // sending clicks to another player (?action=transfer, see utils/transfer.js) and the header's notifications
@@ -68,6 +71,12 @@ export default async (req, res) => {
     }
     if (req.query.action === 'poker') {
         return soloPoker(req, res);
+    }
+    if (req.query.action === 'roulette') {
+        return soloRoulette(req, res);
+    }
+    if (req.query.action === 'plinko') {
+        return soloPlinko(req, res);
     }
     if (req.query.action === 'daily') {
         return daily(req, res);
