@@ -35,7 +35,7 @@ jobs:
 
       # Pinned to one release so @claude doesn't change between runs. Dependabot (.github/dependabot.yml)
       # opens a PR when there's a newer one.
-      - uses: anthropics/claude-code-action@d70510b174a1244958df0b03166a54912811f3e6 # v1.0.264
+      - uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # @claude only sees comments from Luke, Carson and itself, not from anyone else on the thread.
