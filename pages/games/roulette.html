@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en" class="game-page">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Trusty Roulette — Trusty da Horse</title>
+    <meta name="description" content="Spin the wheel at the horse casino! Bet your site clicks on red or black, odd or even, a dozen or one number at Trusty Roulette, a European wheel with one zero.">
+    <link rel="canonical" href="https://trustydahorse.com/pages/games/roulette.html">
+    <meta name="theme-color" content="#fbf8f0">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Trusty da Horse">
+    <meta property="og:url" content="https://trustydahorse.com/pages/games/roulette.html">
+    <meta property="og:title" content="Trusty Roulette">
+    <meta property="og:description" content="Spin the wheel at the horse casino! Red or black, or everything on one number.">
+    <meta property="og:image" content="https://trustydahorse.com/images/trusty/trusty.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- Where this page sits on the site, for Google to show in place of its address -->
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://trustydahorse.com/"},
+                {"@type": "ListItem", "position": 2, "name": "The Casino", "item": "https://trustydahorse.com/pages/casino.html"},
+                {"@type": "ListItem", "position": 3, "name": "Trusty Roulette", "item": "https://trustydahorse.com/pages/games/roulette.html"}
+            ]
+        }
+    </script>
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/mobile-icon.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/images/icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/icons/icon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/icons/icon-16x16.png">
+    <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles/stylesheet.css">
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <link rel="stylesheet" href="/styles/games.css">
+    <script type="module" src="/scripts/core/site.js"></script>
+    <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
+    <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+    <trusty-header></trusty-header>
+
+    <main id="main">
+        <div class="container game-head">
+            <a class="back-link" href="/pages/casino.html">The Casino</a>
+            <div class="game-title-row">
+                <div>
+                    <p class="eyebrow">The horse casino</p>
+                    <h1>Trusty Roulette</h1>
+                </div>
+                <div class="game-actions">
+                    <button class="btn btn-outline btn-sm mute-btn" type="button" id="mute-btn" aria-pressed="false">
+                        <svg class="icon icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9c1.2 1.6 1.2 4.4 0 6M18.5 6.5c2.5 3 2.5 8 0 11"/></svg>
+                        <svg class="icon icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+                        Mute
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="container game-layout">
+            <section class="game-main" aria-label="Roulette table">
+                <div class="casino roulette">
+                    <div class="roulette-top">
+                        <!-- The wheel and the ball are drawn by the script; the number they land on is said in words below -->
+                        <div class="wheel" aria-hidden="true">
+                            <svg class="wheel-disc" id="wheel" viewBox="-100 -100 200 200" width="260" height="260"></svg>
+                            <svg class="wheel-ball" id="ball" viewBox="-100 -100 200 200" width="260" height="260"><circle cx="0" cy="-66" r="5.5" fill="#fff" stroke="#1b1b1f" stroke-width="1.5"/></svg>
+                        </div>
+                        <div class="roulette-result">
+                            <h2 class="hand-label"><img class="dealer-avatar" src="/images/trusty/trusty-v2-176.webp" alt="" width="64" height="50"> Trusty’s wheel</h2>
+                            <p class="result-number" id="result" data-color="none">–</p>
+                            <div class="roll-history">
+                                <span class="stat-label">Last spins</span>
+                                <ol id="history" aria-label="Last numbers, newest first"></ol>
+                            </div>
+                        </div>
+                    </div>
+
+                    <p class="casino-status" id="status" role="status" aria-live="polite">Place your bets!</p>
+
+                    <div class="layout" id="layout" role="group" aria-label="Bets"></div>
+
+                    <div class="casino-lobby" id="lobby" data-auth-show="out">
+                        <p class="overlay-kicker">Play for clicks</p>
+                        <h2 class="overlay-title">Log in to play</h2>
+                        <p class="lobby-sub">Your bets are your real Trusty clicks, so you need an account.</p>
+                        <div class="overlay-actions">
+                            <a class="btn btn-lg btn-highlight" id="lobby-login-link" href="/pages/auth/login.html">Log in</a>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <aside class="game-side">
+                <div class="panel casino-controls roulette-controls" id="controls" data-auth-show="in">
+                    <div class="bankroll">
+                        <div>
+                            <span class="stat-label">Your clicks</span>
+                            <span class="bankroll-amount" id="bank">…</span>
+                        </div>
+                        <div>
+                            <span class="stat-label">On the layout</span>
+                            <span class="bankroll-amount" id="on-table">0</span>
+                        </div>
+                    </div>
+                    <p class="side-note casino-today" id="today" hidden></p>
+
+                    <div class="craps-chips roulette-chips">
+                        <span class="stat-label" id="chip-label">Chip: tap the layout to put it down</span>
+                        <div class="chips" role="group" aria-labelledby="chip-label">
+                            <button class="chip-btn" type="button" data-clicks="10" aria-pressed="true">10</button>
+                            <button class="chip-btn" type="button" data-clicks="50" aria-pressed="false">50</button>
+                            <button class="chip-btn" type="button" data-clicks="100" aria-pressed="false">100</button>
+                            <button class="chip-btn" type="button" data-clicks="500" aria-pressed="false">500</button>
+                        </div>
+                    </div>
+
+                    <div class="action-row">
+                        <button class="btn btn-highlight" type="button" id="spin-btn" disabled>Spin</button>
+                        <button class="btn btn-outline" type="button" id="undo-btn" disabled>Undo</button>
+                        <button class="btn btn-ghost" type="button" id="clear-btn" disabled>Clear</button>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h2 class="panel-title">What it pays</h2>
+                    <ul class="paytable roulette-pays">
+                        <li><span>One number</span><strong>35 to 1</strong></li>
+                        <li><span>A dozen or a column</span><strong>2 to 1</strong></li>
+                        <li><span>Red, black, odd, even, 1–18, 19–36</span><strong>1 to 1</strong></li>
+                    </ul>
+                    <p class="side-note">A win pays that and your bet back. The zero is green: it loses every bet but one on 0 itself.</p>
+                </div>
+                <div class="panel">
+                    <h2 class="panel-title">House rules</h2>
+                    <ul class="how-to bullets">
+                        <li><span class="keys">&#9679;</span> Pick a chip, tap the layout to put it down (tap again to add another), then spin. Your bets stay down for the next spin until you clear them.</li>
+                        <li><span class="keys">&#9679;</span> A European wheel: 37 pockets, 0 to 36, with one zero.</li>
+                        <li><span class="keys">&#9679;</span> The ball is spun on Trusty’s server the moment you press the button. The wheel just shows you where it landed.</li>
+                    </ul>
+                </div>
+                <div class="panel desktop-only">
+                    <h2 class="panel-title">Shortcuts</h2>
+                    <ul class="how-to">
+                        <li><span class="keys"><kbd>Space</kbd><kbd>Enter</kbd></span> Spin</li>
+                        <li><span class="keys"><kbd>1</kbd>–<kbd>4</kbd></span> Pick a chip</li>
+                        <li><span class="keys"><kbd>U</kbd></span> Undo the last chip</li>
+                        <li><span class="keys"><kbd>C</kbd></span> Clear the layout</li>
+                    </ul>
+                </div>
+                <p class="side-note">Bets are your real site clicks, 10 to 500 a spin, all your chips together. Once you’re 5,000 up or down for the day (more for bigger players: up to 50,000 from 250,000 clicks), betting waits until midnight.</p>
+            </aside>
+        </div>
+    </main>
+
+    <trusty-footer></trusty-footer>
+
+    <script type="module">
+        import { h, fmt, toast, session, sessionReady, onSession, sessionExpired, loginHref, announceBalance } from '/scripts/core/site.js';
+        import { isForeignKey, isActivationKey, mute, bindMuteButton } from '/scripts/games/game-kit.js';
+        import { BETS, CHIPS, WHEEL, POCKETS, colorOf, nameOf, oddsText, wins, callOut, totalOf } from '/scripts/casino/roulette.js';
+
+        // Every spin is for your real site clicks. The site's API (?action=roulette, utils/solo-roulette.js) takes
+        // the bets, decides where the ball lands and pays out, all on the server where nobody can rig it. This page
+        // only puts chips on the layout and spins the wheel to the number it's told. The rules are
+        // scripts/casino/roulette.js.
+
+        const API = '/api/leaderboard?action=roulette';
+        const SPIN_MS = 4200; // how long the wheel turns (CSS: .wheel-disc, .wheel-ball)
+        const $ = (id) => document.getElementById(id);
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const clicksText = (n) => `${fmt(n)} ${n === 1 ? 'click' : 'clicks'}`;
+        const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+        const COLOR_WORDS = { red: 'red', black: 'black', green: 'green' };
+
+        // game: the API's answer ({ last, history, spins, bets }). draft: the chips on the layout, { [spot]:
+        // amount }, which stay down after a spin. placed: every chip put down, in order, for Undo. fresh: show the
+        // last spin's result on the layout (until the chips change).
+        const state = { game: null, failed: false, busy: false, spinning: false, draft: {}, placed: [], chip: 10, fresh: false };
+        const wallet = { clicks: null, today: null, limits: null };
+
+        /* ---------- Sound ---------- */
+
+        let audio = null;
+        function tone(freq, when = 0, length = 0.05, type = 'square', volume = 0.03) {
+            if (mute.on) return;
+            try {
+                audio ||= new (window.AudioContext || window.webkitAudioContext)();
+                if (audio.state === 'suspended') audio.resume();
+                const at = audio.currentTime + when;
+                const osc = audio.createOscillator();
+                const gain = audio.createGain();
+                osc.type = type;
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(volume, at);
+                gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+                osc.connect(gain).connect(audio.destination);
+                osc.start(at);
+                osc.stop(at + length + 0.03);
+            } catch { /* no sound on this device */ }
+        }
+        // The ball clicking over the frets, slower and slower as the wheel winds down.
+        function clatter() {
+            let t = 0;
+            for (let gap = 0.05; t < SPIN_MS / 1000 - 0.2; gap *= 1.09) {
+                tone(1800 + Math.random() * 600, t, 0.025, 'square', 0.018);
+                t += gap;
+            }
+        }
+        const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.22, 'triangle', 0.07));
+
+        /* ---------- The wheel ---------- */
+
+        const SVG = 'http://www.w3.org/2000/svg';
+        function svg(tag, attrs, text) {
+            const el = document.createElementNS(SVG, tag);
+            for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+            if (text != null) el.textContent = text;
+            return el;
+        }
+        const FILL = { red: '#d6334b', black: '#1b1b1f', green: '#23824a' };
+        const STEP = 360 / POCKETS;
+        const point = (r, deg) => {
+            const a = ((deg - 90) * Math.PI) / 180;
+            return [(r * Math.cos(a)).toFixed(2), (r * Math.sin(a)).toFixed(2)];
+        };
+
+        function buildWheel() {
+            const wheel = $('wheel');
+            wheel.append(svg('circle', { r: 99, fill: '#7a4a24', stroke: '#1b1b1f', 'stroke-width': 2 }));
+            WHEEL.forEach((n, i) => {
+                const from = i * STEP - STEP / 2;
+                const to = i * STEP + STEP / 2;
+                const [ax, ay] = point(56, from);
+                const [bx, by] = point(92, from);
+                const [cx, cy] = point(92, to);
+                const [dx, dy] = point(56, to);
+                wheel.append(svg('path', { d: `M${ax} ${ay}L${bx} ${by}A92 92 0 0 1 ${cx} ${cy}L${dx} ${dy}A56 56 0 0 0 ${ax} ${ay}Z`, fill: FILL[colorOf(n)], stroke: '#c9a24a', 'stroke-width': 0.8 }));
+                const [tx, ty] = point(82, i * STEP);
+                wheel.append(svg('text', { x: tx, y: ty, transform: `rotate(${(i * STEP).toFixed(2)} ${tx} ${ty})`, fill: '#fff', 'font-size': 8.5, 'font-weight': 800, 'font-family': 'system-ui, sans-serif', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, String(n)));
+            });
+            wheel.append(svg('circle', { r: 56, fill: '#c08a3e', stroke: '#1b1b1f', 'stroke-width': 2 }));
+            wheel.append(svg('circle', { r: 38, fill: '#a8742f', stroke: '#1b1b1f', 'stroke-width': 1.5 }));
+            for (const deg of [0, 90]) wheel.append(svg('rect', { x: -3, y: -44, width: 6, height: 88, rx: 3, fill: '#f2c230', stroke: '#1b1b1f', 'stroke-width': 1.2, transform: `rotate(${deg})` }));
+            wheel.append(svg('circle', { r: 11, fill: '#f2c230', stroke: '#1b1b1f', 'stroke-width': 2 }));
+        }
+
+        // The wheel's and the ball's turn so far, in degrees: they only ever go forward (the wheel clockwise, the
+        // ball the other way), so every spin is a few whole turns plus whatever lands the number at the top.
+        const turn = { wheel: 0, ball: 0 };
+        function setTurn(animate) {
+            for (const [key, el] of [['wheel', $('wheel')], ['ball', $('ball')]]) {
+                el.classList.toggle('is-spinning', animate);
+                el.style.transform = `rotate(${turn[key]}deg)`;
+            }
+        }
+        // Puts `number` at the top, under the pointer, where the ball comes to rest.
+        function aim(number, turns) {
+            const target = -WHEEL.indexOf(number) * STEP;
+            const now = ((turn.wheel % 360) + 360) % 360;
+            const want = ((target % 360) + 360) % 360;
+            turn.wheel += turns * 360 + ((want - now + 360) % 360);
+            turn.ball -= turns * 360 + 360 + (((turn.ball % 360) + 360) % 360);
+        }
+        async function spinTo(number) {
+            if (reduceMotion.matches) {
+                aim(number, 0);
+                setTurn(false);
+                return;
+            }
+            aim(number, 5);
+            void $('wheel').getBoundingClientRect(); // so the browser sees the old turn before the new one
+            setTurn(true);
+            clatter();
+            await sleep(SPIN_MS);
+        }
+
+        /* ---------- The layout ---------- */
+
+        // Where each spot goes on the layout: [row, column] laid out across (wide screens: the zero on the left,
+        // three rows of numbers, the columns' 2 to 1 on the right, the dozens and even-money bets underneath) and
+        // [row, column] laid out down (phones: the zero at the top, the numbers in three columns, the dozens and
+        // even-money bets down the left), each with how many rows and columns it spans.
+        function places(spot) {
+            const m = /^n(\d+)$/.exec(spot);
+            if (m) {
+                const n = Number(m[1]);
+                if (n === 0) return { across: [1, 1, 3, 1], down: [1, 3, 1, 3] };
+                return {
+                    across: [3 - ((n - 1) % 3), Math.ceil(n / 3) + 1, 1, 1],
+                    down: [Math.ceil(n / 3) + 1, ((n - 1) % 3) + 3, 1, 1],
+                };
+            }
+            const col = /^col(\d)$/.exec(spot);
+            if (col) return { across: [4 - Number(col[1]), 14, 1, 1], down: [14, Number(col[1]) + 2, 1, 1] };
+            const dozen = /^dozen(\d)$/.exec(spot);
+            if (dozen) return { across: [4, 4 * Number(dozen[1]) - 2, 1, 4], down: [4 * Number(dozen[1]) - 2, 2, 4, 1] };
+            const i = ['low', 'even', 'red', 'black', 'odd', 'high'].indexOf(spot);
+            return { across: [5, 2 * i + 2, 1, 2], down: [2 * i + 2, 1, 2, 1] };
+        }
+        const LABELS = { low: '1–18', high: '19–36', even: 'Even', odd: 'Odd', red: 'Red', black: 'Black', dozen1: '1st 12', dozen2: '2nd 12', dozen3: '3rd 12', col1: '2 to 1', col2: '2 to 1', col3: '2 to 1' };
+        const SPOT_ORDER = [
+            'n0', ...Array.from({ length: 36 }, (_, i) => `n${i + 1}`),
+            'col3', 'col2', 'col1', 'dozen1', 'dozen2', 'dozen3', 'low', 'even', 'red', 'black', 'odd', 'high',
+        ];
+
+        function buildLayout() {
+            $('layout').replaceChildren(...SPOT_ORDER.map((spot) => {
+                const { across, down } = places(spot);
+                const number = /^n\d+$/.test(spot);
+                const style = {};
+                for (const [key, [r, c, rs, cs]] of [['a', across], ['d', down]]) {
+                    style[`--${key}r`] = `${r} / span ${rs}`;
+                    style[`--${key}c`] = `${c} / span ${cs}`;
+                }
+                const el = h('button', {
+                    class: `bet-spot${number ? ` is-number is-${colorOf(Number(spot.slice(1)))}` : ' is-outside'}${spot === 'red' || spot === 'black' ? ` is-${spot}-bet` : ''}`,
+                    type: 'button',
+                    dataset: { spot },
+                },
+                h('span', { class: 'bet-name' }, number ? spot.slice(1) : LABELS[spot]),
+                h('span', { class: 'bet-chip', 'aria-hidden': 'true', hidden: true }),
+                h('span', { class: 'sr-only bet-state' }));
+                for (const [k, v] of Object.entries(style)) el.style.setProperty(k, v);
+                el.addEventListener('click', () => addChip(spot));
+                return el;
+            }));
+        }
+
+        /* ---------- Chips ---------- */
+
+        const limits = () => (state.game && state.game.bets) || BETS;
+        const draftTotal = () => totalOf(state.draft);
+        const busy = () => state.busy || state.spinning;
+
+        function addChip(spot) {
+            if (busy() || !state.game || !session.loggedIn) return;
+            const room = Math.min(limits().max - draftTotal(), (wallet.clicks || 0) - draftTotal());
+            const add = Math.min(state.chip, Math.floor(room / limits().step) * limits().step);
+            if (add <= 0) {
+                return toast((wallet.clicks || 0) - draftTotal() < limits().step ? 'That’s all your clicks on the layout.' : `That’s the most for one spin: ${fmt(limits().max)} clicks.`, 'info', 4000);
+            }
+            state.draft = { ...state.draft, [spot]: (state.draft[spot] || 0) + add };
+            state.placed.push({ spot, add });
+            state.fresh = false;
+            render();
+        }
+
+        function undo() {
+            if (busy() || !state.placed.length) return;
+            const { spot, add } = state.placed.pop();
+            const left = (state.draft[spot] || 0) - add;
+            const draft = { ...state.draft };
+            if (left > 0) draft[spot] = left;
+            else delete draft[spot];
+            state.draft = draft;
+            state.fresh = false;
+            render();
+        }
+
+        function clearDraft() {
+            if (busy()) return;
+            state.draft = {};
+            state.placed = [];
+            state.fresh = false;
+            render();
+        }
+
+        /* ---------- Rendering ---------- */
+
+        function resultWords(last) {
+            const net = last.payout - last.amount;
+            if (net > 0) return ` You win ${clicksText(net)}!`;
+            if (last.payout > 0 && net === 0) return ' You get your clicks back.';
+            if (last.payout > 0) return ` ${clicksText(last.payout)} back: you’re down ${clicksText(-net)}.`;
+            return ` Trusty takes ${clicksText(last.amount)}.`;
+        }
+
+        function statusText() {
+            if (!session.loggedIn) return 'Log in to play for clicks.';
+            if (state.failed) return 'The wheel’s stuck. Reload to try again.';
+            if (!state.game) return 'Pulling up to the table…';
+            if (state.spinning) return 'No more bets!';
+            if (state.busy) return 'Spinning…';
+            const last = state.game.last;
+            if (state.fresh && last) return `${callOut(last.number)}${resultWords(last)}`;
+            if (!draftTotal()) return 'Place your bets! Pick a chip and tap the layout.';
+            if (wallet.clicks != null && draftTotal() > wallet.clicks) return `That’s more than your ${clicksText(wallet.clicks)}: take some chips off.`;
+            return `${clicksText(draftTotal())} on the layout. Spin when you’re ready!`;
+        }
+
+        function renderLayout() {
+            const last = state.fresh && state.game && state.game.last;
+            for (const el of $('layout').children) {
+                const spot = el.dataset.spot;
+                const amount = state.draft[spot] || 0;
+                const result = last && last.results.find((r) => r.spot === spot);
+                const chip = el.querySelector('.bet-chip');
+                chip.textContent = result && result.won ? `+${fmt(result.payout - result.amount)}` : amount ? fmt(amount) : '';
+                chip.hidden = !chip.textContent;
+                el.dataset.result = result ? (result.won ? 'win' : 'lose') : '';
+                el.classList.toggle('is-hit', Boolean(last) && /^n\d+$/.test(spot) && Number(spot.slice(1)) === last.number);
+                el.classList.toggle('is-lit', Boolean(last) && !/^n\d+$/.test(spot) && wins(spot, last.number));
+                el.disabled = busy() || !session.loggedIn;
+                // The visible label says the number or the bet's short name; this adds its colour or its full name.
+                const more = /^n\d+$/.test(spot) ? COLOR_WORDS[colorOf(Number(spot.slice(1)))] : nameOf(spot) === LABELS[spot] ? '' : nameOf(spot);
+                const bits = [...(more ? [more] : []), `Pays ${oddsText(spot)}`];
+                if (amount) bits.push(`${clicksText(amount)} on it`);
+                if (result) bits.push(result.won ? `won ${clicksText(result.payout - result.amount)}` : 'lost');
+                bits.push(`add ${state.chip}`);
+                // Read after the spot's visible label, so what you hear starts with what you see.
+                el.querySelector('.bet-state').textContent = `. ${bits.join('. ')}`;
+            }
+        }
+
+        function renderResult() {
+            const last = state.game && state.game.last;
+            const el = $('result');
+            if (!last || state.spinning) {
+                el.replaceChildren(state.spinning ? '…' : '–', h('span', { class: 'sr-only' }, state.spinning ? ' Spinning' : ' No spin yet'));
+                el.dataset.color = 'none';
+                return;
+            }
+            el.replaceChildren(String(last.number), h('span', { class: 'sr-only' }, `, ${COLOR_WORDS[last.color]}`));
+            el.dataset.color = last.color;
+        }
+
+        function renderHistory() {
+            const list = state.game ? [...state.game.history].reverse().slice(0, 12) : [];
+            if (state.spinning) list.shift();
+            $('history').replaceChildren(...list.map((n) => h('li', { class: `is-${colorOf(n)}` }, String(n))));
+        }
+
+        function render() {
+            const b = busy();
+            $('status').textContent = statusText();
+            renderLayout();
+            renderResult();
+            renderHistory();
+            $('bank').textContent = wallet.clicks != null ? fmt(wallet.clicks) : '…';
+            $('on-table').textContent = fmt(draftTotal());
+            for (const chip of document.querySelectorAll('[data-clicks]')) {
+                chip.setAttribute('aria-pressed', String(Number(chip.dataset.clicks) === state.chip));
+                chip.disabled = b;
+            }
+            $('spin-btn').disabled = b || !state.game || !draftTotal() || draftTotal() > (wallet.clicks || 0);
+            $('spin-btn').textContent = state.spinning || state.busy ? 'Spinning…' : 'Spin';
+            $('undo-btn').disabled = b || !state.placed.length;
+            $('clear-btn').disabled = b || !draftTotal();
+            $('today').hidden = wallet.today == null;
+            if (wallet.today != null) {
+                const { lossPerDay, winPerDay } = wallet.limits || { lossPerDay: 5000, winPerDay: 5000 };
+                const today = wallet.today;
+                $('today').textContent = `Today: ${today > 0 ? '+' : today < 0 ? '−' : ''}${fmt(Math.abs(today))} clicks. You can be up to ${fmt(winPerDay)} up or ${fmt(lossPerDay)} down a day.`;
+            }
+        }
+
+        /* ---------- Your clicks ---------- */
+
+        function setWallet(mine) {
+            if (!mine || typeof mine.clicks !== 'number') return;
+            const before = wallet.clicks;
+            wallet.clicks = mine.clicks;
+            if (typeof mine.net === 'number') wallet.today = mine.net;
+            announceBalance(mine.clicks, before != null && mine.clicks > before ? mine.clicks - before : 0);
+        }
+
+        /* ---------- The API ---------- */
+
+        async function request(move) {
+            const res = await fetch(API, move
+                ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(move), credentials: 'same-origin' }
+                : { credentials: 'same-origin' });
+            if (res.status === 401) {
+                sessionExpired();
+                return null;
+            }
+            if (!res.ok) throw new Error(`Roulette API: ${res.status}`);
+            return res.json();
+        }
+
+        async function load() {
+            if (!session.loggedIn) return;
+            try {
+                const game = await request(null);
+                if (!game) return;
+                state.game = game;
+                state.failed = false;
+                wallet.limits = game.limits || wallet.limits;
+                setWallet(game.bank);
+                if (game.last) {
+                    aim(game.last.number, 0);
+                    setTurn(false);
+                }
+                if (game.refunded) toast(`${fmt(game.refunded)} clicks from a game that never finished came back to you.`, 'info', 7000);
+            } catch {
+                state.failed = true;
+            }
+            render();
+        }
+
+        // On phones and tablets the controls sit under the table: when the wheel spins, bring it onto the screen.
+        const stacked = matchMedia('(max-width: 960px)');
+        function showWheel() {
+            if (!stacked.matches) return;
+            const top = document.querySelector('.roulette').getBoundingClientRect().top - 12;
+            if (top < 0 || top > innerHeight / 3) scrollBy({ top, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+        }
+
+        async function spin() {
+            if ($('spin-btn').disabled) return;
+            const bets = { ...state.draft };
+            state.busy = true;
+            state.fresh = false;
+            render();
+            showWheel();
+            try {
+                const next = await request({ do: 'spin', bets });
+                if (!next) return;
+                const spun = next.spins !== state.game.spins && next.last;
+                if (spun) {
+                    state.spinning = true;
+                    state.game = { ...next, last: state.game.last };
+                    render();
+                    await spinTo(next.last.number);
+                    state.spinning = false;
+                    state.fresh = true;
+                    if (next.last.payout > next.last.amount) fanfare();
+                }
+                state.game = next;
+                setWallet(next.bank);
+                if (next.error) toast(next.error, 'info', 7000);
+            } catch {
+                toast('The ball jumped off the wheel. Try that again.', 'error', 5000);
+            } finally {
+                state.busy = false;
+                state.spinning = false;
+                render();
+            }
+        }
+
+        /* ---------- Buttons and keys ---------- */
+
+        function pickChip(value) {
+            state.chip = value;
+            render();
+        }
+
+        buildWheel();
+        buildLayout();
+        bindMuteButton($('mute-btn'));
+        for (const chip of document.querySelectorAll('[data-clicks]')) chip.addEventListener('click', () => pickChip(Number(chip.dataset.clicks)));
+        $('spin-btn').addEventListener('click', spin);
+        $('undo-btn').addEventListener('click', undo);
+        $('clear-btn').addEventListener('click', clearDraft);
+
+        document.addEventListener('keydown', (e) => {
+            if (isForeignKey(e) || isActivationKey(e) || !session.loggedIn) return;
+            const k = e.key.toLowerCase();
+            if (k === ' ' || k === 'enter') {
+                e.preventDefault();
+                spin();
+            } else if (k === 'u') undo();
+            else if (k === 'c') clearDraft();
+            else if (/^[1-4]$/.test(k)) pickChip(CHIPS[Number(k) - 1]);
+        });
+
+        // Logging out elsewhere (or a 401) puts the page back to "log in to play".
+        let wasIn = session.loggedIn;
+        onSession(({ loggedIn }) => {
+            if (loggedIn === wasIn) return;
+            wasIn = loggedIn;
+            if (!loggedIn) {
+                state.game = null;
+                state.draft = {};
+                state.placed = [];
+                Object.assign(wallet, { clicks: null, today: null });
+            } else {
+                load();
+            }
+            render();
+        });
+
+        $('lobby-login-link').href = loginHref();
+        render();
+        sessionReady.then(load);
+    </script>
+</body>
+</html>

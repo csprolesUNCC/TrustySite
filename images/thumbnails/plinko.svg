@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <rect width="400" height="300" fill="#24345c"/>
+  <rect x="16" y="16" width="368" height="268" rx="22" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="3" stroke-dasharray="10 8"/>
+  <g fill="#fff">
+    <circle cx="200" cy="62" r="5"/><circle cx="176" cy="62" r="5"/><circle cx="224" cy="62" r="5"/>
+    <circle cx="164" cy="90" r="5"/><circle cx="188" cy="90" r="5"/><circle cx="212" cy="90" r="5"/><circle cx="236" cy="90" r="5"/>
+    <circle cx="152" cy="118" r="5"/><circle cx="176" cy="118" r="5"/><circle cx="200" cy="118" r="5"/><circle cx="224" cy="118" r="5"/><circle cx="248" cy="118" r="5"/>
+    <circle cx="140" cy="146" r="5"/><circle cx="164" cy="146" r="5"/><circle cx="188" cy="146" r="5"/><circle cx="212" cy="146" r="5"/><circle cx="236" cy="146" r="5"/><circle cx="260" cy="146" r="5"/>
+    <circle cx="128" cy="174" r="5"/><circle cx="152" cy="174" r="5"/><circle cx="176" cy="174" r="5"/><circle cx="200" cy="174" r="5"/><circle cx="224" cy="174" r="5"/><circle cx="248" cy="174" r="5"/><circle cx="272" cy="174" r="5"/>
+    <circle cx="116" cy="202" r="5"/><circle cx="140" cy="202" r="5"/><circle cx="164" cy="202" r="5"/><circle cx="188" cy="202" r="5"/><circle cx="212" cy="202" r="5"/><circle cx="236" cy="202" r="5"/><circle cx="260" cy="202" r="5"/><circle cx="284" cy="202" r="5"/>
+  </g>
+  <g stroke="#1b1b1f" stroke-width="3">
+    <rect x="104" y="222" width="24" height="30" rx="5" fill="#d6334b"/>
+    <rect x="128" y="222" width="24" height="30" rx="5" fill="#f2792b"/>
+    <rect x="152" y="222" width="24" height="30" rx="5" fill="#f2c230"/>
+    <rect x="176" y="222" width="24" height="30" rx="5" fill="#ffe45c"/>
+    <rect x="200" y="222" width="24" height="30" rx="5" fill="#ffe45c"/>
+    <rect x="224" y="222" width="24" height="30" rx="5" fill="#f2c230"/>
+    <rect x="248" y="222" width="24" height="30" rx="5" fill="#f2792b"/>
+    <rect x="272" y="222" width="24" height="30" rx="5" fill="#d6334b"/>
+  </g>
+  <g transform="translate(206 128) rotate(18)">
+    <path d="M-11 13 V-1 a11 11 0 0 1 22 0 V13" fill="none" stroke="#1b1b1f" stroke-width="12" stroke-linecap="round"/>
+    <path d="M-11 13 V-1 a11 11 0 0 1 22 0 V13" fill="none" stroke="#c3cad6" stroke-width="7" stroke-linecap="round"/>
+  </g>
+  <path d="M200 40 q-14 40 6 88" fill="none" stroke="#ffe45c" stroke-width="3" stroke-dasharray="6 7" stroke-linecap="round"/>
+</svg>

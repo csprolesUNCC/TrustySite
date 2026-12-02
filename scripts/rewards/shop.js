@@ -110,12 +110,12 @@ export const DEFAULTS = { theme: 'notebook', font: 'standard', color: 'ink', hig
 
 // Some items have to be earned before they can be bought (`needs: { goal, at }`): `at` of a goal, which goalsOf()
 // works out from the account's click_game document. Goals only ever go up, so an unlocked item stays unlocked.
-//   casino  clicks spent at the Casino: what every Blackjack, Craps, Slots and Poker bet lost, bet by bet (a bet
+//   casino  clicks spent at the Casino: what every Blackjack, Craps, Slots, Poker, Roulette and Plinko bet lost, bet by bet (a bet
 //           that paid back less than it cost counts the difference, and winning it back on another bet doesn't take
 //           it off). The bank adds it up as it settles (`bank.lost.<game>` in utils/bank.js), from when that began.
 //   tv      seconds of Trusty TV watched while it was paying clicks, every channel together (`tvSeconds.<channel>`,
 //           api/clicks.js).
-export const CASINO_GAMES = ['blackjack', 'craps', 'slots', 'poker'];
+export const CASINO_GAMES = ['blackjack', 'craps', 'slots', 'poker', 'roulette', 'plinko'];
 const fmtN = (n) => new Intl.NumberFormat('en-US').format(n);
 export const GOALS = {
   casino: { href: '/pages/casino.html', go: 'To the Casino', say: (n) => `${fmtN(n)} clicks spent at the Casino` },

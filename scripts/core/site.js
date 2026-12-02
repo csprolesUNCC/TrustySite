@@ -298,6 +298,8 @@ const NAV = [
     { href: '/pages/games/craps.html', label: 'Trusty Craps' },
     { href: '/pages/games/slots.html', label: 'Trusty Slots' },
     { href: '/pages/games/poker.html', label: 'Trusty Poker' },
+    { href: '/pages/games/roulette.html', label: 'Trusty Roulette' },
+    { href: '/pages/games/plinko.html', label: 'Horseshoe Plinko' },
   ] },
   { href: '/pages/tools.html', label: 'Trusty Tools', items: [
     { href: '/pages/trustyGPT.html', label: 'TrustyGPT' },

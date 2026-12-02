@@ -21,6 +21,9 @@ import { play as soloPlay, cleanMove, memoryGames, defaults as soloDefaults } fr
 import { play as crapsPlay, cleanMove as crapsMove } from '../utils/solo-craps-game.js';
 import { play as slotsPlay, cleanMove as slotsMove } from '../utils/solo-slots-game.js';
 import { play as pokerPlay, cleanMove as pokerMove } from '../utils/solo-poker-game.js';
+import { play as roulettePlay, cleanMove as rouletteMove } from '../utils/solo-roulette-game.js';
+import { play as plinkoPlay, cleanMove as plinkoMove } from '../utils/solo-plinko-game.js';
+import { POCKETS } from '../scripts/casino/roulette.js';
 import { MACHINE as SLOT_MACHINE } from '../scripts/casino/slots.js';
 import { memoryJackpot } from '../utils/slots-jackpot.js';
 import { puzzleNumber, cleanGame, rewardFor, rewardable } from '../scripts/games/trustle.js';
@@ -94,6 +97,17 @@ function slotsFor(req) {
   const stops = BONUS_STOPS.map((stop) => (stop + 0.5) / SLOT_MACHINE.strip.length);
   return { ...slots, random: () => (stops.length ? stops.shift() : slots.random()) };
 }
+// Trusty Roulette and Horseshoe Plinko (utils/solo-roulette.js and utils/solo-plinko.js, the real games), the same
+// way. The cookie mockroulette=<0-36> lands every spin on that number; mockplinko=edge drops every horseshoe all
+// the way to the right-hand edge, the top prize.
+const roulette = { ...soloDefaults, ...memoryGames(), bank };
+const plinko = { ...soloDefaults, ...memoryGames(), bank };
+function rouletteFor(req) {
+  const m = /(?:^|;\s*)mockroulette=(\d{1,2})(?:;|$)/.exec(req.headers.cookie || '');
+  const n = m ? Number(m[1]) : -1;
+  return n >= 0 && n < POCKETS ? { ...roulette, random: () => (n + 0.5) / POCKETS } : roulette;
+}
+const plinkoFor = (req) => (/(?:^|;\s*)mockplinko=edge(?:;|$)/.test(req.headers.cookie || '') ? { ...plinko, random: () => 0.99 } : plinko);
 
 // Trustle's clicks, paid like api/trustle-api.js pays them (once a puzzle, within a day of today's) into the
 // pretend bank. It keeps no games, so only the ones a page sends can pay.
@@ -530,6 +544,28 @@ async function api(req, url, body) {
       const move = req.method === 'POST' ? pokerMove(body) : null;
       if (req.method === 'POST' && !move) return [400, { error: 'That’s not a move.' }];
       const game = await pokerPlay(poker, accountOf(req), move);
+      if (!move) {
+        const mine = bank.status(accountOf(req));
+        Object.assign(game, { bank: { clicks: mine.clicks, net: mine.net }, limits: mine.limits, refunded: 0 });
+      }
+      return [200, game];
+    }
+    if (action === 'roulette') {
+      if (!me) return [401, { error: 'Authentication required' }];
+      const move = req.method === 'POST' ? rouletteMove(body) : null;
+      if (req.method === 'POST' && !move) return [400, { error: 'That’s not a bet.' }];
+      const game = await roulettePlay(rouletteFor(req), accountOf(req), move);
+      if (!move) {
+        const mine = bank.status(accountOf(req));
+        Object.assign(game, { bank: { clicks: mine.clicks, net: mine.net }, limits: mine.limits, refunded: 0 });
+      }
+      return [200, game];
+    }
+    if (action === 'plinko') {
+      if (!me) return [401, { error: 'Authentication required' }];
+      const move = req.method === 'POST' ? plinkoMove(body) : null;
+      if (req.method === 'POST' && !move) return [400, { error: 'That’s not a drop.' }];
+      const game = await plinkoPlay(plinkoFor(req), accountOf(req), move);
       if (!move) {
         const mine = bank.status(accountOf(req));
         Object.assign(game, { bank: { clicks: mine.clicks, net: mine.net }, limits: mine.limits, refunded: 0 });

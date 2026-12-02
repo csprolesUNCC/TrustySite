@@ -1781,3 +1781,221 @@ kbd {
   .pk-board .card-pip { font-size: 1.5rem; }
   .pk-board .card-corner { font-size: .95rem; }
 }
+
+/* =========================================================================
+   Roulette (the felt, chips and controls are Blackjack's and Craps' above)
+   ========================================================================= */
+.roulette-top { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px 32px; }
+/* The wheel turns under a pointer at the top; the ball goes round the other way and stops under it. */
+.wheel { position: relative; flex: none; width: 260px; height: 260px; }
+.wheel-disc, .wheel-ball { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 50%; }
+.wheel-disc { filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .35)); }
+.wheel-disc.is-spinning { transition: transform 4.2s cubic-bezier(.15, .6, .12, 1); } /* SPIN_MS in pages/games/roulette.html */
+.wheel-ball.is-spinning { transition: transform 4.2s cubic-bezier(.3, .55, .1, 1); }
+.wheel::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  border: 11px solid transparent;
+  border-top: 18px solid var(--highlight);
+  border-bottom: 0;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 2px 0 #1b1b1f);
+}
+.roulette-result { display: grid; justify-items: center; gap: 10px; min-width: 0; max-width: 100%; }
+.result-number {
+  display: grid;
+  place-items: center;
+  min-width: 88px;
+  height: 88px;
+  margin: 0;
+  padding: 0 12px;
+  border: 3px solid #fff;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .28);
+  box-shadow: 0 0 0 2px #1b1b1f;
+  font-family: var(--font-marker);
+  font-size: 2.6rem;
+  line-height: 1;
+}
+.result-number[data-color="red"] { background: #d6334b; }
+.result-number[data-color="black"] { background: #1b1b1f; }
+.result-number[data-color="green"] { background: #23824a; }
+.roulette .roll-history, .plinko .roll-history { max-width: 100%; margin-top: 0; }
+.roulette .roll-history ol, .plinko .roll-history ol { min-width: 0; }
+.roulette .roll-history li.is-red { background: #d6334b; color: #fff; }
+.roulette .roll-history li.is-black { background: #1b1b1f; color: #fff; }
+.roulette .roll-history li.is-green { background: #23824a; color: #fff; }
+.roulette .roll-history li:first-child { box-shadow: 0 0 0 2px var(--highlight); }
+
+/* The layout. Laid out across on wide screens and down on phones: every spot has both places (--ar/--ac and
+   --dr/--dc, set by the page). */
+.layout {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1.15fr repeat(12, minmax(0, 1fr)) 1.35fr;
+  grid-template-rows: repeat(3, 46px) 40px 40px;
+  gap: 3px;
+  margin-top: 4px;
+}
+.bet-spot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  grid-row: var(--ar);
+  grid-column: var(--ac);
+  min-width: 0;
+  padding: 2px;
+  border: 2px solid rgba(255, 255, 255, .8);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .06);
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  font-size: .85rem;
+  line-height: 1.1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.bet-spot.is-number { font-family: var(--font-marker); font-weight: 400; font-size: 1.05rem; }
+.bet-spot.is-red, .bet-spot.is-red-bet { background: #d6334b; }
+.bet-spot.is-black, .bet-spot.is-black-bet { background: #1b1b1f; }
+.bet-spot.is-green { background: #23824a; }
+.bet-spot:hover:not(:disabled) { filter: brightness(1.18); }
+.bet-spot:focus-visible { outline: 3px solid var(--highlight); outline-offset: 1px; z-index: 3; }
+.bet-spot:disabled { cursor: default; }
+.bet-chip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 4px;
+  border: 2px dashed #fff;
+  border-radius: 999px;
+  background: #8c6a00;
+  box-shadow: 0 0 0 2px #1b1b1f;
+  color: #fff;
+  font-family: var(--font-marker);
+  font-weight: 400;
+  font-size: .72rem;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.bet-chip[hidden] { display: none; }
+.bet-spot[data-result="win"] .bet-chip { border-color: #1b1b1f; background: var(--highlight); color: #1b1b1f; }
+.bet-spot[data-result="lose"] .bet-chip { background: #555; }
+/* The number that came up, and the outside bets it wins */
+.bet-spot.is-lit { border-color: var(--highlight); }
+.bet-spot.is-hit { z-index: 2; border-color: var(--highlight); box-shadow: 0 0 0 3px var(--highlight), 0 0 18px 4px rgba(255, 228, 92, .55); animation: hit-pulse .7s ease-in-out 3 alternate; }
+@keyframes hit-pulse { to { box-shadow: 0 0 0 5px var(--highlight), 0 0 26px 8px rgba(255, 228, 92, .7); } }
+
+.roulette-pays { min-height: 0; }
+.roulette-pays li { padding: 6px 10px; font-size: .92rem; }
+.roulette-pays strong { font-family: var(--font-marker); font-weight: 400; white-space: nowrap; }
+.roulette-controls .action-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.roulette-controls #spin-btn { grid-column: 1 / -1; }
+@media (max-width: 960px) {
+  .roulette-controls .action-row { order: -1; grid-template-columns: 2fr 1fr 1fr; gap: 8px; }
+  .roulette-controls #spin-btn { grid-column: auto; }
+  .roulette-controls .roulette-chips { order: -2; }
+  .roulette-controls .chips { justify-content: center; }
+  .roulette-controls #chip-label { text-align: center; }
+}
+@media (max-width: 560px) {
+  .roulette-top { gap: 10px 16px; }
+  .wheel { width: 190px; height: 190px; }
+  .result-number { min-width: 64px; height: 64px; font-size: 1.9rem; }
+  .layout { grid-template-columns: 1fr 1fr repeat(3, minmax(0, 1.35fr)); grid-template-rows: 40px repeat(12, 34px) 38px; }
+  .bet-spot { grid-row: var(--dr); grid-column: var(--dc); font-size: .78rem; }
+  .bet-spot.is-number { font-size: 1rem; }
+  .bet-chip { min-width: 28px; height: 28px; font-size: .68rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bet-spot.is-hit { animation: none; }
+}
+
+/* =========================================================================
+   Horseshoe Plinko (the chips and controls are Blackjack's and the Slots' above)
+   ========================================================================= */
+.casino.plinko {
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, .12), transparent 60%),
+    #24345c;
+}
+.plinko .casino-lobby { background: rgba(28, 40, 72, .97); }
+/* As wide as fits while the board and its slots stay on one screen: svh, so it doesn't change size mid-scroll. */
+.plinko-board { position: relative; z-index: 1; width: min(100%, max(300px, (100svh - 270px) * 700 / 553)); margin-inline: auto; }
+.plinko-board canvas { display: block; width: 100%; height: auto; aspect-ratio: 700 / 553; }
+/* The slots line up under the bottom row's gaps: 13 of the board's 14 peg spaces, half a space in from each side. */
+.plinko-slots {
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: 2px;
+  margin: 2px calc(100% / 28) 0;
+  padding: 0;
+  list-style: none;
+}
+.plinko-slots li {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 34px;
+  border: 2px solid #1b1b1f;
+  border-radius: 6px;
+  background: #e8ecf5;
+  color: #1b1b1f;
+  font-weight: 800;
+  font-size: clamp(.55rem, 1.9vw, .82rem);
+  letter-spacing: -.02em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.plinko-slots li.is-push { background: #ffe45c; }
+.plinko-slots li.is-win { background: #f2792b; }
+.plinko-slots li.is-big { background: #d6334b; color: #fff; }
+.plinko-slots li.is-hit { animation: slot-hit .45s var(--ease-out); }
+@keyframes slot-hit { 40% { transform: translateY(6px); box-shadow: 0 0 0 3px var(--highlight); } }
+.plinko-history { margin-top: 10px; }
+.plinko-history li { width: auto; min-width: 34px; padding: 0 5px; border-radius: 999px; font-size: .72rem; }
+.plinko .roll-history li.is-none, .plinko .roll-history li.is-push { background: #e8ecf5; color: #1b1b1f; }
+.plinko .roll-history li.is-win { background: #f2792b; color: #1b1b1f; }
+.plinko .roll-history li.is-big { background: #d6334b; color: #fff; }
+.plinko .roll-history li:first-child { box-shadow: 0 0 0 2px var(--highlight); }
+
+.plinko-risk { display: grid; gap: 8px; }
+.risk-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.risk-btn {
+  padding: 8px 4px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper, #fff);
+  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--ink);
+  font-family: var(--font-marker);
+  font-size: 1.1rem;
+  line-height: 1.1;
+  touch-action: manipulation;
+}
+.risk-btn[aria-pressed="true"] { background: var(--highlight); color: #1b1b1f; }
+.risk-btn:active { transform: translateY(2px); }
+@media (max-width: 960px) {
+  .plinko-controls #drop-btn { order: -3; }
+  .plinko-controls .plinko-bet { order: -2; }
+  .plinko-controls .plinko-risk { order: -1; }
+  .plinko-controls .chips { justify-content: center; }
+  .plinko-controls #bet-label, .plinko-controls #risk-label { text-align: center; }
+}
+@media (max-width: 560px) {
+  .plinko-slots li { height: 28px; border-width: 1.5px; border-radius: 4px; }
+  .plinko-slots .x { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plinko-slots li.is-hit { animation: none; }
+}

@@ -47,7 +47,7 @@
 
     <url>
         <loc>https://trustydahorse.com/pages/games.html</loc>
-        <lastmod>2026-11-23</lastmod>
+        <lastmod>2026-12-02</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.8</priority>
     </url>
@@ -112,6 +112,18 @@
         <priority>0.6</priority>
     </url>
     <url>
+        <loc>https://trustydahorse.com/pages/games/roulette.html</loc>
+        <lastmod>2026-12-02</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.6</priority>
+    </url>
+    <url>
+        <loc>https://trustydahorse.com/pages/games/plinko.html</loc>
+        <lastmod>2026-12-02</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.6</priority>
+    </url>
+    <url>
         <loc>https://trustydahorse.com/pages/games/driving.html</loc>
         <lastmod>2026-11-17</lastmod>
         <changefreq>monthly</changefreq>
@@ -162,7 +174,7 @@
     </url>
     <url>
         <loc>https://trustydahorse.com/pages/casino.html</loc>
-        <lastmod>2026-11-17</lastmod>
+        <lastmod>2026-12-02</lastmod>
         <changefreq>monthly</changefreq>
         <priority>0.8</priority>
     </url>
