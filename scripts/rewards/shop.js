@@ -7,6 +7,10 @@
 // Each kind has a free item everyone owns (DEFAULTS). Prices go in five tiers (TIERS), the same for every kind; name
 // items go higher at the top end because everyone sees them. Lowering a price later is friendlier than raising one.
 // Buying takes the price off the player's clicks (the leaderboard total), so the shop takes clicks out of the game.
+// Earned items (`price: 0` with a `needs`, isEarned()) aren't for sale at all: they're claimed for free once their
+// goal is reached, so wearing one shows you actually did the thing.
+
+import { RANKS } from './milestones.js';
 
 export const KINDS = ['theme', 'font', 'color', 'highlight'];
 export const KIND_NAMES = { theme: 'Website themes', font: 'Name fonts', color: 'Name colors', highlight: 'Name highlights' };
@@ -104,42 +108,102 @@ export const ITEMS = [
   { id: 'firecrackers', kind: 'highlight', name: 'Firecrackers 爆竹', price: 150000, about: 'Red and gold, with firecrackers popping on both sides. Goes with Golden Horse.' },
   { id: 'sparkle', kind: 'highlight', name: 'Sparkle', price: 250000, about: 'Twinkling stars and a shimmer.' },
   { id: 'pegasus-wings', kind: 'highlight', name: 'Pegasus Wings', price: 400000, about: 'Little drawn wings on both sides of your name, flapping slowly. The shop’s most expensive item.' },
+
+  // Earned items (isEarned()): free, claimed once the goal is reached, never sold and never a default. Only goals the
+  // server can check from what it keeps (GOALS below): never browser-sent scores (Flappy, Trustis, Snake) or
+  // anything HayPay could pass between accounts.
+  { id: 'channel-surfer', kind: 'theme', name: 'Channel Surfer', price: 0, needs: { goal: 'surfer', at: 600 }, about: 'Grey off-air paper with test-pattern color bars down both margins. Please stand by.', swatch: ['#ececea', '#1c3fae'] },
+  { id: 'steady-hand', kind: 'font', name: 'Steady Hand', price: 0, needs: { goal: 'draw', at: 85 }, about: 'Neat drafting-table capitals, for someone who can really draw Trusty.' },
+  { id: 'quest-log', kind: 'font', name: 'Quest Master', price: 0, needs: { goal: 'quests', at: 15 }, about: 'Storybook italics straight out of an adventurer’s quest log.' },
+  { id: 'morning-routine', kind: 'color', name: 'Morning Routine', price: 0, needs: { goal: 'posts', at: 50 }, about: 'Sunrise orange fading into a cup of coffee, for the daily puzzle crowd.' },
+  { id: 'gold-rush', kind: 'color', name: 'Gold Rush', price: 0, needs: { goal: 'golden', at: 25 }, about: 'Golden Trusty yellow with dark ore running through it. Strike it rich!' },
+  { id: 'lucky-sevens', kind: 'color', name: 'Lucky Sevens', price: 0, needs: { goal: 'jackpot', at: 1 }, about: 'Cherry red slot-machine sevens, for the few who’ve hit the Grand Jackpot.' },
+  { id: 'old-timer', kind: 'highlight', name: 'Old Timer', price: 0, needs: { goal: 'age', at: 365 }, about: 'A faded, coffee-stained page behind your name. You were here back when.' },
+  { id: 'podium', kind: 'highlight', name: 'Podium Finish', price: 0, needs: { goal: 'podium', at: 1 }, about: 'A little trophy after your name, for a top 3 finish on a weekly leaderboard.' },
+  { id: 'stallion-sash', kind: 'highlight', name: 'Stallion Sash', price: 0, needs: { goal: 'clicks', at: 5000 }, about: 'A blue prize-ribbon sash across your name, for reaching the Stallion rank.' },
+  { id: 'laurels', kind: 'highlight', name: 'Triple Crown Laurels', price: 0, needs: { goal: 'clicks', at: 250000 }, about: 'Golden laurel branches on both sides of your name, for reaching the Triple Crown rank.' },
+  { id: 'horseshoe', kind: 'highlight', name: 'Loyal Steed', price: 0, needs: { goal: 'streak', at: 30 }, about: 'A lucky horseshoe after your name, for showing up 30 days in a row.' },
+  { id: 'word-horse', kind: 'highlight', name: 'Word Horse', price: 0, needs: { goal: 'trustle', at: 30 }, about: 'Green and yellow Trustle tiles behind your name.' },
 ];
 
 export const DEFAULTS = { theme: 'notebook', font: 'standard', color: 'ink', highlight: 'none' };
 
-// Some items have to be earned before they can be bought (`needs: { goal, at }`): `at` of a goal, which goalsOf()
-// works out from the account's click_game document. Goals only ever go up, so an unlocked item stays unlocked.
-//   casino  clicks spent at the Casino: what every Blackjack, Craps, Slots, Poker, Roulette and Plinko bet lost, bet by bet (a bet
-//           that paid back less than it cost counts the difference, and winning it back on another bet doesn't take
-//           it off). The bank adds it up as it settles (`bank.lost.<game>` in utils/bank.js), from when that began.
-//   tv      seconds of Trusty TV watched while it was paying clicks, every channel together (`tvSeconds.<channel>`,
-//           api/clicks.js).
+// Some items have to be earned first (`needs: { goal, at }`): `at` of a goal, which goalsOf() works out from the
+// account's click_game document (plus a few the server looks up elsewhere, `extra`). A paid item with `needs` can
+// be bought once it's reached; an earned item (price 0) is then claimed for free. Most goals only ever go up, so an
+// unlocked item stays unlocked; `clicks` can go down, but an item claimed is kept.
+//   casino   clicks spent at the Casino: what every Blackjack, Craps, Slots, Poker, Roulette and Plinko bet lost, bet by bet (a bet
+//            that paid back less than it cost counts the difference, and winning it back on another bet doesn't take
+//            it off). The bank adds it up as it settles (`bank.lost.<game>` in utils/bank.js), from when that began.
+//   tv       seconds of Trusty TV watched while it was paying clicks, every channel together (`tvSeconds.<channel>`,
+//            api/clicks.js).
+//   surfer   the fewest seconds watched on any one Trusty TV channel (TV_CHANNELS, the keys of CHANNELS in
+//            scripts/media/tv-lineup.js; tests/shop.test.js checks they match).
+//   clicks   the click total right now (the click ranks in scripts/rewards/milestones.js).
+//   podium   weekly leaderboard prizes won (`weeklyPrizes`, utils/weekly.js; it keeps the last 20, plenty for this).
+//   streak   the longest daily bonus streak: `lifetime.streak` (api/clicks.js keeps the highest) or today's.
+//   golden, quests, trustle, jackpot: lifetime counters on click_game (`lifetime: { golden, quests, trustle,
+//            jackpots }`), counted from when they began: Golden Trusties caught (utils/golden.js), days all 3 Daily
+//            Quests were done (utils/quests.js), Trustle games paid for (api/trustle-api.js) and Grand Jackpots won
+//            (utils/bank.js). They're their own object since `golden` and `quests` are replaced whole every day.
+//   age, draw, posts (EXTRA_GOALS, looked up by utils/shop.js): days since the account was made, the best
+//            current-grader Draw Trusty score (graded on the server, so it can't be made up) and Daily Games results
+//            posted and not taken down.
 export const CASINO_GAMES = ['blackjack', 'craps', 'slots', 'poker', 'roulette', 'plinko'];
+export const TV_CHANNELS = ['trusty', 'snn', 'spongebob', 'regularshow'];
+export const EXTRA_GOALS = ['age', 'draw', 'posts'];
 const fmtN = (n) => new Intl.NumberFormat('en-US').format(n);
+const plural = (n, one, many) => `${fmtN(n)} ${n === 1 ? one : many}`;
+const rankAt = (n) => RANKS.filter((r) => n >= r.at).at(-1);
 export const GOALS = {
   casino: { href: '/pages/casino.html', go: 'To the Casino', say: (n) => `${fmtN(n)} clicks spent at the Casino` },
   tv: { href: '/pages/tv.html', go: 'Watch Trusty TV', say: (n) => `${fmtN(Math.floor(n / 360) / 10)} ${n === 3600 ? 'hour' : 'hours'} of Trusty TV` },
+  surfer: { href: '/pages/tv.html', go: 'Watch Trusty TV', say: (n) => `${plural(Math.floor(n / 60), 'minute', 'minutes')} on every Trusty TV channel` },
+  clicks: { href: '/pages/leaderboard.html#rank-table', go: 'See the ranks', say: (n) => `${fmtN(n)} clicks${rankAt(n) && rankAt(n).at === n ? ` (the ${rankAt(n).name} rank)` : ''}` },
+  podium: { href: '/pages/leaderboard.html#weekly', go: 'See this week’s boards', say: (n) => plural(n, 'weekly leaderboard prize', 'weekly leaderboard prizes') },
+  streak: { href: '/', go: 'Click Trusty every day', say: (n) => `a ${fmtN(n)}-day daily bonus streak` },
+  golden: { href: '/', go: 'Keep an eye out', say: (n) => plural(n, 'Golden Trusty caught', 'Golden Trusties caught') },
+  quests: { href: '/pages/daily.html', go: 'Today’s quests', say: (n) => `all 3 Daily Quests done on ${plural(n, 'day', 'days')}` },
+  trustle: { href: '/pages/games/trustle.html', go: 'Play Trustle', say: (n) => plural(n, 'Trustle game played', 'Trustle games played') },
+  jackpot: { href: '/pages/games/slots.html', go: 'Try the Slots', say: (n) => plural(n, 'Grand Jackpot win', 'Grand Jackpot wins') },
+  age: { href: null, go: null, say: (n) => (n === 365 ? 'a year on the site' : plural(n, 'day on the site', 'days on the site')) },
+  draw: { href: '/pages/games/draw.html', go: 'Draw Trusty', say: (n) => `a Draw Trusty score of ${fmtN(Math.floor(n))}%` },
+  posts: { href: '/pages/daily.html', go: 'To Daily Games', say: (n) => plural(n, 'Daily Games result posted', 'Daily Games results posted') },
 };
 const counted = (n) => (Number.isFinite(n) && n > 0 ? n : 0);
 
-export function goalsOf(doc) {
+export function goalsOf(doc, extra = {}) {
   const lost = (doc && doc.bank && doc.bank.lost) || {};
   const watched = (doc && doc.tvSeconds && typeof doc.tvSeconds === 'object') ? doc.tvSeconds : {};
+  const life = (doc && doc.lifetime && typeof doc.lifetime === 'object') ? doc.lifetime : {};
+  const more = extra && typeof extra === 'object' ? extra : {};
   return {
     casino: CASINO_GAMES.reduce((sum, game) => sum + counted(lost[game]), 0),
     tv: Object.values(watched).reduce((sum, n) => sum + counted(n), 0),
+    surfer: Math.min(...TV_CHANNELS.map((key) => counted(watched[key]))),
+    clicks: counted(doc && doc.clicks),
+    podium: Array.isArray(doc && doc.weeklyPrizes) ? doc.weeklyPrizes.length : 0,
+    streak: Math.max(counted(life.streak), counted(doc && doc.daily && doc.daily.streak)),
+    golden: counted(life.golden),
+    quests: counted(life.quests),
+    trustle: counted(life.trustle),
+    jackpot: counted(life.jackpots),
+    age: counted(more.age),
+    draw: counted(more.draw),
+    posts: counted(more.posts),
   };
 }
 
-// Whether an account with these goals (goalsOf()) may buy the item.
+// Whether an account with these goals (goalsOf()) may buy (or, for an earned item, claim) the item.
 export const unlocked = (item, goals) => !item.needs || counted(goals && goals[item.needs.goal]) >= item.needs.at;
-export const needText = (item) => (item.needs ? `Unlocks after ${GOALS[item.needs.goal].say(item.needs.at)}.` : '');
+export const needText = (item) => (item.needs ? `${isEarned(item) ? 'Free after' : 'Unlocks after'} ${GOALS[item.needs.goal].say(item.needs.at)}.` : '');
 
 const BY_ID = new Map(ITEMS.map((item) => [item.id, item]));
 export const itemById = (id) => (typeof id === 'string' && BY_ID.get(id)) || null;
 export const itemsOf = (kind) => ITEMS.filter((item) => item.kind === kind);
-export const isFree = (item) => Boolean(item) && item.price === 0;
+// A kind's free default, which everyone owns. Earned items cost nothing either, but have to be claimed.
+export const isFree = (item) => Boolean(item) && item.price === 0 && !item.needs;
+export const isEarned = (item) => Boolean(item) && item.price === 0 && Boolean(item.needs);
 export const isDarkTheme = (id) => Boolean(itemById(id) && itemById(id).kind === 'theme' && itemById(id).dark);
 
 // The items an account bought (`shop.owned` on its click_game document), as a Set of real, paid item ids.
@@ -149,6 +213,12 @@ export function ownedSet(owned) {
     return item && !isFree(item);
   }));
 }
+
+// The earned items an account has claimed, in the shop's order (the trophy shelf on profiles).
+export const earnedOf = (owned) => {
+  const have = ownedSet(owned);
+  return ITEMS.filter((item) => isEarned(item) && have.has(item.id)).map((item) => item.id);
+};
 
 export const owns = (owned, id) => {
   const item = itemById(id);
@@ -186,13 +256,14 @@ export function cleanStyle(style) {
   return Object.keys(out).length ? out : null;
 }
 
-// A request to the shop: { do: 'buy', id } or { do: 'equip', id } (equipping a kind's free item takes the paid one
-// off). null if it isn't one.
+// A request to the shop: { do: 'buy', id }, { do: 'claim', id } (an earned item) or { do: 'equip', id } (equipping
+// a kind's free item takes the paid one off). null if it isn't one.
 export function cleanOrder(body) {
-  if (!body || typeof body !== 'object' || (body.do !== 'buy' && body.do !== 'equip')) return null;
+  if (!body || typeof body !== 'object' || !['buy', 'claim', 'equip'].includes(body.do)) return null;
   const item = itemById(body.id);
   if (!item) return null;
-  if (body.do === 'buy' && isFree(item)) return null;
+  if (body.do === 'buy' && (isFree(item) || isEarned(item))) return null;
+  if (body.do === 'claim' && !isEarned(item)) return null;
   return { do: body.do, item };
 }
 

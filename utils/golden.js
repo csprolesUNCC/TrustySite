@@ -42,7 +42,8 @@ async function catchOne(collection, user, body) {
     const added = prize(random) * await boost('golden');
     const result = await collection.findOneAndUpdate(
         { userId: user.userId, 'golden.day': today, 'golden.token': sent, 'golden.until': { $gt: Date.now() }, 'golden.n': { $lt: GOLDEN.perDay } },
-        { $inc: { clicks: added, 'golden.n': 1 }, $unset: { 'golden.token': '', 'golden.until': '' } },
+        // `lifetime.golden` counts every catch, for the Item Shop's Gold Rush (goalsOf() in scripts/rewards/shop.js).
+        { $inc: { clicks: added, 'golden.n': 1, 'lifetime.golden': 1 }, $unset: { 'golden.token': '', 'golden.until': '' } },
         { returnDocument: 'after', projection: { clicks: 1, golden: 1 } }
     );
     const doc = result && 'value' in result ? result.value : result;

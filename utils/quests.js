@@ -54,7 +54,9 @@ async function claim(db, user, today, times) {
         const now = { day: today, done: [...paid.done, ...owed.ids], bonus: paid.bonus || owed.bonus };
         const result = await col.findOneAndUpdate(
             { userId: user.userId, ...saved },
-            { $inc: { clicks: added }, $set: { quests: now, username: user.username } },
+            // `lifetime.quests` counts the days all three were done, for the Item Shop's Quest Master (goalsOf() in
+            // scripts/rewards/shop.js). It's its own field since `quests` is replaced whole every day.
+            { $inc: { clicks: added, ...(owed.bonus && !paid.bonus ? { 'lifetime.quests': 1 } : {}) }, $set: { quests: now, username: user.username } },
             { returnDocument: 'after', projection: { clicks: 1 } }
         );
         const after = result && 'value' in result ? result.value : result;

@@ -106,6 +106,8 @@ async function close(col, userId, betId, bet, payout, now, windfall = 0) {
         // Every click ever lost on a bet, per game, which unlocks the Item Shop's High Roller (goalsOf() in
         // scripts/rewards/shop.js). Unlike the stats, a win never takes it back off.
         ...(lost ? { [`bank.lost.${bet.game}`]: lost } : {}),
+        // Grand Jackpots won (the only windfall), for the Item Shop's Lucky Sevens.
+        ...(windfall > 0 ? { 'lifetime.jackpots': 1 } : {}),
       },
     },
     { returnDocument: 'after', projection: { clicks: 1, 'bank.net': 1, username: 1 } },

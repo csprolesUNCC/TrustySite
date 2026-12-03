@@ -33,7 +33,7 @@ import { GAME_REWARDS, payable } from '../scripts/games/game-rewards.js';
 import { isHouse } from '../utils/house.js';
 import { GAME_KEYS, POST_REWARD, parseShare, puzzleOn, rankOf, flagsFor } from '../scripts/games/daily-games.js';
 import { puzzleWord } from '../scripts/games/trustle.js';
-import { ITEMS, cleanOrder, equippedOf, nameStyleOf, ownedSet, isFree, goalsOf, unlocked, needText } from '../scripts/rewards/shop.js';
+import { ITEMS, cleanOrder, equippedOf, nameStyleOf, ownedSet, isFree, goalsOf, unlocked, needText, earnedOf } from '../scripts/rewards/shop.js';
 import { cleanEvent, boostFor } from '../scripts/rewards/events.js';
 import { QUEST_REWARD, ALL_BONUS, factsOf, paidToday, questStatus, toClaim } from '../scripts/rewards/quests.js';
 import { GOLDEN, TOKEN, decide as goldenDecide, prize as goldenPrize } from '../scripts/rewards/golden.js';
@@ -125,6 +125,7 @@ function trustleSync(userId, body) {
     rewards[n] = clicks;
     account.clicks += clicks;
     added += clicks;
+    lifetimeOf(account).trustle = (lifetimeOf(account).trustle || 0) + 1;
   }
   return { games: {}, rewards, added, clicks: account.clicks };
 }
@@ -196,10 +197,17 @@ const SAMPLE_STYLES = {
   mane_event: { font: 'upside-down', color: 'fire', highlight: 'pegasus-wings' },
 };
 const shopOf = (account) => (account.shop ||= { owned: [], equipped: {}, spent: 0 });
-const shopAnswer = (account) => {
+// The click_game document's lifetime counters (the Item Shop's earned items, goalsOf() in scripts/rewards/shop.js).
+const lifetimeOf = (account) => (account.lifetime ||= {});
+// The goals utils/shop.js looks up elsewhere: everyone here is a year and a bit old (so Old Timer can be claimed),
+// has a 72% drawing (so Steady Hand shows how far along it is) and has posted what they've posted on Daily Games.
+const shopGoals = (account, name) => goalsOf(
+  { clicks: account.clicks, bank: { lost: account.lost }, tvSeconds: account.tvSeconds, daily: account.daily, lifetime: account.lifetime },
+  { age: 400, draw: 72, posts: dailyScores.filter((s) => s.name === name).length },
+);
+const shopAnswer = (account, name) => {
   const shop = shopOf(account);
-  const goals = goalsOf({ bank: { lost: account.lost }, tvSeconds: account.tvSeconds });
-  return { clicks: account.clicks, owned: [...ownedSet(shop.owned)], equipped: equippedOf(shop), spent: shop.spent, goals };
+  return { clicks: account.clicks, owned: [...ownedSet(shop.owned)], equipped: equippedOf(shop), spent: shop.spent, goals: shopGoals(account, name) };
 };
 function shopApi(req, url, body) {
   const names = url.searchParams.getAll('n');
@@ -213,26 +221,33 @@ function shopApi(req, url, body) {
   }
   if (!loggedIn(req)) return [401, { error: 'Log in to shop.' }];
   const account = bank.account(accountOf(req));
-  if (req.method === 'GET') return [200, { ...shopAnswer(account), house: isHouse(mockUser(req)), items: ITEMS.length }];
+  const name = mockUser(req);
+  if (req.method === 'GET') return [200, { ...shopAnswer(account, name), house: isHouse(mockUser(req)), items: ITEMS.length }];
   const order = cleanOrder(body);
   if (!order) return [400, { error: 'That’s not something the shop sells.' }];
   if (isHouse(mockUser(req))) return [403, { error: 'Trusty’s account is the house: it can’t shop.' }];
   const shop = shopOf(account);
   const { item } = order;
   if (order.do === 'equip') {
-    if (!isFree(item) && !shop.owned.includes(item.id)) return [403, { error: `You don’t own ${item.name} yet.`, ...shopAnswer(account) }];
+    if (!isFree(item) && !shop.owned.includes(item.id)) return [403, { error: `You don’t own ${item.name} yet.`, ...shopAnswer(account, name) }];
     if (isFree(item)) delete shop.equipped[item.kind];
     else shop.equipped[item.kind] = item.id;
-    return [200, shopAnswer(account)];
+    return [200, shopAnswer(account, name)];
   }
-  if (shop.owned.includes(item.id)) return [409, { error: `You already have ${item.name}.`, ...shopAnswer(account) }];
-  if (!unlocked(item, shopAnswer(account).goals)) return [403, { error: `${item.name} isn’t for sale to you yet. ${needText(item)}`, ...shopAnswer(account) }];
-  if (account.clicks < item.price) return [400, { error: `${item.name} costs ${item.price} clicks: you need ${item.price - account.clicks} more.`, ...shopAnswer(account) }];
+  if (shop.owned.includes(item.id)) return [409, { error: `You already have ${item.name}.`, ...shopAnswer(account, name) }];
+  if (order.do === 'claim') {
+    if (!unlocked(item, shopGoals(account, name))) return [403, { error: `You haven’t earned ${item.name} yet. ${needText(item)}`, ...shopAnswer(account, name) }];
+    shop.owned.push(item.id);
+    shop.equipped[item.kind] = item.id;
+    return [200, { ...shopAnswer(account, name), claimed: item.id }];
+  }
+  if (!unlocked(item, shopGoals(account, name))) return [403, { error: `${item.name} isn’t for sale to you yet. ${needText(item)}`, ...shopAnswer(account, name) }];
+  if (account.clicks < item.price) return [400, { error: `${item.name} costs ${item.price} clicks: you need ${item.price - account.clicks} more.`, ...shopAnswer(account, name) }];
   account.clicks -= item.price;
   shop.spent += item.price;
   shop.owned.push(item.id);
   shop.equipped[item.kind] = item.id;
-  return [200, { ...shopAnswer(account), bought: item.id }];
+  return [200, { ...shopAnswer(account, name), bought: item.id }];
 }
 
 // Events and boosts (utils/events.js): whatever an admin saves here lasts until a restart. The cookie mockevent=on
@@ -280,6 +295,7 @@ function questsApi(req, body) {
   const owed = toClaim(status, paid);
   if (!owed.added) return [200, answer(status, paid, { added: 0, clicks: account.clicks })];
   const added = owed.added * times;
+  if (owed.bonus && !paid.bonus) lifetimeOf(account).quests = (lifetimeOf(account).quests || 0) + 1;
   account.quests = { day: today, done: [...paid.done, ...owed.ids], bonus: paid.bonus || owed.bonus };
   account.clicks += added;
   const done = status.map((q) => ({ ...q, paid: q.paid || owed.ids.includes(q.id) }));
@@ -312,6 +328,7 @@ function goldenApi(req, body) {
   delete g.until;
   g.n += 1;
   account.clicks += added;
+  lifetimeOf(account).golden = (lifetimeOf(account).golden || 0) + 1;
   return [200, { added, clicks: account.clicks, left: GOLDEN.perDay - g.n }];
 }
 
@@ -487,6 +504,7 @@ async function api(req, url, body) {
     const claim = dailyClaim(account.daily, day);
     if (!claim) return [200, { clicks: account.clicks, ...press }];
     account.daily = { day, streak: claim.streak };
+    lifetimeOf(account).streak = Math.max(lifetimeOf(account).streak || 0, claim.streak);
     account.clicks += claim.added;
     return [200, { clicks: account.clicks, daily: claim, ...press }];
   }
@@ -606,6 +624,8 @@ async function api(req, url, body) {
         daily: { wordle: { played: 30, streak: 6, won: 29, average: 3.9, best: 2 }, connections: { played: 12, streak: 2, won: 10, perfect: 4 }, krillion: { played: 5, streak: 0, average: 310, best: 455 }, rngdle: { played: 8, streak: 3, average: 3410, best: 6020 }, minutecryptic: { played: 14, streak: 4, average: 1.3, clean: 6, par: -0.6 } },
         bets: Object.fromEntries(Object.entries(bank.status(`mock-${u}`).month).filter(([, n]) => n)),
         house: isHouse(u) ? bank.house() : null,
+        // What they've claimed of the Item Shop's earned items, or a couple of samples for the trophy shelf.
+        earned: isHouse(u) ? [] : earnedOf(bank.account(`mock-${u}`).shop?.owned).length ? earnedOf(bank.account(`mock-${u}`).shop.owned) : ['old-timer', 'podium'],
       }];
     }
     if (action === 'admin') {

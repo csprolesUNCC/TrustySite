@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KINDS, ITEMS, DEFAULTS, TIERS, GOALS, itemById, itemsOf, tierOf, equippedOf, nameStyleOf, cleanStyle, cleanOrder, fraktur, goalsOf, unlocked, needText } from '../scripts/rewards/shop.js';
+import { KINDS, ITEMS, DEFAULTS, TIERS, GOALS, TV_CHANNELS, EXTRA_GOALS, itemById, itemsOf, tierOf, equippedOf, nameStyleOf, cleanStyle, cleanOrder, fraktur, goalsOf, unlocked, needText, isFree, isEarned, earnedOf } from '../scripts/rewards/shop.js';
+import { CHANNELS } from '../scripts/media/tv-lineup.js';
 import { limitBasis } from '../utils/bank-rules.js';
-import { buy } from '../utils/shop.js';
+import { buy, claim } from '../utils/shop.js';
 import { mockBank } from '../tools/mock-bank.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,7 +25,7 @@ test('every item has a unique id, a known kind and a whole-number price', () => 
 
 test('each kind has exactly one free item, its default, and something in every paid tier but the top for themes', () => {
   for (const kind of KINDS) {
-    const free = itemsOf(kind).filter((i) => i.price === 0);
+    const free = itemsOf(kind).filter(isFree);
     assert.deepEqual(free.map((i) => i.id), [DEFAULTS[kind]], kind);
     const tiers = new Set(itemsOf(kind).map((i) => tierOf(i.price).key));
     for (const key of ['starter', 'common', 'rare', 'epic', 'legendary']) assert.ok(tiers.has(key), `${kind} has a ${key} item`);
@@ -75,15 +76,16 @@ test('blackletter only swaps A–Z and a–z', () => {
 });
 
 test('items that have to be earned: goals add up from the account, and the shop page says the same numbers', () => {
-  const earned = ITEMS.filter((i) => i.needs);
+  const earned = ITEMS.filter((i) => i.needs && !isEarned(i));
   assert.deepEqual(earned.map((i) => i.id).sort(), ['high-roller', 'late-night-tv']);
   for (const item of earned) {
     assert.ok(GOALS[item.needs.goal], item.id);
     assert.ok(Number.isSafeInteger(item.needs.at) && item.needs.at > 0, item.id);
   }
-  assert.deepEqual(goalsOf(null), { casino: 0, tv: 0 });
+  assert.ok(Object.values(goalsOf(null)).every((n) => n === 0));
   const doc = { bank: { lost: { blackjack: 30000, slots: 15000, poker: 5000, fever: 9999, craps: 'x' } }, tvSeconds: { trusty: 17000, snn: 1000, bad: -5 } };
-  assert.deepEqual(goalsOf(doc), { casino: 50000, tv: 18000 }); // Fever isn't the Casino
+  assert.equal(goalsOf(doc).casino, 50000); // Fever isn't the Casino
+  assert.equal(goalsOf(doc).tv, 18000);
   assert.ok(unlocked(itemById('high-roller'), goalsOf(doc)));
   assert.ok(unlocked(itemById('late-night-tv'), goalsOf(doc)));
   assert.ok(!unlocked(itemById('high-roller'), { casino: 49999, tv: 0 }));
@@ -106,7 +108,75 @@ test('the shop won’t sell an item whose goal isn’t reached, and doesn’t to
   const [status, answer] = await buy(col, { userId: 'u1' }, itemById('high-roller'));
   assert.equal(status, 403);
   assert.match(answer.error, /50,000 clicks spent at the Casino/);
-  assert.deepEqual(answer.goals, { casino: 100, tv: 600 });
+  assert.equal(answer.goals.casino, 100);
+  assert.equal(answer.goals.tv, 600);
+});
+
+test('earned items: free to claim once earned, never a default, never for sale, and only from goals the server keeps', () => {
+  const earned = ITEMS.filter(isEarned);
+  assert.ok(earned.length >= 12);
+  for (const item of earned) {
+    assert.equal(item.price, 0, item.id);
+    assert.ok(GOALS[item.needs.goal], item.id);
+    assert.ok(Number.isSafeInteger(item.needs.at) && item.needs.at > 0, item.id);
+    assert.ok(!isFree(item), `${item.id} isn't a default`);
+    assert.notEqual(DEFAULTS[item.kind], item.id);
+    assert.equal(cleanOrder({ do: 'buy', id: item.id }), null, `${item.id} can't be bought`);
+    assert.equal(cleanOrder({ do: 'claim', id: item.id }).item, item);
+    assert.match(needText(item), /^Free after /);
+  }
+  assert.equal(cleanOrder({ do: 'claim', id: 'neon' }), null);
+  assert.equal(cleanOrder({ do: 'claim', id: 'notebook' }), null);
+  // An earned item isn't owned until it's claimed, and only a claimed one counts as on.
+  assert.deepEqual(equippedOf({ owned: [], equipped: { highlight: 'old-timer' } }), DEFAULTS);
+  assert.equal(equippedOf({ owned: ['old-timer'], equipped: { highlight: 'old-timer' } }).highlight, 'old-timer');
+  assert.deepEqual(earnedOf(['neon', 'podium', 'old-timer', 'bogus']), ['old-timer', 'podium']);
+  assert.deepEqual(TV_CHANNELS, CHANNELS.map((c) => c.key));
+  for (const goal of EXTRA_GOALS) assert.ok(GOALS[goal], goal);
+});
+
+test('the earned goals add up from the account and what the server looks up elsewhere', () => {
+  const doc = {
+    clicks: 6000,
+    tvSeconds: { trusty: 900, snn: 700, spongebob: 650, regularshow: 601 },
+    weeklyPrizes: ['flappy:2026-W40'],
+    daily: { day: '2026-12-01', streak: 12 },
+    lifetime: { streak: 31, golden: 25, quests: 3, trustle: 29, jackpots: 1 },
+  };
+  const goals = goalsOf(doc, { age: 400, draw: 86.5, posts: 50 });
+  assert.equal(goals.surfer, 601);
+  assert.equal(goals.streak, 31);
+  for (const id of ['channel-surfer', 'stallion-sash', 'podium', 'horseshoe', 'gold-rush', 'lucky-sevens', 'old-timer', 'steady-hand', 'morning-routine']) {
+    assert.ok(unlocked(itemById(id), goals), id);
+  }
+  for (const id of ['laurels', 'quest-log', 'word-horse']) assert.ok(!unlocked(itemById(id), goals), id);
+  assert.equal(goalsOf({ tvSeconds: { trusty: 99999 } }).surfer, 0); // every channel, not just one
+  assert.equal(goalsOf({ daily: { streak: 40 }, lifetime: { streak: 2 } }).streak, 40);
+});
+
+test('claiming: refused until it’s earned, and then added for free', async () => {
+  let written = null;
+  const doc = { clicks: 100, shop: { owned: [] }, lifetime: { golden: 3 } };
+  const col = {
+    findOne: async () => doc,
+    findOneAndUpdate: async (query, update) => { written = { query, update }; return { ...doc, shop: { owned: ['gold-rush'], equipped: { color: 'gold-rush' } } }; },
+  };
+  const [refused, why] = await claim(col, { userId: 'u1' }, itemById('gold-rush'));
+  assert.equal(refused, 403);
+  assert.match(why.error, /25 Golden Trusties caught/);
+  assert.equal(written, null);
+  doc.lifetime.golden = 25;
+  const [status, answer] = await claim(col, { userId: 'u1' }, itemById('gold-rush'));
+  assert.equal(status, 200);
+  assert.equal(answer.claimed, 'gold-rush');
+  assert.equal(answer.clicks, 100);
+  assert.deepEqual(written.query, { userId: 'u1', 'shop.owned': { $ne: 'gold-rush' } });
+  assert.equal(written.update.$inc, undefined); // no clicks taken, nothing counted as spent
+  // A goal looked up elsewhere is only asked for when the item needs it.
+  let asked = 0;
+  const [old] = await claim(col, { userId: 'u1' }, itemById('old-timer'), new Date(), async () => { asked++; return { age: 10 }; });
+  assert.equal(old, 403);
+  assert.equal(asked, 1);
 });
 
 test('the bank counts what each bet lost, and a win never takes it back off', async () => {

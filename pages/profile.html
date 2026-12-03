@@ -88,6 +88,18 @@
                 </aside>
             </section>
 
+            <!-- The Item Shop's earned items they've claimed (scripts/rewards/shop.js), when there are any -->
+            <section class="section-tight container" id="trophies" aria-labelledby="trophies-title" hidden>
+                <div class="panel">
+                    <div class="profile-look-head">
+                        <h2 class="panel-title" id="trophies-title">Trophy shelf</h2>
+                        <a class="btn btn-sm btn-outline" href="/pages/shop.html#earned-title">Earned items</a>
+                    </div>
+                    <p class="muted" id="trophies-note"></p>
+                    <ul class="profile-trophies" id="trophies-list"></ul>
+                </div>
+            </section>
+
             <!-- Your own profile only: the Item Shop's themes you own, to pick from (utils/shop.js) -->
             <section class="section-tight container" id="look" aria-labelledby="look-title" hidden>
                 <div class="panel profile-look">
@@ -186,7 +198,7 @@
     <script type="module">
         import { h, fmt, toast, session, sessionReady, sessionExpired, sessionRenamed, onSession, loginHref, profileHref, styleName, applyTheme, namePreview, announceBalance } from '/scripts/core/site.js';
         import { TRANSFER, amountProblem } from '/scripts/rewards/transfer.js';
-        import { DEFAULTS as SHOP_DEFAULTS, itemsOf, nameStyleOf } from '/scripts/rewards/shop.js';
+        import { DEFAULTS as SHOP_DEFAULTS, GOALS as SHOP_GOALS, itemsOf, itemById, isEarned, nameStyleOf } from '/scripts/rewards/shop.js';
         import { safeDrawing, openDrawing, rankBadge, clickIcon } from '/scripts/games/leaderboard.js';
         import { nextRank, rankProgress, rankFor } from '/scripts/rewards/milestones.js';
         import { CHANNELS } from '/scripts/media/tv-lineup.js';
@@ -405,11 +417,28 @@
             renderRename();
             renderBio();
             renderTv();
+            renderTrophies();
             loadLook();
             loadWallet();
             $('stats').replaceChildren(clicksCard(), flappyCard(), drawCard(), trustisCard(), snakeCard(), trustleCard(), dailyCard());
             $('card-btn').hidden = Boolean(profile.house);
             show('profile');
+        }
+
+        /* ---------- Trophy shelf: the Item Shop's earned items (scripts/rewards/shop.js) ---------- */
+
+        const TROPHY_KINDS = { theme: 'Theme', font: 'Name font', color: 'Name color', highlight: 'Name highlight' };
+        function renderTrophies() {
+            const items = (Array.isArray(profile.earned) ? profile.earned : []).map(itemById).filter(isEarned);
+            $('trophies').hidden = !items.length;
+            if (!items.length) return;
+            $('trophies-note').textContent = `${fmt(items.length)} of the Item Shop’s earned items, claimed for doing what each one takes. Clicks can’t buy these.`;
+            $('trophies-list').replaceChildren(...items.map((item) => h('li', { class: 'profile-trophy' },
+                h('span', { class: 'profile-trophy-icon', 'aria-hidden': 'true' }, '🏆'),
+                h('span', null,
+                    h('strong', null, item.name),
+                    h('span', { class: 'profile-trophy-kind' }, TROPHY_KINDS[item.kind]),
+                    h('span', { class: 'profile-trophy-why' }, `For ${SHOP_GOALS[item.needs.goal].say(item.needs.at)}`)))));
         }
 
         /* ---------- The profile as a picture (scripts/core/share-card.js) ---------- */

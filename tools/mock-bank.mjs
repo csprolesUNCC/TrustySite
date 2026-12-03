@@ -41,6 +41,8 @@ export function mockBank({ startingClicks = 12345, delay = 5, onWins = () => {},
     a.net += payout - windfallOf(bet, payout, windfall);
     a.month[bet.game] += payout - bet.amount;
     if (payout < bet.amount) (a.lost ||= {})[bet.game] = (a.lost[bet.game] || 0) + bet.amount - payout;
+    // Grand Jackpots won, for the Item Shop's Lucky Sevens (utils/bank.js counts them the same way).
+    if (windfallOf(bet, payout, windfall) > 0) (a.lifetime ||= {}).jackpots = (a.lifetime.jackpots || 0) + 1;
     balances[userId] = { clicks: a.clicks, net: a.net };
     const win = bigWin({ name: nameOf(userId), game: bet.game, amount: bet.amount, payout, windfall });
     if (win) wins.push(win);

@@ -44,7 +44,8 @@ async function payRewards(db, user, games) {
         const after = unwrap(await col.findOneAndUpdate(
             { userId: user.userId, 'trustleRewards.n': { $ne: n } },
             {
-                $inc: { clicks },
+                // `lifetime.trustle` counts every game paid for, for the Item Shop's Word Horse (scripts/rewards/shop.js).
+                $inc: { clicks, 'lifetime.trustle': 1 },
                 $set: { username: user.username },
                 $push: { trustleRewards: { $each: [paid], $slice: -KEEP_REWARDS } }
             },
@@ -58,7 +59,7 @@ async function payRewards(db, user, games) {
         // No match: either this account has never clicked, or another request has just paid for this puzzle.
         const inserted = await col.updateOne(
             { userId: user.userId },
-            { $setOnInsert: { clicks, username: user.username, recent: [], trustleRewards: [paid] } },
+            { $setOnInsert: { clicks, username: user.username, recent: [], trustleRewards: [paid], lifetime: { trustle: 1 } } },
             { upsert: true }
         );
         if (inserted.upsertedCount) added += clicks;
