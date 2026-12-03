@@ -25,7 +25,7 @@
 .profile-payment-amount { font-weight: 700; }
 .profile-payment-note, .profile-payment-when { color: var(--pencil); }
 
-/* Your own profile: the Item Shop's themes you own */
+/* Your own profile: the Item Shop's items you own, a tab for each kind */
 .profile-look-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .profile-look-head .panel-title { margin: 0; }
 .profile-themes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
@@ -46,6 +46,12 @@
 .profile-theme:disabled { opacity: .6; cursor: wait; }
 .profile-theme-swatch { width: 28px; height: 28px; border: 1.5px solid #1b1b1f; border-radius: 50%; background: linear-gradient(135deg, var(--sw-page) 55%, var(--sw-ink) 55%); }
 .profile-look-name { margin: 14px 0 0; font-weight: 650; }
+.profile-look-tabs { margin: 12px 0 0; }
+.profile-look-tabs .tab { min-height: 44px; padding: 8px 14px 6px; font-size: 1rem; }
+.profile-look-count { font-family: var(--font-body); font-size: .8em; color: var(--pencil); }
+@media (max-width: 560px) { .profile-look-tabs .tab { padding: 8px 2px 6px; font-size: .88rem; } }
+.profile-look-item { padding: 6px 14px; max-width: 100%; }
+.profile-look-sample { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.1rem; line-height: 1.4; }
 
 .profile-top {
   display: grid;
