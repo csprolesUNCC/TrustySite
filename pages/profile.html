@@ -100,15 +100,21 @@
                 </div>
             </section>
 
-            <!-- Your own profile only: the Item Shop's themes you own, to pick from (utils/shop.js) -->
+            <!-- Your own profile only: every Item Shop item you own, by kind, to pick from (utils/shop.js) -->
             <section class="section-tight container" id="look" aria-labelledby="look-title" hidden>
                 <div class="panel profile-look">
                     <div class="profile-look-head">
-                        <h2 class="panel-title" id="look-title">Your themes</h2>
+                        <h2 class="panel-title" id="look-title">Your items</h2>
                         <a class="btn btn-sm btn-highlight" href="/pages/shop.html">Item Shop</a>
                     </div>
-                    <p class="muted">Pick the colors the site shows you. Only you see your theme; your name’s look shows to everyone.</p>
-                    <div class="profile-themes" id="look-themes" role="group" aria-label="Your themes"></div>
+                    <p class="muted">Pick from everything you own. Only you see your theme; your name’s font, color and highlight show to everyone.</p>
+                    <div class="tabs profile-look-tabs" role="tablist" aria-label="Your items" id="look-tabs">
+                        <button class="tab" role="tab" type="button" id="look-tab-theme" aria-controls="look-items" aria-selected="true" data-kind="theme">Themes <span class="profile-look-count" id="look-count-theme"></span></button>
+                        <button class="tab" role="tab" type="button" id="look-tab-font" aria-controls="look-items" aria-selected="false" tabindex="-1" data-kind="font">Fonts <span class="profile-look-count" id="look-count-font"></span></button>
+                        <button class="tab" role="tab" type="button" id="look-tab-color" aria-controls="look-items" aria-selected="false" tabindex="-1" data-kind="color">Colors <span class="profile-look-count" id="look-count-color"></span></button>
+                        <button class="tab" role="tab" type="button" id="look-tab-highlight" aria-controls="look-items" aria-selected="false" tabindex="-1" data-kind="highlight">Highlights <span class="profile-look-count" id="look-count-highlight"></span></button>
+                    </div>
+                    <div class="profile-themes" id="look-items" role="tabpanel" aria-labelledby="look-tab-theme"></div>
                     <p class="profile-look-name" id="look-name"></p>
                     <p class="form-status" id="look-status" role="status"></p>
                 </div>
@@ -196,7 +202,7 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { h, fmt, toast, session, sessionReady, sessionExpired, sessionRenamed, onSession, loginHref, profileHref, styleName, applyTheme, namePreview, announceBalance } from '/scripts/core/site.js';
+        import { h, fmt, toast, session, sessionReady, sessionExpired, sessionRenamed, onSession, loginHref, profileHref, styleName, applyTheme, namePreview, setOwnStyle, announceBalance } from '/scripts/core/site.js';
         import { TRANSFER, amountProblem } from '/scripts/rewards/transfer.js';
         import { DEFAULTS as SHOP_DEFAULTS, GOALS as SHOP_GOALS, itemsOf, itemById, isEarned, nameStyleOf } from '/scripts/rewards/shop.js';
         import { safeDrawing, openDrawing, rankBadge, clickIcon } from '/scripts/games/leaderboard.js';
@@ -474,32 +480,79 @@
             });
         });
 
-        /* ---------- Your themes (the Item Shop, utils/shop.js) ---------- */
+        /* ---------- Your items (the Item Shop, utils/shop.js) ---------- */
 
         // What the shop says you have ({ owned, equipped }), once it's answered.
         let shop = null;
         let switching = false;
+        let lookKind = 'theme';
+        const LOOK_KINDS = ['theme', 'font', 'color', 'highlight'];
+        const LOOK_EMPTY = {
+            theme: 'Only the Notebook so far: the Item Shop has more themes.',
+            font: 'Only the standard font so far: the Item Shop has more.',
+            color: 'Only plain ink so far: the Item Shop has more colors.',
+            highlight: 'No highlights yet: the Item Shop has some.',
+        };
+
+        // A kind's free default plus everything of that kind you own, in the shop's order.
+        const ownedOf = (kind) => itemsOf(kind).filter((item) => item.id === SHOP_DEFAULTS[kind] || shop.owned.includes(item.id));
+
+        function lookButton(item) {
+            const on = shop.equipped[item.kind] === item.id;
+            const label = item.kind === 'theme'
+                ? [h('span', { class: 'profile-theme-swatch', style: `--sw-page: ${item.swatch[0]}; --sw-ink: ${item.swatch[1]}`, 'aria-hidden': 'true' }), item.name]
+                : [h('span', { class: 'profile-look-sample', 'aria-hidden': 'true' }, namePreview(item.name, { [item.kind]: item.id })), h('span', { class: 'sr-only' }, item.name)];
+            return h('button', {
+                type: 'button',
+                class: `profile-theme${item.kind === 'theme' ? '' : ' profile-look-item'}`,
+                'aria-pressed': String(on),
+                title: item.about || item.name,
+                disabled: switching,
+                onclick: () => pickItem(item),
+            }, ...label);
+        }
 
         function renderLook() {
             const mine = profile && profile.isMe && session.loggedIn;
             $('look').hidden = !mine || !shop;
             if (!mine || !shop) return;
-            const themes = itemsOf('theme').filter((t) => t.id === SHOP_DEFAULTS.theme || shop.owned.includes(t.id));
-            $('look-themes').replaceChildren(...themes.map((t) => h('button', {
-                type: 'button',
-                class: 'profile-theme',
-                'aria-pressed': String(shop.equipped.theme === t.id),
-                disabled: switching,
-                onclick: () => pickTheme(t),
-            },
-            h('span', { class: 'profile-theme-swatch', style: `--sw-page: ${t.swatch[0]}; --sw-ink: ${t.swatch[1]}`, 'aria-hidden': 'true' }),
-            t.name)));
+            for (const kind of LOOK_KINDS) {
+                const tab = $(`look-tab-${kind}`);
+                const selected = kind === lookKind;
+                tab.setAttribute('aria-selected', String(selected));
+                tab.tabIndex = selected ? 0 : -1;
+                $(`look-count-${kind}`).textContent = fmt(ownedOf(kind).length);
+            }
+            const panel = $('look-items');
+            panel.setAttribute('aria-labelledby', `look-tab-${lookKind}`);
+            const items = ownedOf(lookKind);
+            panel.replaceChildren(...items.map(lookButton));
             const style = nameStyleOf(shop);
             $('look-name').replaceChildren(
-                themes.length > 1 ? '' : 'Only the Notebook so far: the Item Shop has more. ',
+                items.length > 1 ? '' : `${LOOK_EMPTY[lookKind]} `,
                 'Your name: ', namePreview(profile.username, style),
                 style ? '' : ' (plain for now)');
         }
+
+        function pickKind(kind, focus) {
+            if (!LOOK_KINDS.includes(kind)) return;
+            lookKind = kind;
+            renderLook();
+            if (focus) $(`look-tab-${kind}`).focus();
+        }
+
+        $('look-tabs').addEventListener('click', (e) => {
+            const tab = e.target.closest('[role="tab"]');
+            if (tab) pickKind(tab.dataset.kind);
+        });
+        $('look-tabs').addEventListener('keydown', (e) => {
+            const at = LOOK_KINDS.indexOf(lookKind);
+            const to = e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowLeft' ? at - 1
+                : e.key === 'Home' ? 0 : e.key === 'End' ? LOOK_KINDS.length - 1 : null;
+            if (to === null) return;
+            e.preventDefault();
+            pickKind(LOOK_KINDS[(to + LOOK_KINDS.length) % LOOK_KINDS.length], true);
+        });
 
         async function loadLook() {
             if (!profile.isMe || !session.loggedIn || shop) { renderLook(); return; }
@@ -508,12 +561,12 @@
                 if (!res.ok) return;
                 const data = await res.json();
                 shop = { owned: Array.isArray(data.owned) ? data.owned : [], equipped: { ...SHOP_DEFAULTS, ...(data.equipped || {}) } };
-            } catch { /* no theme picker this time */ }
+            } catch { /* no item picker this time */ }
             renderLook();
         }
 
-        async function pickTheme(theme) {
-            if (switching || shop.equipped.theme === theme.id) return;
+        async function pickItem(item) {
+            if (switching || shop.equipped[item.kind] === item.id) return;
             switching = true;
             const status = $('look-status');
             status.dataset.tone = 'info';
@@ -523,24 +576,25 @@
                 const res = await fetch('/api/leaderboard?action=shop', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ do: 'equip', id: theme.id }),
+                    body: JSON.stringify({ do: 'equip', id: item.id }),
                 });
                 const data = await res.json().catch(() => ({}));
                 if (res.status === 401) {
                     sessionExpired();
                     status.dataset.tone = 'error';
-                    status.replaceChildren('Your login expired. ', h('a', { href: loginHref() }, 'Log in again'), ' to switch themes.');
+                    status.replaceChildren('Your login expired. ', h('a', { href: loginHref() }, 'Log in again'), ' to switch items.');
                     return;
                 }
                 if (!res.ok) {
                     status.dataset.tone = 'error';
-                    status.textContent = data.error || 'Couldn’t switch themes. Try again?';
+                    status.textContent = data.error || 'Couldn’t switch that. Try again?';
                     return;
                 }
                 shop = { owned: Array.isArray(data.owned) ? data.owned : shop.owned, equipped: { ...SHOP_DEFAULTS, ...(data.equipped || {}) } };
-                applyTheme(shop.equipped.theme);
+                if (item.kind === 'theme') applyTheme(shop.equipped.theme);
+                else setOwnStyle(nameStyleOf(shop));
                 status.textContent = '';
-                toast(`${theme.name} is on.`, 'success');
+                toast(`${item.name} is on.`, 'success');
             } catch {
                 status.dataset.tone = 'error';
                 status.textContent = 'Couldn’t reach the server. Check your connection and try again.';
