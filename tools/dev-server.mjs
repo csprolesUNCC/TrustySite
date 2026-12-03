@@ -153,6 +153,13 @@ function dailyPost(name, text) {
   dailyPost('hayhound', `Krillion #${n('krillion')} 🦐\n300\n\n🌟🦑🐟🏮⬛🫧🤡`);
   dailyPost('neigh_sayer', `Krillion #${n('krillion')} 🦐\n🐟🐟🫧🦑⬛🤡🫧`);
   dailyPost('pencilpusher', 'RNGdle 🎲 805393\n\n⬜ COMMON • Bottom 7.5%\n\n⬜ 🏞️ Hills\n⬜ 🐫 Dunes\n⬜ 🦘 Hopscotch\n+8 more\n\n2,831 EP\nhttps://rngdle.com');
+  {
+    const [y, m, d] = dayOf().split('-').map(Number);
+    const date = `${d} ${new Date(Date.UTC(y, m - 1, d)).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' })}, ${y}`;
+    const clue = `Minute Cryptic - ${date}\n"Unexpectedly, there's only the red, orange, yellow, green, indigo and violet left?" (3,2,3,4)\n`;
+    dailyPost('stickfig', `${clue}${'🟣'.repeat(14)}\n🏆 0 hints – 2 under the community par (63,514 solvers so far). Time: 41s.\nhttps://www.minutecryptic.com/?utm_source=share`);
+    dailyPost('margins', `${clue}⚪️🟡🟡${'🟣'.repeat(11)}\n🏋 3 hints – 1 over the community par (63,514 solvers so far). Time: 3m 12s.\nhttps://www.minutecryptic.com/?utm_source=share`);
+  }
   dailyPost('gallop', 'RNGdle 🎲 777777\n\n🟪 EPIC • Top 0.05%\n\n🟪 🎰 Jackpot\n🟪 🪞 Mirror\n\n9,120 EP\nhttps://rngdle.com');
 }
 function dailyBoards() {
@@ -596,7 +603,7 @@ async function api(req, url, body) {
         bio: 'Professional Trusty enjoyer.', clicks: isHouse(u) ? null : { total: 12345, rank: 3, streak: 4 }, flappy: { score: 42, rank: 2 }, draw: null,
         trustis: { score: 90000, rank: 1, lines: 120, level: 13 }, snake: { score: 40, rank: 4 },
         trustle: { played: 20, won: 18, streak: 4, best: 9, dist: [0, 2, 5, 6, 4, 1] }, tv: { trusty: 3600, snn: 600 },
-        daily: { wordle: { played: 30, streak: 6, won: 29, average: 3.9, best: 2 }, connections: { played: 12, streak: 2, won: 10, perfect: 4 }, krillion: { played: 5, streak: 0, average: 310, best: 455 }, rngdle: { played: 8, streak: 3, average: 3410, best: 6020 } },
+        daily: { wordle: { played: 30, streak: 6, won: 29, average: 3.9, best: 2 }, connections: { played: 12, streak: 2, won: 10, perfect: 4 }, krillion: { played: 5, streak: 0, average: 310, best: 455 }, rngdle: { played: 8, streak: 3, average: 3410, best: 6020 }, minutecryptic: { played: 14, streak: 4, average: 1.3, clean: 6, par: -0.6 } },
         bets: Object.fromEntries(Object.entries(bank.status(`mock-${u}`).month).filter(([, n]) => n)),
         house: isHouse(u) ? bank.house() : null,
       }];

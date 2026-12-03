@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import jwt from 'jsonwebtoken';
 import {
-  GAMES, KRILLION, RNGDLE, detail, parseShare, dayOfPuzzle, puzzleOn, postableDays, rankOf, describe, places, flagsFor, statsFor, cleanResult, krillionScore,
+  GAMES, KRILLION, RNGDLE, MINUTE_CRYPTIC, detail, parseShare, dayOfPuzzle, puzzleOn, postableDays, rankOf, describe, places, flagsFor, statsFor, cleanResult, krillionScore,
 } from '../scripts/games/daily-games.js';
 import daily from '../utils/daily.js';
 
@@ -90,6 +90,67 @@ test('RNGdle: real share text from rngdle.com, counted for the day it’s posted
   assert.deepEqual(flagsFor('rngdle', { ...read.result, side: 'Top', pct: 1 }), []);
   assert.equal(flagsFor('rngdle', { ...read.result, side: 'Top', pct: RNGDLE.rare }).length, 1);
   assert.equal(cleanResult('rngdle', { ...read.result, tier: '<b>' }), null);
+});
+
+// Built the way minutecryptic.com's own share code builds it (date as "d MMMM, yyyy", the clue in quotes with its
+// letter count, a circle per hint and letter, the score line, the link), for that day's real puzzle.
+const CRYPTIC_CLUE = '"Unexpectedly, there\'s only the red, orange, yellow, green, indigo and violet left?" (3,2,3,4)';
+const cryptic = (row, line, date = '3 December, 2026') => `Minute Cryptic - ${date}\n${CRYPTIC_CLUE}\n${row}\n${line ? `${line}\n` : ''}https://www.minutecryptic.com/?utm_source=share`;
+
+test('Minute Cryptic: share text as the game builds it', () => {
+  const DAY = '2026-12-03';
+  const none = parseShare(cryptic('🟣'.repeat(14), '🏆 0 hints – 2 under the community par (63,514 solvers so far). Time: 1m 8s.'), DAY);
+  assert.deepEqual(none, { game: 'minutecryptic', n: null, day: DAY, result: { help: 0, hints: 0, letters: 0, vsPar: -2, early: false, seconds: 68, grid: ['u'.repeat(14)] } });
+  assert.equal(describe('minutecryptic', none.result), 'No hints');
+  assert.equal(detail('minutecryptic', none.result), '2 under par · 1m 8s');
+  assert.deepEqual(cleanResult('minutecryptic', none.result), none.result);
+  // ⚪️ carries a variation selector; a hint, then two letters
+  const helped = parseShare(cryptic(`⚪️🟡🟡${'🟣'.repeat(11)}`, '🏋 3 hints – 1 over the community par (63,514 solvers so far). Time: 3m 12s.'), DAY);
+  assert.deepEqual(helped.result, { help: 3, hints: 1, letters: 2, vsPar: 1, early: false, seconds: 192, grid: ['hll' + 'u'.repeat(11)] });
+  assert.equal(describe('minutecryptic', helped.result), '3 hints');
+  assert.equal(detail('minutecryptic', helped.result), '1 over par · 2 letters shown · 3m 12s');
+  assert.ok(rankOf('minutecryptic', none.result) < rankOf('minutecryptic', helped.result));
+  // Matched par, the early-solver line, the old "I scored" line, no line at all, no time
+  assert.equal(parseShare(cryptic(`⚪️⚪️${'🟣'.repeat(12)}`, '🤝 2 hints – matched the community par (812 solvers so far).'), DAY).result.vsPar, 0);
+  const early = parseShare(cryptic(`⚪️${'🟣'.repeat(13)}`, '🏁 Early solver! Just 312 people so far – I solved it with 1 hints.'), DAY).result;
+  assert.deepEqual([early.vsPar, early.early, early.seconds], [null, true, null]);
+  assert.equal(detail('minutecryptic', early), 'Early solver');
+  assert.equal(parseShare(cryptic('🟣'.repeat(14), 'I scored: 2 under par'), DAY).result.vsPar, -2);
+  assert.equal(parseShare(cryptic('🟣'.repeat(14), null), DAY).result.help, 0);
+  // The date is the puzzle's: only yesterday's, today's or tomorrow's go up
+  assert.equal(parseShare(cryptic('🟣'.repeat(14), null, '2 December, 2026'), DAY).day, '2026-12-02');
+  assert.match(parseShare(cryptic('🟣'.repeat(14), null, '30 November, 2026'), DAY).error, /today’s Minute Cryptic/);
+  assert.ok(parseShare(cryptic('🟣'.repeat(14), null, '31 November, 2026'), DAY).error);
+});
+
+test('Minute Cryptic: circles that can’t be a real game are turned away', () => {
+  const DAY = '2026-12-03';
+  const bad = [
+    cryptic('🟣'.repeat(10), null), // fewer circles than letters
+    cryptic(`🟣⚪️${'🟣'.repeat(12)}`, null), // a used circle after an unused one
+    cryptic(`⚪️⚪️⚪️${'🟣'.repeat(11)}`, null), // 3 hints, but the puzzle only offers 2
+    cryptic(`⚪️${'🟣'.repeat(13)}`, '🏆 0 hints – 2 under the community par (63,514 solvers so far).'), // the line says 0
+    cryptic('🟣'.repeat(14), '🏆 0 hints – 15 under the community par (63,514 solvers so far).'), // a par of 15, with only 14 circles
+    cryptic('🟣'.repeat(14), '🏆 0 hints – 2 under the community par (63,514 solvers so far). Time: 9999d.'),
+    'Minute Cryptic - 3 December, 2026\n"Some clue" (5)', // no circles
+  ];
+  for (const text of bad) assert.ok(parseShare(text, DAY).error, text);
+  const ok = parseShare(cryptic('🟣'.repeat(14), null), DAY).result;
+  assert.equal(cleanResult('minutecryptic', { ...ok, help: 1 }), null);
+  assert.equal(cleanResult('minutecryptic', { ...ok, grid: ['<b>'] }), null);
+});
+
+test('Minute Cryptic: flags and stats', () => {
+  const clean = { help: 0, hints: 0, letters: 0, vsPar: -2, early: false, seconds: 60, grid: ['uuuuu'] };
+  assert.deepEqual(flagsFor('minutecryptic', clean, Array(MINUTE_CRYPTIC.clean - 2).fill(clean)), []);
+  assert.equal(flagsFor('minutecryptic', clean, Array(MINUTE_CRYPTIC.clean - 1).fill(clean)).length, 1);
+  assert.equal(flagsFor('minutecryptic', { ...clean, seconds: 6 }).length, 1);
+  assert.deepEqual(flagsFor('minutecryptic', { ...clean, seconds: null }), []);
+  const stats = statsFor('minutecryptic', [
+    { day: '2026-11-22', result: clean },
+    { day: '2026-11-23', result: { ...clean, help: 3, hints: 2, letters: 1, vsPar: 1 } },
+  ], TODAY);
+  assert.deepEqual(stats, { played: 2, streak: 2, average: 1.5, clean: 1, par: -0.5 });
 });
 
 test('Krillion: the score is worked out from the emoji, and has to match a score line', () => {

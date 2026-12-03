@@ -93,6 +93,11 @@
 .daily-grid[data-game="connections"] .daily-tile[data-tile="g"] { background: #a0c35a; }
 .daily-grid[data-game="connections"] .daily-tile[data-tile="b"] { background: #b0c4ef; }
 .daily-grid[data-game="connections"] .daily-tile[data-tile="p"] { background: #ba81c5; }
+.daily-grid[data-game="minutecryptic"] .daily-grid-row { flex-wrap: wrap; }
+.daily-grid[data-game="minutecryptic"] .daily-tile { border-radius: 50%; background: #9b6fd1; }
+.daily-grid[data-game="minutecryptic"] .daily-tile[data-tile="h"] { background: #fff; box-shadow: inset 0 0 0 1px #8a867c; }
+.daily-grid[data-game="minutecryptic"] .daily-tile[data-tile="l"] { background: #f3d55b; }
+.daily-stack { display: flex; flex-direction: column; gap: 3px; }
 .daily-detail { color: var(--ink-soft); font-size: .88rem; font-weight: 600; }
 .daily-grid.is-emoji .daily-grid-row { gap: 1px; font-size: 1rem; line-height: 1.2; }
 

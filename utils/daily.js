@@ -10,7 +10,7 @@ import { puzzleNumber, puzzleWord, cleanGame, outcome, grade } from '../scripts/
 // The Daily Games board (pages/daily.html), served from api/leaderboard.js as ?action=daily so it doesn't take
 // up another Vercel function.
 //   GET [&day=YYYY-MM-DD]: everyone's results for that day (today, Eastern, by default), public:
-//     { day, today, boards: { trustle | wordle | connections | krillion: { n, entries: [{ id?, name, result, flags }] } } }.
+//     { day, today, boards: { trustle | wordle | connections | krillion | rngdle | minutecryptic: { n, entries: [{ id?, name, result, flags }] } } }.
 //     Trustle's come from the games players already sync (api/trustle-api.js); the rest were pasted in.
 //   POST { text }: the logged-in player posts one game's share text. scripts/games/daily-games.js reads and checks it;
 //     one result per player per game per day, and the first one stays. Posting pays POST_REWARD clicks (the
