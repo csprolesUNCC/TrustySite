@@ -130,7 +130,9 @@ async function payDaily(collection, userId, last, today) {
         { userId, 'daily.day': last && typeof last.day === 'string' ? last.day : { $exists: false } },
         {
             $inc: { clicks: claim.added },
-            $set: { daily: { day: today, streak: claim.streak } }
+            $set: { daily: { day: today, streak: claim.streak } },
+            // The longest streak, for the Item Shop's Loyal Steed (goalsOf() in scripts/rewards/shop.js).
+            $max: { 'lifetime.streak': claim.streak }
         },
         { returnDocument: 'after', projection: { clicks: 1 } }
     );

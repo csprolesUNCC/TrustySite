@@ -10,6 +10,7 @@ import { dayOf, dailyStatus } from '../scripts/rewards/milestones.js';
 import { monthOf } from './bank.js';
 import { isHouse, houseWinnings } from './house.js';
 import { dailyStats } from './daily.js';
+import { earnedOf } from '../scripts/rewards/shop.js';
 
 // Profile pages (pages/profile.html), served from api/leaderboard.js as ?action=profile so they don't
 // take up another Vercel function.
@@ -52,7 +53,7 @@ async function getProfile(req, res) {
     const snakeCol = db.collection('snake_scores');
     const best = { sort: { score: -1, timestamp: 1 } };
     const [clickDoc, flappyDoc, drawDoc, trustisDoc, snakeDoc, trustleDoc, profileDoc, daily] = await Promise.all([
-        clicksCol.findOne({ userId }, { projection: { clicks: 1, tvSeconds: 1, 'bank.stats': 1, daily: 1 } }),
+        clicksCol.findOne({ userId }, { projection: { clicks: 1, tvSeconds: 1, 'bank.stats': 1, daily: 1, 'shop.owned': 1 } }),
         flappyCol.findOne({ userId }, { ...best, projection: { score: 1, timestamp: 1 } }),
         drawCol.findOne({ userId, grader: GRADER_VERSION }, { ...best, projection: { score: 1, timestamp: 1, drawing: 1 } }),
         trustisCol.findOne({ userId }, { ...best, projection: { score: 1, lines: 1, level: 1, timestamp: 1 } }),
@@ -129,6 +130,8 @@ async function getProfile(req, res) {
         trustle: trustle.played ? trustle : null,
         daily,
         tv,
+        // The Item Shop's earned items they've claimed (scripts/rewards/shop.js), for the trophy shelf.
+        earned: earnedOf(clickDoc && clickDoc.shop && clickDoc.shop.owned),
     });
 }
 

@@ -1,9 +1,12 @@
+import { ObjectId } from 'mongodb';
 import { connectToDatabase } from './db.js';
+import connectToUsersDatabase from './connect.js';
 import { authenticateUser } from './auth.js';
 import { cachePublic } from './cache.js';
 import { dayOf } from './bank.js';
 import { isHouse } from './house.js';
-import { ITEMS, ownedSet, equippedOf, nameStyleOf, cleanOrder, isFree, goalsOf, unlocked, needText } from '../scripts/rewards/shop.js';
+import { GRADER_VERSION } from '../scripts/games/draw-grader.js';
+import { ITEMS, EXTRA_GOALS, ownedSet, equippedOf, nameStyleOf, cleanOrder, isFree, goalsOf, unlocked, needText } from '../scripts/rewards/shop.js';
 
 // The Item Shop (pages/shop.html), served from api/leaderboard.js as ?action=shop so it doesn't take up another
 // Vercel function. What's for sale is scripts/rewards/shop.js. What an account bought is kept on its `click_game` document,
@@ -17,6 +20,9 @@ import { ITEMS, ownedSet, equippedOf, nameStyleOf, cleanOrder, isFree, goalsOf, 
 //   POST { do: 'buy', id }: buys an item and puts it on. One atomic update takes the price off your clicks and adds
 //     the item, and only if you have the clicks and don't own it yet, so two tabs can never pay twice. An item with
 //     `needs` is refused until its goal is reached (goals only go up, so checking first is enough).
+//   POST { do: 'claim', id }: an earned item (price 0 with a `needs`, isEarned() in scripts/rewards/shop.js), free
+//     once its goal is reached, and put on. One atomic update that only adds it if you don't have it yet; no clicks
+//     are taken and nothing counts as spent.
 //   POST { do: 'equip', id }: puts on an item you own (or a kind's free one, taking the paid one off).
 // Trusty's account is the house (utils/house.js) and can't shop.
 
@@ -24,17 +30,41 @@ const MAX_NAMES = 60;
 const STYLE_SECONDS = 60;
 const unwrap = (result) => (result && 'value' in result ? result.value : result);
 const fmt = (n) => new Intl.NumberFormat('en-US').format(n);
-// What mine() needs from a click_game document.
-const MINE = { clicks: 1, shop: 1, tvSeconds: 1, 'bank.lost': 1 };
+// What mine() needs from a click_game document (goalsOf() in scripts/rewards/shop.js reads the rest).
+const MINE = { clicks: 1, shop: 1, tvSeconds: 1, 'bank.lost': 1, lifetime: 1, weeklyPrizes: 1, 'daily.streak': 1 };
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-function mine(doc) {
+// The goals that aren't on the click_game document (EXTRA_GOALS): days since the account was made, the best
+// current-grader Draw Trusty score and Daily Games results posted. Any that can't be read count as 0.
+export async function extraGoals(db, userId, now = new Date()) {
+  const account = async () => {
+    if (!ObjectId.isValid(userId)) return null;
+    const { db: usersDb } = await connectToUsersDatabase();
+    return usersDb.collection('users').findOne({ _id: new ObjectId(userId) }, { projection: { createdAt: 1 } });
+  };
+  const [user, drawing, posts] = await Promise.all([
+    account().catch(() => null),
+    db.collection('draw_scores').findOne({ userId, grader: GRADER_VERSION }, { sort: { score: -1 }, projection: { score: 1 } }).catch(() => null),
+    db.collection('daily_scores').countDocuments({ userId, removed: { $ne: true } }).catch(() => 0),
+  ]);
+  const joined = user ? new Date(user.createdAt || user._id.getTimestamp()).getTime() : NaN;
+  return {
+    age: Number.isFinite(joined) ? Math.floor((now.getTime() - joined) / DAY_MS) : 0,
+    draw: drawing && Number.isFinite(drawing.score) ? drawing.score : 0,
+    posts,
+  };
+}
+const needsExtra = (item) => Boolean(item.needs && EXTRA_GOALS.includes(item.needs.goal));
+const noExtra = async () => ({});
+
+function mine(doc, extra = {}) {
   const shop = (doc && doc.shop) || {};
   return {
     clicks: (doc && doc.clicks) || 0,
     owned: [...ownedSet(shop.owned)],
     equipped: equippedOf(shop),
     spent: Number.isSafeInteger(shop.spent) ? shop.spent : 0,
-    goals: goalsOf(doc),
+    goals: goalsOf(doc, extra),
   };
 }
 
@@ -52,11 +82,13 @@ async function styles(col, names) {
   return out;
 }
 
-export async function buy(col, user, item, now = new Date()) {
+// `extra` looks up the goals that aren't on the click_game document (extraGoals()), only asked when the item needs one.
+export async function buy(col, user, item, now = new Date(), extra = noExtra) {
   const today = dayOf(now);
   if (item.needs) {
     const doc = await col.findOne({ userId: user.userId }, { projection: MINE });
-    if (!unlocked(item, goalsOf(doc))) return [403, { error: `${item.name} isn’t for sale to you yet. ${needText(item)}`, ...mine(doc) }];
+    const more = needsExtra(item) ? await extra() : {};
+    if (!unlocked(item, goalsOf(doc, more))) return [403, { error: `${item.name} isn’t for sale to you yet. ${needText(item)}`, ...mine(doc, more) }];
   }
   // The first purchase of a new day starts the day's count from zero.
   await col.updateOne({ userId: user.userId, 'shop.day': { $ne: today } }, { $set: { 'shop.day': today, 'shop.today': 0 } });
@@ -78,6 +110,25 @@ export async function buy(col, user, item, now = new Date()) {
   const short = item.price - (doc.clicks || 0);
   if (short > 0) return [400, { error: `${item.name} costs ${fmt(item.price)} clicks: you need ${fmt(short)} more.`, ...mine(doc) }];
   return [409, { error: 'Something changed in the meantime. Try again?', ...mine(doc) }];
+}
+
+// Claims an earned item: free, once its goal is reached, and puts it on. The goal is checked before the update,
+// which is enough since goals only go up (and `clicks`, the one that can go down, was reached when it was checked).
+export async function claim(col, user, item, now = new Date(), extra = noExtra) {
+  const doc = await col.findOne({ userId: user.userId }, { projection: MINE });
+  const more = needsExtra(item) ? await extra() : {};
+  if (!doc) return [400, { error: 'Click Trusty at the top of the page first, then come back for it.' }];
+  if (ownedSet(doc.shop && doc.shop.owned).has(item.id)) return [409, { error: `You already have ${item.name}.`, ...mine(doc, more) }];
+  if (!unlocked(item, goalsOf(doc, more))) return [403, { error: `You haven’t earned ${item.name} yet. ${needText(item)}`, ...mine(doc, more) }];
+  const done = unwrap(await col.findOneAndUpdate(
+    { userId: user.userId, 'shop.owned': { $ne: item.id } },
+    { $push: { 'shop.owned': item.id }, $set: { [`shop.equipped.${item.kind}`]: item.id, [`shop.claimedAt.${item.id}`]: now } },
+    { returnDocument: 'after', projection: MINE }
+  ));
+  if (done) return [200, { ...mine(done, more), claimed: item.id }];
+  // Another tab claimed it first.
+  const after = await col.findOne({ userId: user.userId }, { projection: MINE });
+  return [409, { error: `You already have ${item.name}.`, ...mine(after, more) }];
 }
 
 export async function equip(col, user, item) {
@@ -109,16 +160,19 @@ export default async function shop(req, res) {
     if (!login || login.userId == null) return res.status(401).json({ error: 'Log in to shop.' });
     const user = { ...login, userId: String(login.userId) };
 
+    const extra = () => extraGoals(db, user.userId);
     if (req.method === 'GET') {
-      const doc = await col.findOne({ userId: user.userId }, { projection: MINE });
-      return res.status(200).json({ ...mine(doc), house: isHouse(user.username), items: ITEMS.length });
+      const [doc, more] = await Promise.all([col.findOne({ userId: user.userId }, { projection: MINE }), extra()]);
+      return res.status(200).json({ ...mine(doc, more), house: isHouse(user.username), items: ITEMS.length });
     }
     if (req.method !== 'POST') return res.status(405).json({ message: 'Method Not Allowed' });
 
     const order = cleanOrder(req.body);
     if (!order) return res.status(400).json({ error: 'That’s not something the shop sells.' });
     if (isHouse(user.username)) return res.status(403).json({ error: 'Trusty’s account is the house: it can’t shop.' });
-    const [status, answer] = order.do === 'buy' ? await buy(col, user, order.item) : await equip(col, user, order.item);
+    const [status, answer] = order.do === 'buy' ? await buy(col, user, order.item, new Date(), extra)
+      : order.do === 'claim' ? await claim(col, user, order.item, new Date(), extra)
+        : await equip(col, user, order.item);
     return res.status(status).json(answer);
   } catch (error) {
     console.error('Shop API Error:', error);

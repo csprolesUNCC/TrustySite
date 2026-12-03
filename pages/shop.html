@@ -70,6 +70,7 @@
                 <p>Buy something and it goes on straight away. Everything you buy is yours for good: switch between them here, or pick a theme on <a href="/pages/profile.html">your profile</a>.</p>
                 <p>Buying takes the price off your clicks, so it lowers your click total on the leaderboard (but not your betting limit for the day). Themes are just for you; your name’s font, color and highlight show to everyone.</p>
                 <p>A few have to be earned before you can buy them: Late Night TV takes 5 hours of Trusty TV (watched while it’s paying clicks), and High Roller takes 50,000 clicks spent at the Casino (every click you lose on a bet counts, even if you win it back later).</p>
+                <p><a href="#earned-title">Earned items</a> can’t be bought at all: do what each one says and claim it for free. Some count from when they were added to the shop, so what you did before then doesn’t count towards those.</p>
             </aside>
         </section>
 
@@ -78,6 +79,10 @@
             <button class="btn btn-sm" type="button" id="preview-stop">Stop preview</button>
         </div>
 
+        <section class="section-tight container" aria-labelledby="earned-title">
+            <div class="section-head"><div><h2 id="earned-title">Earned items</h2><p>Not for sale: clicks can’t buy these. Do the thing, then claim it for free.</p></div></div>
+            <div class="grid shop-grid" style="--grid-min: 250px" id="grid-earned"></div>
+        </section>
         <section class="section-tight container" aria-labelledby="themes-title">
             <div class="section-head"><div><h2 id="themes-title">Website themes</h2><p>New colors for the whole site. Only you see your theme.</p></div></div>
             <div class="grid shop-grid" style="--grid-min: 250px" id="grid-theme"></div>
@@ -100,7 +105,7 @@
 
     <script type="module">
         import { h, fmt, toast, session, sessionReady, sessionExpired, onSession, loginHref, announceBalance, applyTheme, setOwnStyle, namePreview } from '/scripts/core/site.js';
-        import { KINDS, ITEMS, DEFAULTS, GOALS, itemsOf, tierOf, nameStyleOf, isFree, unlocked, needText } from '/scripts/rewards/shop.js';
+        import { KINDS, ITEMS, DEFAULTS, GOALS, itemsOf, tierOf, nameStyleOf, isFree, isEarned, unlocked, needText } from '/scripts/rewards/shop.js';
 
         const $ = (id) => document.getElementById(id);
         // What the API says you have: { clicks, owned, equipped, goals, house }, or null while logged out or loading.
@@ -111,6 +116,7 @@
         const owns = (item) => isFree(item) || Boolean(mine && mine.owned.includes(item.id));
         const isOn = (item) => Boolean(mine) ? mine.equipped[item.kind] === item.id : item.id === DEFAULTS[item.kind];
         const sampleName = () => (session.loggedIn && session.username) || 'Trusty';
+        const KIND_TAGS = { theme: 'Theme', font: 'Name font', color: 'Name color', highlight: 'Name highlight' };
         const TIER_TAGS = { free: 'tag-quiet', starter: 'tag-green', common: 'tag-blue', rare: 'tag-pink', epic: 'tag-gold', legendary: 'tag-legendary' };
 
         // What a card shows: a theme's page and ink, or your name with just that one item on.
@@ -124,11 +130,12 @@
         }
 
         function action(item) {
-            if (!session.loggedIn) return h('a', { class: 'btn btn-sm btn-outline', href: loginHref() }, isFree(item) ? 'Log in' : `Log in to buy`);
+            if (!session.loggedIn) return h('a', { class: 'btn btn-sm btn-outline', href: loginHref() }, isFree(item) ? 'Log in' : isEarned(item) ? 'Log in to claim' : `Log in to buy`);
             if (!mine) return h('button', { type: 'button', class: 'btn btn-sm', disabled: true }, '…');
             if (isOn(item)) return h('button', { type: 'button', class: 'btn btn-sm btn-outline', disabled: true }, 'On ✓');
             if (owns(item)) return h('button', { type: 'button', class: 'btn btn-sm', disabled: Boolean(busy) || mine.house, onclick: () => equip(item) }, busy === item.id ? 'Putting on…' : isFree(item) ? 'Switch back' : 'Put on');
             if (!unlocked(item, mine.goals)) return h('button', { type: 'button', class: 'btn btn-sm', disabled: true }, 'Locked');
+            if (isEarned(item)) return h('button', { type: 'button', class: 'btn btn-sm btn-highlight', disabled: Boolean(busy) || mine.house, onclick: () => claim(item) }, busy === item.id ? 'Claiming…' : 'Claim it');
             const short = item.price - mine.clicks;
             return h('button', {
                 type: 'button',
@@ -146,7 +153,7 @@
             const have = mine && !mine.house ? Math.min(mine.goals[item.needs.goal] || 0, item.needs.at) : null;
             if (have === item.needs.at) return h('div', { class: 'shop-need is-done' }, `Unlocked: you’ve reached ${goal.say(item.needs.at)}.`);
             return h('div', { class: 'shop-need' },
-                h('span', null, `${needText(item)} `, h('a', { href: goal.href }, goal.go)),
+                h('span', null, `${needText(item)} `, goal.href ? h('a', { href: goal.href }, goal.go) : null),
                 have == null ? null : h('span', null, `You’re at ${goal.say(have)}.`),
                 have == null ? null : h('span', { class: 'shop-need-bar', 'aria-hidden': 'true' }, h('span', { style: `--done: ${(100 * have / item.needs.at).toFixed(1)}%` })));
         }
@@ -157,15 +164,16 @@
                 h('div', { class: 'shop-card-art' }, sample(item)),
                 h('div', { class: 'card-body' },
                     h('ul', { class: 'tags' },
-                        h('li', { class: `tag ${TIER_TAGS[tier.key]}` }, tier.name),
+                        isEarned(item) ? h('li', { class: 'tag tag-gold' }, 'Earned') : h('li', { class: `tag ${TIER_TAGS[tier.key]}` }, tier.name),
+                        isEarned(item) ? h('li', { class: 'tag tag-quiet' }, KIND_TAGS[item.kind]) : null,
                         item.dark ? h('li', { class: 'tag tag-quiet' }, 'Dark') : null,
-                        item.needs && !owns(item) ? h('li', { class: 'tag tag-quiet' }, 'Earn it') : null,
+                        item.needs && !isEarned(item) && !owns(item) ? h('li', { class: 'tag tag-quiet' }, 'Earn it') : null,
                         owns(item) && !isFree(item) ? h('li', { class: 'tag tag-green' }, 'Owned') : null),
                     h('h3', { class: 'card-title' }, item.name),
                     h('p', null, item.about),
                     need(item),
                     h('div', { class: 'shop-card-foot' },
-                        h('span', { class: 'shop-price' }, isFree(item) ? 'Free' : `${fmt(item.price)} clicks`),
+                        h('span', { class: 'shop-price' }, isFree(item) ? 'Free' : isEarned(item) ? 'Free to claim' : `${fmt(item.price)} clicks`),
                         h('span', { class: 'shop-card-buttons' },
                             item.kind === 'theme' && !isOn(item)
                                 ? h('button', { type: 'button', class: 'btn btn-sm btn-ghost', 'aria-pressed': String(previewing === item.id), onclick: () => preview(item) }, previewing === item.id ? 'Previewing' : 'Preview')
@@ -174,7 +182,8 @@
         }
 
         function render() {
-            for (const kind of KINDS) $(`grid-${kind}`).replaceChildren(...itemsOf(kind).map(card));
+            $('grid-earned').replaceChildren(...ITEMS.filter(isEarned).map(card));
+            for (const kind of KINDS) $(`grid-${kind}`).replaceChildren(...itemsOf(kind).filter((item) => !isEarned(item)).map(card));
             $('wallet-clicks').textContent = mine ? fmt(mine.clicks) : '–';
             const style = mine ? nameStyleOf(mine) : null;
             $('wallet-name').replaceChildren(session.loggedIn ? namePreview(sampleName(), style) : '–');
@@ -240,6 +249,22 @@
                 announceBalance(mine.clicks);
                 if (previewing) stopPreview();
                 toast(`${item.name} is yours, and it’s on!`, 'success');
+            } catch (error) {
+                toast(error.message, 'error', 4500);
+            } finally {
+                busy = null;
+                render();
+            }
+        }
+
+        async function claim(item) {
+            if (busy || !mine) return;
+            busy = item.id;
+            render();
+            try {
+                await send({ do: 'claim', id: item.id });
+                if (previewing) stopPreview();
+                toast(`You earned ${item.name}, and it’s on!`, 'success');
             } catch (error) {
                 toast(error.message, 'error', 4500);
             } finally {

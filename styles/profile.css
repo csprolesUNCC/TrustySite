@@ -182,3 +182,11 @@
 @media (max-width: 600px) {
   .profile-stats, .profile-trustle { grid-template-columns: 1fr; }
 }
+
+/* Trophy shelf: the Item Shop's earned items they've claimed */
+.profile-trophies { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
+.profile-trophy { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 10px; background: var(--card); box-shadow: 2px 2px 0 var(--ink); }
+.profile-trophy > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.profile-trophy-icon { font-size: 1.5rem; line-height: 1; }
+.profile-trophy-kind { font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--pencil); }
+.profile-trophy-why { font-size: .9rem; color: var(--ink-soft); }
