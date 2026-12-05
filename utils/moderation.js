@@ -8,6 +8,9 @@ import { GRADER_VERSION } from '../scripts/games/draw-grader.js';
 import { listFlagged, moderateScore } from './daily.js';
 import { listPayments } from './transfer.js';
 import { emailOverview, adminEmail } from './admin-email.js';
+import { announceOverview, announce } from './announce.js';
+import { logAdmin, listLog } from './admin-log.js';
+import { siteStats, siteHealth, shopOverview } from './admin-site.js';
 
 // Reporting Draw Trusty drawings, and the admin panel (pages/admin.html). Both are served from existing
 // functions so they don't take up more Vercel functions:
@@ -22,6 +25,11 @@ import { emailOverview, adminEmail } from './admin-email.js';
 //     GET &view=transfers: HayPay payments of TRANSFER.review clicks or more, newest first (utils/transfer.js).
 //     GET &view=email: how many accounts an email to everyone reaches, and the last ones sent (utils/admin-email.js).
 //     POST { kind: 'email', do: 'test' | 'send', subject, message }: email yourself a test, or every account.
+//     GET &view=announce: the last notifications sent from the panel (utils/announce.js).
+//     POST { kind: 'announce', to: 'everyone' | <username>, text }: a notification under the mail button.
+//     GET &view=log: the audit log, every admin action newest first (utils/admin-log.js).
+//     GET &view=stats | health | shop: the overviews (utils/admin-site.js), read-only.
+// Every change an admin makes here (and in events, the weekly boards and the Latest Update) goes in the audit log.
 // Reports live on the drawing's document in `draw_scores`: `reportedBy` lists everyone who reported it (so
 // nobody can report it twice) and `reports` counts the ones an admin hasn't cleared yet. A new high score
 // replaces the drawing and starts both over (api/draw-api.js).
@@ -129,6 +137,10 @@ async function moderateDaily(body, res, admin) {
     if (done === null) return res.status(400).json({ error: 'Invalid request' });
     if (!done) return res.status(409).json({ error: 'That result was already taken down.' });
     console.log(`Admin ${admin.username}: ${body.do} daily result ${body.id}`);
+    const result = await (await connectToDatabase()).collection('daily_scores')
+        .findOne({ _id: new ObjectId(body.id) }, { projection: { name: 1, game: 1, n: 1 } }).catch(() => null);
+    await logAdmin(admin, body.do === 'remove' ? 'daily.remove' : 'daily.dismiss',
+        result ? `${result.name}’s ${result.game}${result.n != null ? ` #${result.n}` : ''}` : body.id);
     return res.status(200).json({ ok: true });
 }
 
@@ -141,10 +153,12 @@ async function moderate(req, res, admin) {
     const db = await connectToDatabase();
     const drawings = db.collection('draw_scores');
     let done;
+    let detail = body.id;
     if (body.do === 'remove') {
-        const result = await drawings.findOneAndDelete(ref, { projection: { userId: 1 } });
+        const result = await drawings.findOneAndDelete(ref, { projection: { userId: 1, name: 1, score: 1 } });
         const removed = result && 'value' in result ? result.value : result;
         done = Boolean(removed);
+        if (removed) detail = `${removed.name}’s ${removed.score}% drawing`;
         // The same drawing on this week's board (utils/weekly.js saves it with the drawing's timestamp) comes
         // down too, so it can't win a prize.
         if (removed) {
@@ -154,12 +168,16 @@ async function moderate(req, res, admin) {
             );
         }
     } else {
-        done = (await drawings.updateOne(ref, { $set: { reports: 0 } })).matchedCount;
+        const result = await drawings.findOneAndUpdate(ref, { $set: { reports: 0 } }, { projection: { name: 1, score: 1 } });
+        const drawing = result && 'value' in result ? result.value : result;
+        done = Boolean(drawing);
+        if (drawing) detail = `${drawing.name}’s ${drawing.score}% drawing`;
     }
     if (!done) {
         return res.status(409).json({ error: 'That drawing was replaced or taken down since the page loaded.' });
     }
     console.log(`Admin ${admin.username}: ${body.do} drawing ${body.id}`);
+    await logAdmin(admin, body.do === 'remove' ? 'drawing.remove' : 'drawing.dismiss', detail);
     return res.status(200).json({ ok: true });
 }
 
@@ -184,6 +202,15 @@ export default async function adminApi(req, res) {
             return res.status(200).json({ payments: await listPayments() });
         }
         if (req.method === 'GET' && view === 'email') return await emailOverview(res);
+        if (req.method === 'GET' && view === 'announce') return await announceOverview(res);
+        if (req.method === 'GET' && view === 'log') {
+            res.setHeader('Cache-Control', 'no-store');
+            return res.status(200).json({ log: await listLog() });
+        }
+        if (req.method === 'GET' && view === 'stats') return await siteStats(res);
+        if (req.method === 'GET' && view === 'health') return await siteHealth(res);
+        if (req.method === 'GET' && view === 'shop') return await shopOverview(res);
+        if (req.method === 'POST' && req.body?.kind === 'announce') return await announce(req, res, user);
         if (req.method === 'POST' && req.body?.kind === 'email') return await adminEmail(req, res, user);
         if (req.method === 'POST') return await moderate(req, res, user);
         return res.status(400).json({ error: 'Invalid request' });

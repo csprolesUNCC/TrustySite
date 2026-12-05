@@ -1,7 +1,7 @@
 // Shared chrome (header/footer), session state, and small DOM helpers for every page.
 import { rankFor, nextRank, rankProgress, dailyBonus, dayOf, CLICKER, pressPays, pressesPaid, pressesToday, tiredness } from '/scripts/rewards/milestones.js';
 import { DEFAULTS as SHOP_DEFAULTS, itemById, cleanStyle, LETTER_FONTS, BY_LETTER } from '/scripts/rewards/shop.js';
-import { cleanEvent, isOn, boostLine, whenLine } from '/scripts/rewards/events.js';
+import { cleanEvent, isOn, boostLine, whenLine, isBannerOnly } from '/scripts/rewards/events.js';
 import { NOTES, BOARD_LABELS, BOARD_TOP, cleanNote, noteHref, agoLine, ordinal } from '/scripts/core/notifications.js';
 import { startSketch } from '/scripts/core/sketch.js';
 
@@ -730,11 +730,14 @@ function setupClicker(button, news) {
 
 /* ---------- Notifications (scripts/core/notifications.js) ---------- */
 
-const NOTE_ICONS = { payment: '💸', weekly: '🏆', passed: '🏇' };
+const NOTE_ICONS = { payment: '💸', weekly: '🏆', passed: '🏇', announce: '📣' };
 
 // What a notification says. Names come from other players, so they're only ever text (styled like everywhere else).
 function noteBody(note) {
   const who = (name) => styleName(h('strong', { class: 'mail-name' }, name), name);
+  if (note.kind === 'announce') {
+    return [h('span', null, h('strong', null, 'From the Trusty team: '), h('span', { class: 'mail-message' }, note.text))];
+  }
   if (note.kind === 'payment') {
     return [
       h('span', null, who(note.from), ` sent you ${clicksWord(note.amount)} on HayPay.`),
@@ -778,8 +781,9 @@ function setupMail(box, toggle, panel) {
     if (!notes.length && loaded) {
       empty.textContent = 'Nothing yet. You’ll hear about it here when someone sends you clicks, you win a weekly board, or someone passes you on a leaderboard.';
     }
+    // An announcement is just a message, so it isn't a link (noteHref() is null).
     list.replaceChildren(...notes.map((note) => h('li', { class: 'mail-item', dataset: note.read ? { kind: note.kind } : { kind: note.kind, unread: '1' } },
-      h('a', { class: 'mail-link', href: noteHref(note) },
+      h(noteHref(note) ? 'a' : 'div', noteHref(note) ? { class: 'mail-link', href: noteHref(note) } : { class: 'mail-link' },
         h('span', { class: 'mail-icon', 'aria-hidden': 'true' }, NOTE_ICONS[note.kind]),
         h('span', { class: 'mail-text' },
           note.read ? null : h('span', { class: 'sr-only' }, 'New: '),
@@ -897,7 +901,7 @@ class TrustyFooter extends HTMLElement {
 /* ---------- Events and boosts (scripts/rewards/events.js) ---------- */
 
 // While an admin's event is on (or coming up), a banner at the top of every page says what it boosts and until
-// when. The page keeps the last event it got (trusty:event) and shows it at once, so the banner only waits for the
+// when (or, for one that boosts nothing, just its message). The page keeps the last event it got (trusty:event) and shows it at once, so the banner only waits for the
 // API (utils/events.js, CDN-cached a minute; admins skip the CDN) on a first visit.
 const LS_EVENT = 'trusty:event';
 
@@ -907,10 +911,11 @@ function eventBanner(event) {
   const on = isOn(event, today);
   return h('div', { class: 'event-banner', dataset: { state: on ? 'on' : 'soon' } },
     h('p', { class: 'container' },
-      h('span', { 'aria-hidden': 'true' }, on ? '🎉 ' : '📅 '),
+      h('span', { 'aria-hidden': 'true' }, isBannerOnly(event) ? '📣 ' : on ? '🎉 ' : '📅 '),
       on ? null : 'Coming up: ',
       h('strong', null, event.name), ': ',
-      `${boostLine(event)}, ${whenLine(event, today)}.`,
+      // A banner with no boosts (an announcement like "Maintenance tonight") just says when.
+      isBannerOnly(event) ? `${whenLine(event, today)}.` : `${boostLine(event)}, ${whenLine(event, today)}.`,
       event.text ? ` ${event.text}` : null));
 }
 

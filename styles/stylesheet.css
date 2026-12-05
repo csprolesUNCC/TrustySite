@@ -1039,7 +1039,8 @@ a.account-name:hover { color: var(--blue); text-decoration: underline; }
   line-height: 1.35;
   text-decoration: none;
 }
-.mail-link:hover, .mail-link:focus-visible { background: var(--paper-deep); }
+.mail-link:is(a):hover, .mail-link:focus-visible { background: var(--paper-deep); }
+.mail-message { white-space: pre-line; } /* an admin's announcement keeps its line breaks */
 .mail-item[data-unread] .mail-link { background: var(--note-yellow); }
 .mail-icon { flex: none; font-size: 1.2rem; line-height: 1.2; }
 .mail-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }

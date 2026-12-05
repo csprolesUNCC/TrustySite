@@ -5,6 +5,7 @@ import connectToUsersDatabase from './connect.js';
 import { countHit } from './rate-limit.js';
 import { cleanText } from './text.js';
 import { resend, siteOrigin, escapeHtml } from './email.js';
+import { logAdmin } from './admin-log.js';
 
 // Emails from the admins to every account (the admin panel's Email tab, pages/admin.html), sent through
 // Resend like password resets (utils/email.js). Served from utils/moderation.js (?action=admin, admins only):
@@ -207,6 +208,7 @@ async function sendAll(content, req, res, admin) {
 
     const status = failed === 0 ? 'sent' : sent === 0 ? 'failed' : 'partial';
     await log.updateOne({ _id: insertedId }, { $set: { sent, failed, status, ...(stopped ? { stopped } : {}) } }).catch(() => {});
+    await logAdmin(admin, 'email.send', `“${content.subject}”: ${sent} of ${list.length} sent`);
     console.log(`Admin email "${content.subject}": ${sent} sent, ${failed} failed${stopped ? ` (stopped: ${stopped})` : ''}`);
     if (!sent) return res.status(502).json({ error: 'Resend didn’t take any of the emails.', sent, failed, stopped });
     return res.status(200).json({ ok: true, recipients: list.length, sent, failed, stopped });

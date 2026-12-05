@@ -4,6 +4,7 @@ import { authenticateUser, isAdmin } from './auth.js';
 import { currentAccount } from './rename.js';
 import { cachePublic } from './cache.js';
 import { notify } from './notifications.js';
+import { logAdmin } from './admin-log.js';
 import { WEEKLY_BOARDS, PLACES, DEFAULT_SETTINGS, cleanSettings, winnersOf, weekOf, weekBefore, weekEnds } from '../scripts/games/weekly.js';
 
 // Weekly leaderboards (rules in scripts/games/weekly.js), served from api/leaderboard.js as ?action=weekly so they don't
@@ -201,6 +202,8 @@ async function postWeekly(req, res) {
         );
         if (!done.matchedCount) return res.status(409).json({ error: 'That score was already taken down, or its week is over.' });
         console.log(`Admin ${user.username}: took weekly score ${body.id} down`);
+        const score = await db.collection(SCORES).findOne({ _id: new ObjectId(body.id) }, { projection: { name: 1, game: 1, score: 1 } }).catch(() => null);
+        await logAdmin(user, 'weekly.remove', score ? `${score.name}’s ${score.score} on ${score.game}` : body.id);
         return res.status(200).json({ ok: true });
     }
 
@@ -209,6 +212,7 @@ async function postWeekly(req, res) {
         if (!settings) return res.status(400).json({ error: 'Each place pays a whole number of clicks, and at least 1 player has to play.' });
         await db.collection(SETTINGS).insertOne({ ...settings, by: user.username, savedAt: new Date() });
         keptSettings = null;
+        await logAdmin(user, 'weekly.settings', settings.on ? `${settings.prizes.join(' / ')} clicks, ${settings.minPlayers}+ players` : 'Prizes off');
         console.log(`Admin ${user.username}: weekly prizes ${settings.on ? settings.prizes.join('/') : 'off'}, ${settings.minPlayers}+ players`);
         return res.status(200).json({ settings });
     }
