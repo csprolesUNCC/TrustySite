@@ -1,5 +1,6 @@
 import { Resend } from 'resend';
 import connectToDatabase from '../../utils/connect.js';
+import { siteOrigin } from '../../utils/email.js';
 import { newResetToken, hashResetToken } from '../../utils/reset-token.js';
 import { countHit, clientIp } from '../../utils/rate-limit.js';
 
@@ -8,15 +9,6 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 const TOKEN_MS = 60 * 60 * 1000; // a reset link works for an hour
 const RESEND_AFTER_MS = 60 * 1000; // at most one email a minute per account, so nobody can flood an inbox
 const SENT = { message: 'If that email exists, a reset link has been sent.' };
-
-// The link in the email points back at the site the request came to (the live site, a preview deployment or
-// `vercel dev`), but only if that's one of ours: anything else gets the live site.
-function siteOrigin(req) {
-    const host = String(req.headers.host || '');
-    if (/^localhost(:\d+)?$/.test(host)) return `http://${host}`;
-    if (/^([a-z0-9-]+\.)*(trustydahorse\.com|vercel\.app)$/i.test(host)) return `https://${host}`;
-    return 'https://trustydahorse.com';
-}
 
 export default async (req, res) => {
     if (req.method !== 'POST') return res.status(405).json({ message: 'Method Not Allowed' });
