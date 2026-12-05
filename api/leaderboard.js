@@ -21,6 +21,7 @@ import quests from '../utils/quests.js';
 import weekly from '../utils/weekly.js';
 import transfer from '../utils/transfer.js';
 import notifications from '../utils/notifications.js';
+import { unsubscribe } from '../utils/admin-email.js';
 
 export default async (req, res) => {
     // Profile pages (?action=profile, see utils/profile.js), changing your username (?action=rename, see
@@ -35,7 +36,8 @@ export default async (req, res) => {
     // (?action=shop, see utils/shop.js), events and boosts (?action=event, see utils/events.js) and Daily Quests
     // (?action=quests, see utils/quests.js), the weekly leaderboards (?action=weekly, see utils/weekly.js) and
     // sending clicks to another player (?action=transfer, see utils/transfer.js) and the header's notifications
-    // (?action=notifications, see utils/notifications.js) live here too to save Vercel functions.
+    // (?action=notifications, see utils/notifications.js) and the unsubscribe link in the admins' emails
+    // (?action=unsubscribe, see utils/admin-email.js) live here too to save Vercel functions.
     if (req.query.action === 'profile') {
         return profile(req, res);
     }
@@ -47,6 +49,9 @@ export default async (req, res) => {
     }
     if (req.query.action === 'snake') {
         return snake(req, res);
+    }
+    if (req.query.action === 'unsubscribe') {
+        return unsubscribe(req, res);
     }
     if (req.query.action === 'admin') {
         return adminApi(req, res);

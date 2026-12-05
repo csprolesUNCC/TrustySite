@@ -460,6 +460,8 @@ function gameReward(req, game, body) {
   return [201, { message: 'Score saved!', reward: { added: paid, clicks: account.clicks, today: counted + added, cap: GAME_REWARDS[game].daily } }];
 }
 
+const adminEmails = []; // the admin panel's Email tab
+
 async function api(req, url, body) {
   const p = url.pathname;
   const action = url.searchParams.get('action');
@@ -636,6 +638,16 @@ async function api(req, url, body) {
         return [200, { payments: payments.filter((t) => t.amount >= TRANSFER.review).reverse().map(({ id, from, to, amount, note, at, status }) => ({ id, from, to, amount, note, at, status })) }];
       }
       if (view === 'users') return [200, { users: NAMES.map((username, i) => ({ username, createdAt: new Date(Date.now() - i * 864e5).toISOString(), flags: [] })) }];
+      // The Email tab (utils/admin-email.js): nothing is really sent, it's just written down here.
+      if (view === 'email') return [200, { recipients: NAMES.length, unsubscribed: 1, recent: adminEmails.slice(-10).reverse() }];
+      if (req.method === 'POST' && body?.kind === 'email') {
+        if (typeof body.subject !== 'string' || !body.subject.trim() || typeof body.message !== 'string' || !body.message.trim()) {
+          return [400, { error: 'Write a subject (up to 120 characters) and a message (up to 5000).' }];
+        }
+        if (body.do === 'test') return [200, { ok: true, to: 'you@example.com' }];
+        adminEmails.push({ subject: body.subject.trim(), by: 'carson', at: new Date().toISOString(), recipients: NAMES.length, sent: NAMES.length, failed: 0, status: 'sent' });
+        return [200, { ok: true, recipients: NAMES.length, sent: NAMES.length, failed: 0, stopped: null }];
+      }
       return [200, { drawings: [] }];
     }
     if (req.method !== 'GET') return [200, {}];

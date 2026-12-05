@@ -123,3 +123,9 @@ a.admin-user-name:hover { color: var(--blue); }
 .admin-weekly .admin-flagged li { background: var(--card); border-color: var(--ink); }
 .admin-weekly .btn-row { margin-left: auto; gap: 8px; }
 .admin-weekly .admin-user-joined { margin-left: 0; }
+
+/* Email tab (utils/admin-email.js): plain cards for what was sent, like the weekly boards */
+#email-form { margin-bottom: clamp(28px, 4vw, 44px); }
+#email-message { resize: vertical; }
+.admin-email-count { margin: 4px 0 0; font-size: 0.9rem; text-align: right; }
+#email-recent li { background: var(--card); border-color: var(--ink); }

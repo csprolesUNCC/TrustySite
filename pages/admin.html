@@ -45,7 +45,7 @@
             <header class="page-head container">
                 <p class="eyebrow">Admins only</p>
                 <h1>Admin Panel</h1>
-                <p class="lead">Look over Draw Trusty drawings, usernames and Daily Games results, take down anything that doesn’t belong on the site, start events that boost the site’s rewards, set what the weekly leaderboards pay, and see who’s sending other players big HayPay payments.</p>
+                <p class="lead">Look over Draw Trusty drawings, usernames and Daily Games results, take down anything that doesn’t belong on the site, start events that boost the site’s rewards, set what the weekly leaderboards pay, see who’s sending other players big HayPay payments, and email everyone with an account.</p>
             </header>
 
             <section class="section-tight container" aria-label="Admin tools">
@@ -56,6 +56,7 @@
                     <button class="tab" role="tab" type="button" id="tab-events" aria-controls="panel-events" aria-selected="false" tabindex="-1" data-tab="events">Events</button>
                     <button class="tab" role="tab" type="button" id="tab-weekly" aria-controls="panel-weekly" aria-selected="false" tabindex="-1" data-tab="weekly">Weekly</button>
                     <button class="tab" role="tab" type="button" id="tab-payments" aria-controls="panel-payments" aria-selected="false" tabindex="-1" data-tab="payments">Payments</button>
+                    <button class="tab" role="tab" type="button" id="tab-email" aria-controls="panel-email" aria-selected="false" tabindex="-1" data-tab="email">Email</button>
                 </div>
 
                 <div role="tabpanel" id="panel-drawings" aria-labelledby="tab-drawings" data-tab="drawings">
@@ -164,6 +165,34 @@
                         <p class="admin-summary" id="payments-summary" role="status"></p>
                     </div>
                     <ul class="admin-flagged" id="payments" aria-label="Big HayPay payments, newest first"></ul>
+                </div>
+
+                <div role="tabpanel" id="panel-email" aria-labelledby="tab-email" data-tab="email" hidden>
+                    <div class="admin-head">
+                        <p class="admin-summary" id="email-summary" role="status"></p>
+                    </div>
+                    <form class="panel admin-event-form" id="email-form" novalidate>
+                        <h2 class="panel-title">Email everyone</h2>
+                        <p class="muted">Sends one email to every account with an email address that hasn’t unsubscribed, from support@trustydahorse.com through Resend (the same as password resets). Write it as plain text: a blank line starts a new paragraph. Every email ends with an unsubscribe link. Send yourself a test first: once it goes to everyone it can’t be taken back, and only one can go out every 10 minutes.</p>
+                        <div class="field">
+                            <label for="email-subject">Subject</label>
+                            <input type="text" id="email-subject" maxlength="120" required placeholder="Big news from Trusty">
+                        </div>
+                        <div class="field">
+                            <label for="email-message">Message</label>
+                            <textarea id="email-message" rows="10" maxlength="5000" required placeholder="Hey everyone,"></textarea>
+                            <p class="muted admin-email-count" id="email-count" aria-live="polite"></p>
+                        </div>
+                        <div class="btn-row">
+                            <button class="btn btn-outline" type="button" id="email-test">Send me a test</button>
+                            <button class="btn" type="submit" id="email-send">Send to everyone</button>
+                        </div>
+                        <p class="form-status" id="email-status" role="status"></p>
+                    </form>
+                    <section class="admin-users" aria-labelledby="email-recent-title">
+                        <h2 class="admin-subhead" id="email-recent-title">Sent lately</h2>
+                        <ul class="admin-flagged" id="email-recent" aria-label="Emails sent to everyone, newest first"></ul>
+                    </section>
                 </div>
             </section>
         </div>
@@ -704,11 +733,100 @@
             }
         }
 
+        /* ---------- Email ---------- */
+
+        // Emails to every account (utils/admin-email.js), sent through Resend like password resets.
+        const SUBJECT_MAX = 120;
+        const MESSAGE_MAX = 5000;
+        const EMAIL_STATUS = { sending: 'still sending, or cut off', partial: 'some didn’t go', failed: 'didn’t go' };
+        let emailRecipients = 0;
+
+        function countEmail() {
+            const n = $('email-message').value.length;
+            $('email-count').textContent = `${fmt(n)} / ${fmt(MESSAGE_MAX)} characters`;
+        }
+        $('email-message').addEventListener('input', countEmail);
+        countEmail();
+
+        function emailItem(e) {
+            const counts = e.failed ? `${fmt(e.sent)} of ${fmt(e.recipients)} sent, ${fmt(e.failed)} failed` : `${plural(e.sent, 'email')} sent`;
+            return h('li', null,
+                h('span', { class: 'admin-user-name' }, e.subject),
+                h('span', null, `${counts}${EMAIL_STATUS[e.status] ? ` (${EMAIL_STATUS[e.status]})` : ''}`),
+                h('span', { class: 'admin-flags' }, e.by ? `by ${e.by}` : ''),
+                h('span', { class: 'admin-user-joined' }, formatDate(e.at)));
+        }
+
+        async function loadEmail() {
+            const summary = $('email-summary');
+            summary.textContent = 'Counting who’d get it…';
+            try {
+                const { res, data, denied } = await request('&view=email');
+                if (denied) return;
+                if (!res.ok || !Array.isArray(data.recent)) throw new Error(`HTTP ${res.status}`);
+                emailRecipients = Number(data.recipients) || 0;
+                const unsubscribed = Number(data.unsubscribed) || 0;
+                summary.textContent = `An email to everyone goes to ${plural(emailRecipients, 'account')}${unsubscribed ? ` (${fmt(unsubscribed)} unsubscribed)` : ''}.`;
+                $('email-recent').replaceChildren(...(data.recent.length
+                    ? data.recent.map(emailItem)
+                    : [h('li', null, h('span', { class: 'muted' }, 'Nothing sent to everyone yet.'))]));
+            } catch {
+                loaded.delete('email');
+                $('email-recent').replaceChildren();
+                summary.replaceChildren('Couldn’t count the accounts. ', retryButton('email'));
+            }
+        }
+
+        async function sendEmail(action) {
+            const status = $('email-status');
+            const subject = $('email-subject').value.trim();
+            const message = $('email-message').value.trim();
+            status.dataset.tone = 'error';
+            if (!subject) { status.textContent = 'Give the email a subject.'; return; }
+            if (!message) { status.textContent = 'Write a message.'; return; }
+            if (subject.length > SUBJECT_MAX || message.length > MESSAGE_MAX) {
+                status.textContent = `The subject can be ${SUBJECT_MAX} characters and the message ${fmt(MESSAGE_MAX)}.`;
+                return;
+            }
+            if (action === 'send' && !confirm(`Send “${subject}” to ${plural(emailRecipients, 'account')}? This can’t be undone.`)) return;
+            const buttons = [$('email-test'), $('email-send')];
+            buttons.forEach((b) => { b.disabled = true; });
+            delete status.dataset.tone;
+            status.textContent = action === 'send' ? 'Sending to everyone… this can take a minute, so keep this tab open.' : 'Sending you a test…';
+            try {
+                const { res, data, denied } = await request('', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'email', do: action, subject, message }),
+                });
+                if (denied) return;
+                if (!res.ok) throw new Error(data.error || 'Couldn’t send the email.');
+                status.dataset.tone = 'success';
+                if (action === 'test') {
+                    status.textContent = `Test sent to ${data.to}. Check your inbox (and spam).`;
+                } else {
+                    status.textContent = data.failed
+                        ? `Sent to ${fmt(data.sent)} of ${plural(data.recipients, 'account')}; ${fmt(data.failed)} didn’t go${data.stopped ? ` (Resend said ${data.stopped})` : ''}.`
+                        : `Sent to ${plural(data.sent, 'account')}.`;
+                    loadEmail();
+                }
+            } catch (error) {
+                status.dataset.tone = 'error';
+                status.textContent = error.message;
+                if (action === 'send') loadEmail();
+            } finally {
+                buttons.forEach((b) => { b.disabled = false; });
+            }
+        }
+
+        $('email-test').addEventListener('click', () => sendEmail('test'));
+        $('email-form').addEventListener('submit', (e) => { e.preventDefault(); sendEmail('send'); });
+
         /* ---------- Tabs ---------- */
 
         const tabs = [...document.querySelectorAll('[role="tab"]')];
         const panels = Object.fromEntries([...document.querySelectorAll('[role="tabpanel"]')].map((p) => [p.dataset.tab, p]));
-        const loaders = { drawings: loadDrawings, users: loadUsers, daily: loadDaily, events: loadEvents, weekly: loadWeekly, payments: loadPayments };
+        const loaders = { drawings: loadDrawings, users: loadUsers, daily: loadDaily, events: loadEvents, weekly: loadWeekly, payments: loadPayments, email: loadEmail };
         const loaded = new Set();
 
         function load(key) {

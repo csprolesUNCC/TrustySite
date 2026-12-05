@@ -7,6 +7,7 @@ import { currentAccount } from './rename.js';
 import { GRADER_VERSION } from '../scripts/games/draw-grader.js';
 import { listFlagged, moderateScore } from './daily.js';
 import { listPayments } from './transfer.js';
+import { emailOverview, adminEmail } from './admin-email.js';
 
 // Reporting Draw Trusty drawings, and the admin panel (pages/admin.html). Both are served from existing
 // functions so they don't take up more Vercel functions:
@@ -19,6 +20,8 @@ import { listPayments } from './transfer.js';
 //     GET &view=daily: Daily Games results that were flagged or reported (utils/daily.js).
 //     POST { kind: 'daily', do: 'remove' | 'dismiss', id }: take one down, or clear its flags and reports.
 //     GET &view=transfers: HayPay payments of TRANSFER.review clicks or more, newest first (utils/transfer.js).
+//     GET &view=email: how many accounts an email to everyone reaches, and the last ones sent (utils/admin-email.js).
+//     POST { kind: 'email', do: 'test' | 'send', subject, message }: email yourself a test, or every account.
 // Reports live on the drawing's document in `draw_scores`: `reportedBy` lists everyone who reported it (so
 // nobody can report it twice) and `reports` counts the ones an admin hasn't cleared yet. A new high score
 // replaces the drawing and starts both over (api/draw-api.js).
@@ -180,6 +183,8 @@ export default async function adminApi(req, res) {
             res.setHeader('Cache-Control', 'no-store');
             return res.status(200).json({ payments: await listPayments() });
         }
+        if (req.method === 'GET' && view === 'email') return await emailOverview(res);
+        if (req.method === 'POST' && req.body?.kind === 'email') return await adminEmail(req, res, user);
         if (req.method === 'POST') return await moderate(req, res, user);
         return res.status(400).json({ error: 'Invalid request' });
     } catch (error) {
