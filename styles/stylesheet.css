@@ -2928,12 +2928,14 @@ dialog.reader::backdrop { background: #1e1f23; }
    Events and boosts: the banner at the top of every page while one is on or coming up (scripts/core/site.js)
    ========================================================================= */
 .event-banner {
+  justify-self: stretch; /* full width even in a grid <main> (the auth pages') */
   background: var(--highlight);
   border-bottom: 2px dashed var(--ink);
   color: var(--ink);
 }
 .event-banner[data-state="soon"] { background: var(--note-blue); }
-.event-banner p { margin: 0; padding: 8px 0; font-size: .98rem; text-align: center; overflow-wrap: anywhere; }
+/* margin-block only: the p is also a .container, whose margin-inline: auto centers it on wide screens */
+.event-banner p { margin-block: 0; padding: 8px 0; font-size: .98rem; text-align: center; overflow-wrap: anywhere; }
 .event-banner strong { font-family: var(--font-marker); font-weight: 400; letter-spacing: .01em; }
 
 /* =========================================================================
