@@ -45,21 +45,57 @@
             <header class="page-head container">
                 <p class="eyebrow">Admins only</p>
                 <h1>Admin Panel</h1>
-                <p class="lead">Look over Draw Trusty drawings, usernames and Daily Games results, take down anything that doesn’t belong on the site, start events that boost the site’s rewards, set what the weekly leaderboards pay, see who’s sending other players big HayPay payments, and email everyone with an account.</p>
+                <p class="lead">Everything the admins look after, sorted into four drawers on the left: <strong>Moderation</strong> (drawings, usernames, Daily Games results), <strong>Communication</strong> (notifications, events and banners, emails), <strong>Economy</strong> (HayPay payments, weekly prizes, what the shop sells) and <strong>Site</strong> (sign-ups, a health check and a log of what every admin did).</p>
             </header>
 
-            <section class="section-tight container" aria-label="Admin tools">
-                <div class="tabs" role="tablist" aria-label="Admin tools">
-                    <button class="tab" role="tab" type="button" id="tab-drawings" aria-controls="panel-drawings" aria-selected="true" data-tab="drawings">Drawings</button>
-                    <button class="tab" role="tab" type="button" id="tab-users" aria-controls="panel-users" aria-selected="false" tabindex="-1" data-tab="users">Usernames</button>
-                    <button class="tab" role="tab" type="button" id="tab-daily" aria-controls="panel-daily" aria-selected="false" tabindex="-1" data-tab="daily">Daily Games</button>
-                    <button class="tab" role="tab" type="button" id="tab-events" aria-controls="panel-events" aria-selected="false" tabindex="-1" data-tab="events">Events</button>
-                    <button class="tab" role="tab" type="button" id="tab-weekly" aria-controls="panel-weekly" aria-selected="false" tabindex="-1" data-tab="weekly">Weekly</button>
-                    <button class="tab" role="tab" type="button" id="tab-payments" aria-controls="panel-payments" aria-selected="false" tabindex="-1" data-tab="payments">Payments</button>
-                    <button class="tab" role="tab" type="button" id="tab-email" aria-controls="panel-email" aria-selected="false" tabindex="-1" data-tab="email">Email</button>
-                </div>
+            <section class="section-tight container admin-layout" aria-label="Admin tools">
+                <!-- The sidebar: each category opens like a dropdown to the panels in it (setupNav() below). -->
+                <nav class="panel admin-nav" aria-label="Admin panels">
+                    <div class="admin-group" data-group="moderation">
+                        <button class="admin-group-toggle" type="button" aria-expanded="false" aria-controls="group-moderation">
+                            <span><span aria-hidden="true">🛡️ </span>Moderation</span><span class="admin-caret" aria-hidden="true"></span>
+                        </button>
+                        <ul class="admin-group-list" id="group-moderation" hidden>
+                            <li><a href="#drawings" data-tab="drawings">Drawings</a></li>
+                            <li><a href="#users" data-tab="users">Usernames</a></li>
+                            <li><a href="#daily" data-tab="daily">Daily Games</a></li>
+                        </ul>
+                    </div>
+                    <div class="admin-group" data-group="communication">
+                        <button class="admin-group-toggle" type="button" aria-expanded="false" aria-controls="group-communication">
+                            <span><span aria-hidden="true">📣 </span>Communication</span><span class="admin-caret" aria-hidden="true"></span>
+                        </button>
+                        <ul class="admin-group-list" id="group-communication" hidden>
+                            <li><a href="#announce" data-tab="announce">Notifications</a></li>
+                            <li><a href="#events" data-tab="events">Events and banners</a></li>
+                            <li><a href="#email" data-tab="email">Email</a></li>
+                        </ul>
+                    </div>
+                    <div class="admin-group" data-group="economy">
+                        <button class="admin-group-toggle" type="button" aria-expanded="false" aria-controls="group-economy">
+                            <span><span aria-hidden="true">💰 </span>Economy</span><span class="admin-caret" aria-hidden="true"></span>
+                        </button>
+                        <ul class="admin-group-list" id="group-economy" hidden>
+                            <li><a href="#payments" data-tab="payments">Payments</a></li>
+                            <li><a href="#weekly" data-tab="weekly">Weekly prizes</a></li>
+                            <li><a href="#shop" data-tab="shop">Shop and prizes overview</a></li>
+                        </ul>
+                    </div>
+                    <div class="admin-group" data-group="site">
+                        <button class="admin-group-toggle" type="button" aria-expanded="false" aria-controls="group-site">
+                            <span><span aria-hidden="true">🔧 </span>Site</span><span class="admin-caret" aria-hidden="true"></span>
+                        </button>
+                        <ul class="admin-group-list" id="group-site" hidden>
+                            <li><a href="#stats" data-tab="stats">Sign-ups and activity</a></li>
+                            <li><a href="#health" data-tab="health">Health check</a></li>
+                            <li><a href="#log" data-tab="log">Audit log</a></li>
+                        </ul>
+                    </div>
+                </nav>
 
-                <div role="tabpanel" id="panel-drawings" aria-labelledby="tab-drawings" data-tab="drawings">
+                <div class="admin-panels">
+                <section class="admin-panel" id="panel-drawings" aria-labelledby="title-drawings" data-tab="drawings" hidden>
+                    <h2 class="admin-panel-title" id="title-drawings">Drawings</h2>
                     <div class="admin-head">
                         <p class="admin-summary" id="drawings-summary" role="status"></p>
                         <ul class="admin-key" aria-label="Card colors">
@@ -69,44 +105,52 @@
                         </ul>
                     </div>
                     <ul class="admin-drawings" id="drawings" aria-label="Draw Trusty drawings, most reported first"></ul>
-                </div>
+                </section>
 
-                <div role="tabpanel" id="panel-users" aria-labelledby="tab-users" data-tab="users" hidden>
+                <section class="admin-panel" id="panel-users" aria-labelledby="title-users" data-tab="users" hidden>
+                    <h2 class="admin-panel-title" id="title-users">Usernames</h2>
                     <div class="admin-head">
                         <p class="admin-summary" id="users-summary" role="status"></p>
                     </div>
                     <div id="users"></div>
-                </div>
+                </section>
 
-                <div role="tabpanel" id="panel-daily" aria-labelledby="tab-daily" data-tab="daily" hidden>
+                <section class="admin-panel" id="panel-daily" aria-labelledby="title-daily" data-tab="daily" hidden>
+                    <h2 class="admin-panel-title" id="title-daily">Daily Games</h2>
                     <div class="admin-head">
                         <p class="admin-summary" id="daily-summary" role="status"></p>
                     </div>
                     <ul class="admin-flagged admin-daily" id="daily" aria-label="Daily Games results that were flagged or reported, newest first"></ul>
-                </div>
+                </section>
 
-                <div role="tabpanel" id="panel-events" aria-labelledby="tab-events" data-tab="events" hidden>
+                <section class="admin-panel" id="panel-events" aria-labelledby="title-events" data-tab="events" hidden>
+                    <h2 class="admin-panel-title" id="title-events">Events and banners</h2>
                     <div class="admin-head">
                         <p class="admin-summary" id="events-summary" role="status"></p>
                         <button class="btn btn-danger btn-sm" type="button" id="event-end" hidden>End it now</button>
                     </div>
                     <form class="panel admin-event-form" id="event-form" novalidate>
-                        <h2 class="panel-title">Start an event</h2>
-                        <p class="muted">An event multiplies what the rewards you pick pay (never their daily caps, so reaching a cap takes as long as ever), from midnight Eastern on its first day to midnight after its last. Everyone sees a banner at the top of every page while it’s on or coming up. Starting one replaces any other.</p>
+                        <h3 class="panel-title">Start an event or a banner</h3>
+                        <p class="muted">An event multiplies what the rewards you pick pay (never their daily caps, so reaching a cap takes as long as ever), from midnight Eastern on its first day to midnight after its last. A banner boosts nothing: it’s just a message, like “Maintenance tonight”. Everyone sees either one at the top of every page while it’s on or coming up. Starting one replaces whichever is on, event or banner.</p>
+                        <fieldset class="field admin-choice">
+                            <legend>What it is</legend>
+                            <label class="admin-check"><input type="radio" name="event-kind" value="boost" checked> An event that boosts rewards</label>
+                            <label class="admin-check"><input type="radio" name="event-kind" value="banner"> Just a banner, no boosts</label>
+                        </fieldset>
                         <div class="field">
                             <label for="event-name">Name</label>
                             <input type="text" id="event-name" maxlength="60" required placeholder="Thanksgiving Feast">
                         </div>
                         <div class="field">
-                            <label for="event-text">Message (optional)</label>
+                            <label for="event-text" id="event-text-label">Message (optional)</label>
                             <textarea id="event-text" rows="2" maxlength="200" placeholder="Happy Thanksgiving from Trusty!"></textarea>
                         </div>
-                        <fieldset class="field admin-event-boosts">
+                        <fieldset class="field admin-event-boosts" id="event-boosts-field">
                             <legend>What it boosts</legend>
                             <div id="event-boosts"></div>
                         </fieldset>
                         <div class="admin-event-row">
-                            <div class="field">
+                            <div class="field" id="event-times-field">
                                 <label for="event-times">By</label>
                                 <select id="event-times"></select>
                             </div>
@@ -124,14 +168,15 @@
                         </div>
                         <p class="form-status" id="event-status" role="status"></p>
                     </form>
-                </div>
+                </section>
 
-                <div role="tabpanel" id="panel-weekly" aria-labelledby="tab-weekly" data-tab="weekly" hidden>
+                <section class="admin-panel" id="panel-weekly" aria-labelledby="title-weekly" data-tab="weekly" hidden>
+                    <h2 class="admin-panel-title" id="title-weekly">Weekly prizes</h2>
                     <div class="admin-head">
                         <p class="admin-summary" id="weekly-summary" role="status"></p>
                     </div>
                     <form class="panel admin-event-form" id="weekly-form" novalidate>
-                        <h2 class="panel-title">Weekly prizes</h2>
+                        <h3 class="panel-title">Weekly prizes</h3>
                         <p class="muted">When a week ends (midnight Eastern on Sunday night), the top 3 on each game’s weekly board (Flappy Trusty, Draw Trusty, Trustis and Trusty Snake) are paid these clicks, if enough people played it that week. A change counts for the week that’s on now. Flappy, Trustis and Snake scores come from the browser and could be made up, so take a fake one down below before the week ends.</p>
                         <label class="admin-check"><input type="checkbox" id="weekly-on"> Pay weekly prizes</label>
                         <div class="admin-event-row">
@@ -158,21 +203,23 @@
                         <p class="form-status" id="weekly-status" role="status"></p>
                     </form>
                     <div class="admin-weekly" id="weekly-boards"></div>
-                </div>
+                </section>
 
-                <div role="tabpanel" id="panel-payments" aria-labelledby="tab-payments" data-tab="payments" hidden>
+                <section class="admin-panel" id="panel-payments" aria-labelledby="title-payments" data-tab="payments" hidden>
+                    <h2 class="admin-panel-title" id="title-payments">Payments</h2>
                     <div class="admin-head">
                         <p class="admin-summary" id="payments-summary" role="status"></p>
                     </div>
                     <ul class="admin-flagged" id="payments" aria-label="Big HayPay payments, newest first"></ul>
-                </div>
+                </section>
 
-                <div role="tabpanel" id="panel-email" aria-labelledby="tab-email" data-tab="email" hidden>
+                <section class="admin-panel" id="panel-email" aria-labelledby="title-email" data-tab="email" hidden>
+                    <h2 class="admin-panel-title" id="title-email">Email</h2>
                     <div class="admin-head">
                         <p class="admin-summary" id="email-summary" role="status"></p>
                     </div>
                     <form class="panel admin-event-form" id="email-form" novalidate>
-                        <h2 class="panel-title">Email everyone</h2>
+                        <h3 class="panel-title">Email everyone</h3>
                         <p class="muted">Sends one email to every account with an email address that hasn’t unsubscribed, from support@trustydahorse.com through Resend (the same as password resets). Write it as plain text: a blank line starts a new paragraph. Every email ends with an unsubscribe link. Send yourself a test first: once it goes to everyone it can’t be taken back, and only one can go out every 10 minutes.</p>
                         <div class="field">
                             <label for="email-subject">Subject</label>
@@ -190,9 +237,78 @@
                         <p class="form-status" id="email-status" role="status"></p>
                     </form>
                     <section class="admin-users" aria-labelledby="email-recent-title">
-                        <h2 class="admin-subhead" id="email-recent-title">Sent lately</h2>
+                        <h3 class="admin-subhead" id="email-recent-title">Sent lately</h3>
                         <ul class="admin-flagged" id="email-recent" aria-label="Emails sent to everyone, newest first"></ul>
                     </section>
+                </section>
+
+                <section class="admin-panel" id="panel-announce" aria-labelledby="title-announce" data-tab="announce" hidden>
+                    <h2 class="admin-panel-title" id="title-announce">Notifications</h2>
+                    <form class="panel admin-event-form" id="announce-form" novalidate>
+                        <p class="muted">Leaves a message under the mail button in the header, for everyone with an account or for one player: to thank a winner, warn someone, or tell everyone something new. It shows as “From the Trusty team”, and like every notification it’s deleted after 60 days. It can’t be taken back once it’s sent, and only one can go to everyone every 10 minutes.</p>
+                        <fieldset class="field admin-choice">
+                            <legend>Who gets it</legend>
+                            <label class="admin-check"><input type="radio" name="announce-who" value="everyone" checked> Everyone</label>
+                            <label class="admin-check"><input type="radio" name="announce-who" value="player"> One player</label>
+                        </fieldset>
+                        <div class="field" id="announce-to-field" hidden>
+                            <label for="announce-to">Their username</label>
+                            <input type="text" id="announce-to" maxlength="32" autocomplete="off" spellcheck="false" placeholder="hayhound">
+                        </div>
+                        <div class="field">
+                            <label for="announce-text">Message</label>
+                            <textarea id="announce-text" rows="4" maxlength="300" required placeholder="Thanks for playing! Trusty TV pays double this weekend."></textarea>
+                            <p class="muted admin-email-count" id="announce-count" aria-live="polite"></p>
+                        </div>
+                        <div class="btn-row">
+                            <button class="btn" type="submit" id="announce-send">Send notification</button>
+                        </div>
+                        <p class="form-status" id="announce-status" role="status"></p>
+                    </form>
+                    <section class="admin-users" aria-labelledby="announce-recent-title">
+                        <h3 class="admin-subhead" id="announce-recent-title">Sent lately</h3>
+                        <p class="admin-summary" id="announce-summary" role="status"></p>
+                        <ul class="admin-flagged admin-plain" id="announce-recent" aria-label="Notifications sent from here, newest first"></ul>
+                    </section>
+                </section>
+
+                <section class="admin-panel" id="panel-shop" aria-labelledby="title-shop" data-tab="shop" hidden>
+                    <h2 class="admin-panel-title" id="title-shop">Shop and prizes overview</h2>
+                    <div class="admin-head">
+                        <p class="admin-summary" id="shop-summary" role="status"></p>
+                    </div>
+                    <div id="shop-overview"></div>
+                </section>
+
+                <section class="admin-panel" id="panel-stats" aria-labelledby="title-stats" data-tab="stats" hidden>
+                    <h2 class="admin-panel-title" id="title-stats">Sign-ups and activity</h2>
+                    <div class="admin-head">
+                        <p class="admin-summary" id="stats-summary" role="status"></p>
+                        <button class="btn btn-outline btn-sm" type="button" id="stats-refresh">Refresh</button>
+                    </div>
+                    <div id="stats"></div>
+                </section>
+
+                <section class="admin-panel" id="panel-health" aria-labelledby="title-health" data-tab="health" hidden>
+                    <h2 class="admin-panel-title" id="title-health">Health check</h2>
+                    <div class="admin-head">
+                        <p class="admin-summary" id="health-summary" role="status"></p>
+                        <button class="btn btn-outline btn-sm" type="button" id="health-refresh">Check again</button>
+                    </div>
+                    <ul class="admin-health" id="health" aria-label="What was checked"></ul>
+                </section>
+
+                <section class="admin-panel" id="panel-log" aria-labelledby="title-log" data-tab="log" hidden>
+                    <h2 class="admin-panel-title" id="title-log">Audit log</h2>
+                    <div class="admin-head">
+                        <p class="admin-summary" id="log-summary" role="status"></p>
+                        <div class="field admin-log-filter">
+                            <label for="log-by">Admin</label>
+                            <select id="log-by"><option value="">Everyone</option></select>
+                        </div>
+                    </div>
+                    <ul class="admin-flagged admin-plain" id="log" aria-label="Admin actions, newest first"></ul>
+                </section>
                 </div>
             </section>
         </div>
@@ -204,10 +320,13 @@
         import { h, fmt, toast, sessionReady, sessionExpired, loginHref, profileHref, eventChanged } from '/scripts/core/site.js';
         import { openDrawing, BOARDS, fetchWeekly } from '/scripts/games/leaderboard.js';
         import { BOARD_NAMES, describe } from '/scripts/games/daily-games.js';
-        import { BOOSTS, BOOST_KEYS, TIMES, MAX_DAYS, cleanEvent, boostLine, whenLine, isOn, daysIn } from '/scripts/rewards/events.js';
+        import { BOOSTS, BOOST_KEYS, TIMES, MAX_DAYS, cleanEvent, boostLine, whenLine, isOn, daysIn, isBannerOnly } from '/scripts/rewards/events.js';
         import { dayOf } from '/scripts/rewards/milestones.js';
         import { WEEKLY_BOARDS, PLACES, MAX_PRIZE, MAX_MIN_PLAYERS, cleanSettings, prizeLine, weekLine, dateLine } from '/scripts/games/weekly.js';
         import { TRANSFER } from '/scripts/rewards/transfer.js';
+        import { ANNOUNCE_MAX } from '/scripts/core/notifications.js';
+        import { KIND_NAMES } from '/scripts/rewards/shop.js';
+        import { onLobby } from '/scripts/core/presence.js';
 
         // Everything here comes from utils/moderation.js (?action=admin on api/leaderboard.js), which checks
         // that you're an admin on every request. Names come from other users, so they're only ever set as text.
@@ -216,11 +335,17 @@
         const states = ['loading', 'message', 'admin'];
         const show = (which) => states.forEach((s) => { $(`state-${s}`).hidden = s !== which; });
         const dateFormat = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+        const timeFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
         const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 
         function formatDate(value) {
             const date = new Date(value);
             return Number.isNaN(date.getTime()) ? '' : dateFormat.format(date);
+        }
+
+        function formatTime(value) {
+            const date = new Date(value);
+            return Number.isNaN(date.getTime()) ? '' : timeFormat.format(date);
         }
 
         function showMessage({ eyebrow, title, text, actions = [] }) {
@@ -384,14 +509,14 @@
             const groups = [];
             if (flagged.length) {
                 groups.push(h('section', { class: 'admin-users', 'aria-labelledby': 'flagged-title' },
-                    h('h2', { class: 'admin-subhead', id: 'flagged-title' }, `Check these (${fmt(flagged.length)})`),
+                    h('h3', { class: 'admin-subhead', id: 'flagged-title' }, `Check these (${fmt(flagged.length)})`),
                     h('ul', { class: 'admin-flagged' }, flagged.map((u) => h('li', null,
                         nameLink(u.name, 'admin-user-name'),
                         h('span', { class: 'admin-flags' }, 'Has ', u.flags.map((word, i) => [i ? ', ' : '', h('mark', null, word)])),
                         h('span', { class: 'admin-user-joined' }, formatDate(u.joined) && `Joined ${formatDate(u.joined)}`))))));
             }
             groups.push(h('section', { class: 'admin-users', 'aria-labelledby': 'everyone-title' },
-                h('h2', { class: 'admin-subhead', id: 'everyone-title' }, `${flagged.length ? 'Everyone else' : 'Everyone'} (${fmt(rest.length)})`),
+                h('h3', { class: 'admin-subhead', id: 'everyone-title' }, `${flagged.length ? 'Everyone else' : 'Everyone'} (${fmt(rest.length)})`),
                 h('p', { class: 'muted' }, 'Newest first. Names link to profiles.'),
                 h('ul', { class: 'admin-names' }, rest.map((u) => h('li', null, nameLink(u.name, null))))));
             $('users').replaceChildren(...groups);
@@ -489,15 +614,27 @@
         $('event-boosts').replaceChildren(...BOOST_KEYS.map((key) => h('label', { class: 'admin-check' },
             h('input', { type: 'checkbox', name: 'boost', value: key }), ` ${BOOSTS[key][0].toUpperCase()}${BOOSTS[key].slice(1)}`)));
         $('event-times').replaceChildren(...TIMES.map((n) => h('option', { value: n }, `${n}x`)));
+        // An event boosts rewards; a banner boosts nothing and is just its name and message at the top of every page.
+        const bannerOnly = () => document.querySelector('input[name="event-kind"]:checked')?.value === 'banner';
+        function showEventKind() {
+            const banner = bannerOnly();
+            $('event-boosts-field').hidden = banner;
+            $('event-times-field').hidden = banner;
+            $('event-text-label').textContent = banner ? 'Message (what the banner says after its name)' : 'Message (optional)';
+            $('event-name').placeholder = banner ? 'Maintenance tonight' : 'Thanksgiving Feast';
+            $('event-text').placeholder = banner ? 'The site might be down for a few minutes around 11pm Eastern.' : 'Happy Thanksgiving from Trusty!';
+            $('event-save').textContent = banner ? 'Put up banner' : 'Start event';
+        }
+        document.querySelectorAll('input[name="event-kind"]').forEach((radio) => radio.addEventListener('change', showEventKind));
         $('event-from').value = dayOf();
         $('event-to').value = plusDays(dayOf(), 2);
 
         function summarizeEvent() {
             const today = dayOf();
             const e = currentEvent;
-            $('events-summary').textContent = e
-                ? `${isOn(e, today) ? 'On now' : 'Coming up'}: “${e.name}”, ${boostLine(e)}, ${whenLine(e, today)}.`
-                : 'No event on or coming up. Rewards pay their usual amounts.';
+            $('events-summary').textContent = !e ? 'No event or banner on or coming up. Rewards pay their usual amounts.'
+                : isBannerOnly(e) ? `${isOn(e, today) ? 'On now' : 'Coming up'}: the banner “${e.name}”, ${whenLine(e, today)}. Rewards pay their usual amounts.`
+                : `${isOn(e, today) ? 'On now' : 'Coming up'}: “${e.name}”, ${boostLine(e)}, ${whenLine(e, today)}.`;
             $('event-end').hidden = !e;
         }
 
@@ -533,14 +670,14 @@
             const event = {
                 name: $('event-name').value,
                 text: $('event-text').value,
-                boosts: [...document.querySelectorAll('#event-boosts input:checked')].map((box) => box.value),
-                times: Number($('event-times').value),
+                boosts: bannerOnly() ? [] : [...document.querySelectorAll('#event-boosts input:checked')].map((box) => box.value),
+                times: bannerOnly() ? 1 : Number($('event-times').value),
                 from: $('event-from').value,
                 to: $('event-to').value,
             };
             status.dataset.tone = 'error';
-            if (!event.name.trim()) { status.textContent = 'Give the event a name.'; return; }
-            if (!event.boosts.length) { status.textContent = 'Pick at least one thing for it to boost.'; return; }
+            if (!event.name.trim()) { status.textContent = bannerOnly() ? 'Give the banner a name (it’s the bold part).' : 'Give the event a name.'; return; }
+            if (!bannerOnly() && !event.boosts.length) { status.textContent = 'Pick at least one thing for it to boost, or make it just a banner.'; return; }
             if (!event.from || !event.to || event.to < event.from) { status.textContent = 'The last day can’t be before the first.'; return; }
             if (daysIn(event.from, event.to) > MAX_DAYS) { status.textContent = `An event can run ${MAX_DAYS} days at most.`; return; }
             if (event.to < dayOf()) { status.textContent = 'That event would already be over.'; return; }
@@ -556,7 +693,7 @@
                 eventChanged(currentEvent);
                 summarizeEvent();
                 status.dataset.tone = 'success';
-                status.textContent = 'Event saved. Other visitors see it within a minute.';
+                status.textContent = `${isBannerOnly(currentEvent) ? 'Banner' : 'Event'} saved. Other visitors see it within a minute.`;
             } catch (error) {
                 status.dataset.tone = 'error';
                 status.textContent = error.message;
@@ -566,16 +703,17 @@
         });
 
         $('event-end').addEventListener('click', async () => {
-            if (!currentEvent || !confirm(`End “${currentEvent.name}” now? Rewards go back to their usual amounts.`)) return;
+            if (!currentEvent || !confirm(isBannerOnly(currentEvent) ? `Take the banner “${currentEvent.name}” down now?` : `End “${currentEvent.name}” now? Rewards go back to their usual amounts.`)) return;
             $('event-end').disabled = true;
             try {
                 const { res, denied } = await eventRequest({ do: 'end' });
                 if (denied) return;
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const banner = isBannerOnly(currentEvent);
                 currentEvent = null;
                 eventChanged(null);
                 summarizeEvent();
-                toast('Event ended.', 'success');
+                toast(banner ? 'Banner taken down.' : 'Event ended.', 'success');
             } catch {
                 toast('Couldn’t end the event. Try again?', 'error');
             } finally {
@@ -623,7 +761,7 @@
                 : last.winners.length ? `Last week (${weekLine(last.week)}) paid ${last.winners.map((w) => `${w.name} ${fmt(w.prize)}`).join(', ')}.`
                 : `Last week (${weekLine(last.week)}) paid nobody (${plural(last.players, 'player')}${last.on === false ? ', prizes off' : ''}).`;
             return h('section', { class: 'admin-users', 'aria-labelledby': `weekly-title-${game}` },
-                h('h2', { class: 'admin-subhead', id: `weekly-title-${game}` }, `${BOARDS[game].label} (${plural(board.players, 'player')})`),
+                h('h3', { class: 'admin-subhead', id: `weekly-title-${game}` }, `${BOARDS[game].label} (${plural(board.players, 'player')})`),
                 lastText ? h('p', { class: 'muted' }, lastText) : null,
                 board.entries.length
                     ? h('ul', { class: 'admin-flagged' }, board.entries.map((entry, i) => weeklyItem(game, entry, i + 1)))
@@ -822,11 +960,285 @@
         $('email-test').addEventListener('click', () => sendEmail('test'));
         $('email-form').addEventListener('submit', (e) => { e.preventDefault(); sendEmail('send'); });
 
-        /* ---------- Tabs ---------- */
+        /* ---------- Notifications ---------- */
 
-        const tabs = [...document.querySelectorAll('[role="tab"]')];
-        const panels = Object.fromEntries([...document.querySelectorAll('[role="tabpanel"]')].map((p) => [p.dataset.tab, p]));
-        const loaders = { drawings: loadDrawings, users: loadUsers, daily: loadDaily, events: loadEvents, weekly: loadWeekly, payments: loadPayments, email: loadEmail };
+        // A message under everyone's mail button, or one player's (utils/announce.js). It's sent as plain text and
+        // the header only ever shows it as text.
+        const announceWho = () => document.querySelector('input[name="announce-who"]:checked')?.value || 'everyone';
+
+        function countAnnounce() {
+            $('announce-count').textContent = `${fmt($('announce-text').value.length)} / ${fmt(ANNOUNCE_MAX)} characters`;
+        }
+        $('announce-text').maxLength = ANNOUNCE_MAX;
+        $('announce-text').addEventListener('input', countAnnounce);
+        countAnnounce();
+        document.querySelectorAll('input[name="announce-who"]').forEach((radio) => radio.addEventListener('change', () => {
+            $('announce-to-field').hidden = announceWho() !== 'player';
+            $('announce-send').textContent = announceWho() === 'player' ? 'Send to them' : 'Send to everyone';
+        }));
+        $('announce-send').textContent = 'Send to everyone';
+
+        const logItem = (e) => h('li', null,
+            h('span', { class: 'admin-user-name' }, e.label || e.action),
+            e.detail ? h('span', { class: 'admin-log-detail' }, e.detail) : null,
+            h('span', { class: 'admin-flags' }, e.by ? `by ${e.by}` : ''),
+            h('span', { class: 'admin-user-joined' }, formatTime(e.at)));
+
+        async function loadAnnounce() {
+            const summary = $('announce-summary');
+            summary.textContent = 'Loading…';
+            try {
+                const { res, data, denied } = await request('&view=announce');
+                if (denied) return;
+                if (!res.ok || !Array.isArray(data.recent)) throw new Error(`HTTP ${res.status}`);
+                summary.textContent = data.recent.length ? '' : 'Nothing sent from here yet.';
+                $('announce-recent').replaceChildren(...data.recent.map(logItem));
+            } catch {
+                loaded.delete('announce');
+                $('announce-recent').replaceChildren();
+                summary.replaceChildren('Couldn’t load what was sent. ', retryButton('announce'));
+            }
+        }
+
+        $('announce-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const status = $('announce-status');
+            const who = announceWho();
+            const to = who === 'player' ? $('announce-to').value.trim() : 'everyone';
+            const text = $('announce-text').value.trim();
+            status.dataset.tone = 'error';
+            if (!to) { status.textContent = 'Type the username of the player it’s for.'; return; }
+            if (!text) { status.textContent = 'Write a message.'; return; }
+            if (text.length > ANNOUNCE_MAX) { status.textContent = `Keep it to ${fmt(ANNOUNCE_MAX)} characters.`; return; }
+            if (!confirm(who === 'player' ? `Send this to ${to}? It can’t be taken back.` : 'Send this to everyone with an account? It can’t be taken back.')) return;
+            $('announce-send').disabled = true;
+            delete status.dataset.tone;
+            status.textContent = 'Sending…';
+            try {
+                const { res, data, denied } = await request('', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'announce', to, text }),
+                });
+                if (denied) return;
+                if (!res.ok) throw new Error(data.error || 'Couldn’t send it.');
+                status.dataset.tone = 'success';
+                status.textContent = data.to ? `Sent to ${data.to}.` : `Sent to ${plural(Number(data.sent) || 0, 'account')}.`;
+                $('announce-text').value = '';
+                countAnnounce();
+                loadAnnounce();
+            } catch (error) {
+                status.dataset.tone = 'error';
+                status.textContent = error.message;
+            } finally {
+                $('announce-send').disabled = false;
+            }
+        });
+
+        /* ---------- Shop and prizes overview ---------- */
+
+        // What the Item Shop sells most and what the weekly boards paid (utils/admin-site.js). Read-only.
+        function itemTable(caption, items, { price = true } = {}) {
+            if (!items.length) return h('p', { class: 'muted' }, 'None yet.');
+            return h('div', { class: 'admin-table-wrap' }, h('table', { class: 'admin-table' },
+                h('caption', { class: 'sr-only' }, caption),
+                h('thead', null, h('tr', null,
+                    h('th', { scope: 'col' }, 'Item'),
+                    h('th', { scope: 'col' }, 'Kind'),
+                    price ? h('th', { scope: 'col', class: 'num' }, 'Price') : null,
+                    h('th', { scope: 'col', class: 'num' }, 'Owners'))),
+                h('tbody', null, items.map((item) => h('tr', null,
+                    h('th', { scope: 'row' }, item.name),
+                    h('td', null, KIND_NAMES[item.kind] || item.kind),
+                    price ? h('td', { class: 'num' }, fmt(item.price)) : null,
+                    h('td', { class: 'num' }, fmt(item.n)))))));
+        }
+
+        function payoutItem(p) {
+            const label = BOARDS[p.game]?.label || p.game;
+            return h('li', null,
+                h('span', { class: 'admin-user-name' }, `${label}, ${weekLine(p.week)}`),
+                h('span', null, p.winners.length
+                    ? p.winners.map((w) => `${w.place}. ${w.name} ${fmt(w.prize)}`).join(' · ')
+                    : 'Paid nobody'),
+                h('span', { class: 'admin-flags' }, `${plural(Number(p.players) || 0, 'player')}${p.done ? '' : ', still paying'}`));
+        }
+
+        async function loadShop() {
+            const summary = $('shop-summary');
+            summary.textContent = 'Adding up the shop…';
+            try {
+                const { res, data, denied } = await request('&view=shop');
+                if (denied) return;
+                if (!res.ok || !data.spent || !Array.isArray(data.bought)) throw new Error(`HTTP ${res.status}`);
+                const { spent } = data;
+                summary.textContent = spent.total
+                    ? `${plural(spent.buyers, 'player')} ${spent.buyers === 1 ? 'has' : 'have'} spent ${fmt(spent.total)} clicks in the Item Shop, ${fmt(spent.today)} of them today.`
+                    : 'Nobody has bought anything in the Item Shop yet.';
+                $('shop-overview').replaceChildren(
+                    h('section', { class: 'admin-users', 'aria-labelledby': 'shop-bought-title' },
+                        h('h3', { class: 'admin-subhead', id: 'shop-bought-title' }, 'Bought most'),
+                        itemTable('Item Shop items, most owned first', data.bought)),
+                    h('section', { class: 'admin-users', 'aria-labelledby': 'shop-earned-title' },
+                        h('h3', { class: 'admin-subhead', id: 'shop-earned-title' }, 'Earned items claimed'),
+                        itemTable('Earned items, most claimed first', data.earned || [], { price: false })),
+                    h('section', { class: 'admin-users', 'aria-labelledby': 'shop-weekly-title' },
+                        h('h3', { class: 'admin-subhead', id: 'shop-weekly-title' }, 'What the weekly boards paid'),
+                        data.payouts?.length
+                            ? h('ul', { class: 'admin-flagged admin-plain' }, data.payouts.map(payoutItem))
+                            : h('p', { class: 'muted' }, 'No week has finished yet.')));
+            } catch {
+                loaded.delete('shop');
+                $('shop-overview').replaceChildren();
+                summary.replaceChildren('Couldn’t load the overview. ', retryButton('shop'));
+            }
+        }
+
+        /* ---------- Sign-ups and activity ---------- */
+
+        // Accounts and sign-ups from the users db, today's activity from click_game (utils/admin-site.js), and who's
+        // on the site right now from the lobby (scripts/core/presence.js), which this page is already connected to.
+        const ACTIVE = [
+            ['clickers', 'clicked Trusty'],
+            ['bonus', 'collected the daily bonus'],
+            ['watchers', 'watched Trusty TV or listened to the radio'],
+            ['gamers', 'scored in Flappy, Trustis or Snake'],
+            ['golden', 'caught a Golden Trusty'],
+            ['posts', 'Daily Games posts in the last 24 hours'],
+        ];
+        let live = null;
+
+        const stat = (n, text) => h('div', { class: 'admin-stat' }, h('dt', null, text), h('dd', null, n === null ? '…' : fmt(n)));
+
+        function liveLine() {
+            return live
+                ? `Right now: ${plural(live.here, 'person')} on the site, ${fmt(live.casino)} at the Casino.`
+                : 'Live counts show up once the online games are set up.';
+        }
+
+        async function loadStats() {
+            const summary = $('stats-summary');
+            summary.textContent = 'Counting…';
+            try {
+                const { res, data, denied } = await request('&view=stats');
+                if (denied) return;
+                if (!res.ok || !data.accounts || !Array.isArray(data.days)) throw new Error(`HTTP ${res.status}`);
+                const a = data.accounts;
+                summary.textContent = `${plural(a.total, 'account')}; ${fmt(a.today)} new today, ${fmt(a.week)} this week and ${fmt(a.month)} in the last ${data.days.length} days.`;
+                const most = Math.max(1, ...data.days.map((d) => d.n));
+                $('stats').replaceChildren(
+                    h('p', { class: 'admin-live', id: 'stats-live', 'aria-live': 'polite' }, liveLine()),
+                    h('section', { class: 'admin-users', 'aria-labelledby': 'stats-totals-title' },
+                        h('h3', { class: 'admin-subhead', id: 'stats-totals-title' }, 'Accounts'),
+                        h('dl', { class: 'admin-stats' },
+                            stat(a.total, 'Accounts'),
+                            stat(a.players, 'Have clicked Trusty at least once'),
+                            stat(a.today, 'New today'),
+                            stat(a.week, 'New in 7 days'))),
+                    h('section', { class: 'admin-users', 'aria-labelledby': 'stats-active-title' },
+                        h('h3', { class: 'admin-subhead', id: 'stats-active-title' }, 'Today (Eastern)'),
+                        h('dl', { class: 'admin-stats' }, ACTIVE.map(([key, text]) => stat(Number(data.active?.[key]) || 0, key === 'posts' ? text : `Players who ${text}`)))),
+                    h('section', { class: 'admin-users', 'aria-labelledby': 'stats-days-title' },
+                        h('h3', { class: 'admin-subhead', id: 'stats-days-title' }, 'Sign-ups a day'),
+                        h('div', { class: 'admin-table-wrap' }, h('table', { class: 'admin-table admin-days' },
+                            h('caption', { class: 'sr-only' }, 'New accounts each day, newest first'),
+                            h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Day'), h('th', { scope: 'col', class: 'num' }, 'New accounts'))),
+                            h('tbody', null, data.days.map((d) => h('tr', null,
+                                h('th', { scope: 'row' }, formatDate(`${d.day}T12:00:00`)),
+                                h('td', { class: 'num' },
+                                    h('span', { class: 'admin-bar', 'aria-hidden': 'true', style: `--w: ${(d.n / most).toFixed(3)}` }),
+                                    fmt(d.n)))))))));
+            } catch {
+                loaded.delete('stats');
+                $('stats').replaceChildren();
+                summary.replaceChildren('Couldn’t count. ', retryButton('stats'));
+            }
+        }
+
+        onLobby((state) => {
+            live = { here: Number(state.here) || 0, casino: Number(state.casino) || 0 };
+            const line = $('stats-live');
+            if (line) line.textContent = liveLine();
+        });
+        $('stats-refresh').addEventListener('click', () => load('stats'));
+
+        /* ---------- Health check ---------- */
+
+        async function loadHealth() {
+            const summary = $('health-summary');
+            summary.textContent = 'Checking…';
+            $('health-refresh').disabled = true;
+            try {
+                const { res, data, denied } = await request('&view=health');
+                if (denied) return;
+                if (!res.ok || !Array.isArray(data.checks)) throw new Error(`HTTP ${res.status}`);
+                const bad = data.checks.filter((c) => !c.ok);
+                summary.textContent = bad.length
+                    ? `${plural(bad.length, 'thing')} to look at: ${bad.map((c) => c.label).join(', ')}.`
+                    : 'Everything looks fine.';
+                $('health').replaceChildren(...data.checks.map((c) => h('li', { dataset: { ok: c.ok ? 'yes' : 'no' } },
+                    h('span', { class: 'admin-health-mark', 'aria-hidden': 'true' }, c.ok ? '✅' : '⚠️'),
+                    h('span', { class: 'admin-user-name' }, c.label),
+                    h('span', { class: 'admin-health-state' }, c.ok ? 'OK' : 'Problem'),
+                    h('span', { class: 'admin-log-detail' }, c.detail || ''),
+                    h('span', { class: 'admin-user-joined' }, Number.isFinite(c.ms) ? `${fmt(c.ms)} ms` : ''))));
+            } catch {
+                loaded.delete('health');
+                $('health').replaceChildren();
+                summary.replaceChildren('Couldn’t run the checks: the API itself might be down. ', retryButton('health'));
+            } finally {
+                $('health-refresh').disabled = false;
+            }
+        }
+        $('health-refresh').addEventListener('click', () => load('health'));
+
+        /* ---------- Audit log ---------- */
+
+        // Every change an admin made (utils/admin-log.js), newest first.
+        let logEntries = [];
+
+        function showLog() {
+            const by = $('log-by').value;
+            const shown = by ? logEntries.filter((e) => e.by === by) : logEntries;
+            $('log-summary').textContent = logEntries.length
+                ? `${plural(shown.length, 'action')}${by ? ` by ${by}` : ''}, newest first.`
+                : 'No admin has changed anything since the log started.';
+            $('log').replaceChildren(...shown.map(logItem));
+        }
+
+        async function loadLog() {
+            const summary = $('log-summary');
+            summary.textContent = 'Loading the log…';
+            try {
+                const { res, data, denied } = await request('&view=log');
+                if (denied) return;
+                if (!res.ok || !Array.isArray(data.log)) throw new Error(`HTTP ${res.status}`);
+                logEntries = data.log;
+                const admins = [...new Set(logEntries.map((e) => e.by).filter(Boolean))].sort();
+                const picked = $('log-by').value;
+                $('log-by').replaceChildren(h('option', { value: '' }, 'Everyone'), ...admins.map((name) => h('option', { value: name }, name)));
+                $('log-by').value = admins.includes(picked) ? picked : '';
+                showLog();
+            } catch {
+                loaded.delete('log');
+                $('log').replaceChildren();
+                summary.replaceChildren('Couldn’t load the log. ', retryButton('log'));
+            }
+        }
+        $('log-by').addEventListener('change', showLog);
+
+        /* ---------- The sidebar ---------- */
+
+        // Four drawers (Moderation, Communication, Economy, Site), each opening like a dropdown to its panels. The
+        // panel showing is in the address (#key), and its drawer is opened for it.
+        const links = [...document.querySelectorAll('.admin-nav a[data-tab]')];
+        const panels = Object.fromEntries([...document.querySelectorAll('.admin-panel')].map((p) => [p.dataset.tab, p]));
+        const loaders = {
+            drawings: loadDrawings, users: loadUsers, daily: loadDaily,
+            announce: loadAnnounce, events: loadEvents, email: loadEmail,
+            payments: loadPayments, weekly: loadWeekly, shop: loadShop,
+            stats: loadStats, health: loadHealth, log: loadLog,
+        };
         const loaded = new Set();
 
         function load(key) {
@@ -834,32 +1246,42 @@
             loaders[key]();
         }
 
+        function openGroup(group, open) {
+            const toggle = group.querySelector('.admin-group-toggle');
+            toggle.setAttribute('aria-expanded', String(open));
+            $(toggle.getAttribute('aria-controls')).hidden = !open;
+        }
+
         function select(key, { focus = false, updateHash = true } = {}) {
             if (!panels[key]) key = 'drawings';
-            for (const tab of tabs) {
-                const on = tab.dataset.tab === key;
-                tab.setAttribute('aria-selected', String(on));
-                tab.tabIndex = on ? 0 : -1;
-                if (on && focus) tab.focus();
+            for (const link of links) {
+                const on = link.dataset.tab === key;
+                if (on) {
+                    link.setAttribute('aria-current', 'page');
+                    openGroup(link.closest('.admin-group'), true);
+                } else {
+                    link.removeAttribute('aria-current');
+                }
             }
             for (const [k, panel] of Object.entries(panels)) panel.hidden = k !== key;
             if (updateHash) history.replaceState(null, '', key === 'drawings' ? location.pathname : `#${key}`);
+            if (focus) panels[key].querySelector('.admin-panel-title').focus({ preventScroll: true });
             if (!loaded.has(key)) load(key);
         }
 
-        tabs.forEach((tab, i) => {
-            tab.addEventListener('click', () => select(tab.dataset.tab));
-            tab.addEventListener('keydown', (e) => {
-                const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-                if (e.key === 'Home' || e.key === 'End') {
-                    e.preventDefault();
-                    select(tabs[e.key === 'Home' ? 0 : tabs.length - 1].dataset.tab, { focus: true });
-                } else if (dir) {
-                    e.preventDefault();
-                    select(tabs[(i + dir + tabs.length) % tabs.length].dataset.tab, { focus: true });
-                }
-            });
+        document.querySelectorAll('.admin-group').forEach((group) => {
+            const toggle = group.querySelector('.admin-group-toggle');
+            toggle.addEventListener('click', () => openGroup(group, toggle.getAttribute('aria-expanded') !== 'true'));
         });
+        links.forEach((link) => link.addEventListener('click', (e) => {
+            // Plain clicks switch panels in place; a middle click or Ctrl/Cmd click still opens a new tab.
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            select(link.dataset.tab, { focus: true });
+            // On phones the panels are under the sidebar, so bring the one just picked onto the screen.
+            if (matchMedia('(max-width: 899px)').matches) panels[link.dataset.tab]?.scrollIntoView({ block: 'start' });
+        }));
+        document.querySelectorAll('.admin-panel-title').forEach((title) => { title.tabIndex = -1; });
 
         /* ---------- Start ---------- */
 

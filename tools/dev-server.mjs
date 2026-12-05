@@ -34,12 +34,12 @@ import { isHouse } from '../utils/house.js';
 import { GAME_KEYS, POST_REWARD, parseShare, puzzleOn, rankOf, flagsFor } from '../scripts/games/daily-games.js';
 import { puzzleWord } from '../scripts/games/trustle.js';
 import { ITEMS, cleanOrder, equippedOf, nameStyleOf, ownedSet, isFree, goalsOf, unlocked, needText, earnedOf } from '../scripts/rewards/shop.js';
-import { cleanEvent, boostFor } from '../scripts/rewards/events.js';
+import { cleanEvent, boostFor, isBannerOnly } from '../scripts/rewards/events.js';
 import { QUEST_REWARD, ALL_BONUS, factsOf, paidToday, questStatus, toClaim } from '../scripts/rewards/quests.js';
 import { GOLDEN, TOKEN, decide as goldenDecide, prize as goldenPrize } from '../scripts/rewards/golden.js';
 import { WEEKLY_BOARDS, DEFAULT_SETTINGS as WEEKLY_DEFAULTS, cleanSettings as cleanWeekly, weekOf, weekBefore, weekEnds, winnersOf } from '../scripts/games/weekly.js';
 import { TRANSFER, cleanTransfer, sendableAt, sendLeft } from '../scripts/rewards/transfer.js';
-import { NOTES } from '../scripts/core/notifications.js';
+import { NOTES, ANNOUNCE_MAX } from '../scripts/core/notifications.js';
 import { randomBytes } from 'node:crypto';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -267,10 +267,16 @@ function eventApi(req, body) {
     return [200, { event: event && event.to >= dayOf() ? event : null }];
   }
   if (!loggedIn(req)) return [401, { error: 'Authentication required' }];
-  if (body && body.do === 'end') { savedEvent = null; return [200, { event: null }]; }
+  if (body && body.do === 'end') {
+    if (savedEvent) logAdmin('event.end', 'Ended the event or banner', `“${savedEvent.name}”`);
+    savedEvent = null;
+    return [200, { event: null }];
+  }
   const event = cleanEvent(body);
   if (!event) return [400, { error: 'That’s not an event.' }];
   savedEvent = event;
+  if (isBannerOnly(event)) logAdmin('banner.start', 'Put up a banner', `“${event.name}”, ${event.from} to ${event.to}`);
+  else logAdmin('event.start', 'Started an event', `“${event.name}”, ${event.from} to ${event.to}`);
   return [200, { event }];
 }
 
@@ -462,6 +468,68 @@ function gameReward(req, game, body) {
 
 const adminEmails = []; // the admin panel's Email tab
 
+// The admin panel's audit log (utils/admin-log.js), forgotten on restart: what admins did here.
+const adminLog = [];
+function logAdmin(action, label, detail = '') {
+  adminLog.push({ by: 'carson', action, label, detail, at: new Date().toISOString() });
+}
+
+// The admin panel's Site and Economy overviews (utils/admin-site.js), made up from the pretend accounts.
+function adminStats() {
+  const days = Array.from({ length: 30 }, (_, i) => ({ day: dayOf(Date.now() - i * 864e5), n: (i * 7 + 3) % 5 }));
+  const sum = (n) => days.slice(0, n).reduce((all, d) => all + d.n, 0);
+  return {
+    today: dayOf(),
+    accounts: { total: NAMES.length + 40, players: NAMES.length, today: sum(1), week: sum(7), month: sum(30) },
+    days,
+    active: { clickers: 7, bonus: 6, watchers: 3, gamers: 4, golden: 2, posts: dailyScores.length },
+  };
+}
+function adminHealth() {
+  const check = (key, label, ok, detail, ms) => ({ key, label, ok, detail, ms });
+  return {
+    at: new Date().toISOString(),
+    checks: [
+      check('db', 'Game database', true, 'Pretend (tools/dev-server.mjs)', 1),
+      check('users', 'Accounts database', true, 'Pretend (tools/dev-server.mjs)', 1),
+      check('settings', 'Settings', false, 'Missing: GEMINI_API_KEY (TrustyGPT), RESEND_API_KEY (emails) (this is the dev server)', 0),
+      check('rooms', 'Room server (Cloudflare)', true, 'The dev server runs the rooms itself (tools/local-rooms.mjs)', 2),
+      check('event', 'Events and boosts', true, savedEvent ? `Read fine; “${savedEvent.name}”` : 'Read fine; nothing on or coming up', 0),
+      check('gemini', 'TrustyGPT use', true, '0 messages from 0 visitors in the last 10 minutes', 1),
+    ],
+  };
+}
+function adminShop() {
+  const priced = ITEMS.filter((item) => item.price > 0);
+  const earned = ITEMS.filter((item) => item.price === 0 && item.needs);
+  const row = (item, i) => ({ id: item.id, name: item.name, kind: item.kind, price: item.price, n: Math.max(1, 9 - i) });
+  const last = weekBefore(weekOf());
+  return {
+    spent: { total: 184500, buyers: 7, today: 2500 },
+    bought: priced.slice(0, 12).map(row),
+    earned: earned.slice(0, 6).map(row),
+    payouts: ['flappy', 'draw', 'trustis', 'snake'].map((game, i) => ({
+      game, week: last, players: 8 - i, done: true,
+      winners: i === 3 ? [] : NAMES.slice(i, i + 3).map((name, j) => ({ name, place: j + 1, prize: weeklySettings.prizes[j] })),
+    })),
+  };
+}
+function adminAnnounce(body) {
+  const text = typeof body?.text === 'string' ? body.text.trim() : '';
+  if (!text || text.length > ANNOUNCE_MAX) return [400, { error: `Write a message of up to ${ANNOUNCE_MAX} characters.` }];
+  if (typeof body.to !== 'string' || !body.to.trim()) return [400, { error: 'Say who it’s for.' }];
+  if (body.to === 'everyone') {
+    for (const name of NAMES) leaveNote(name, { kind: 'announce', text });
+    logAdmin('announce.everyone', 'Sent a notification to everyone', `To ${NAMES.length} accounts: “${text}”`);
+    return [200, { ok: true, sent: NAMES.length }];
+  }
+  const name = NAMES.find((n) => n.toLowerCase() === body.to.trim().toLowerCase());
+  if (!name) return [404, { error: `Nobody is called ${body.to.trim()}.` }];
+  leaveNote(name, { kind: 'announce', text });
+  logAdmin('announce.player', 'Sent a notification to a player', `To ${name}: “${text}”`);
+  return [200, { ok: true, sent: 1, to: name }];
+}
+
 async function api(req, url, body) {
   const p = url.pathname;
   const action = url.searchParams.get('action');
@@ -640,12 +708,19 @@ async function api(req, url, body) {
       if (view === 'users') return [200, { users: NAMES.map((username, i) => ({ username, createdAt: new Date(Date.now() - i * 864e5).toISOString(), flags: [] })) }];
       // The Email tab (utils/admin-email.js): nothing is really sent, it's just written down here.
       if (view === 'email') return [200, { recipients: NAMES.length, unsubscribed: 1, recent: adminEmails.slice(-10).reverse() }];
+      if (view === 'announce') return [200, { max: ANNOUNCE_MAX, recent: adminLog.filter((e) => e.action.startsWith('announce.')).reverse().slice(0, 15) }];
+      if (view === 'log') return [200, { log: [...adminLog].reverse() }];
+      if (view === 'stats') return [200, adminStats()];
+      if (view === 'health') return [200, adminHealth()];
+      if (view === 'shop') return [200, adminShop()];
+      if (req.method === 'POST' && body?.kind === 'announce') return adminAnnounce(body);
       if (req.method === 'POST' && body?.kind === 'email') {
         if (typeof body.subject !== 'string' || !body.subject.trim() || typeof body.message !== 'string' || !body.message.trim()) {
           return [400, { error: 'Write a subject (up to 120 characters) and a message (up to 5000).' }];
         }
         if (body.do === 'test') return [200, { ok: true, to: 'you@example.com' }];
         adminEmails.push({ subject: body.subject.trim(), by: 'carson', at: new Date().toISOString(), recipients: NAMES.length, sent: NAMES.length, failed: 0, status: 'sent' });
+        logAdmin('email.send', 'Emailed everyone', `“${body.subject.trim()}”: ${NAMES.length} of ${NAMES.length} sent`);
         return [200, { ok: true, recipients: NAMES.length, sent: NAMES.length, failed: 0, stopped: null }];
       }
       return [200, { drawings: [] }];

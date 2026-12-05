@@ -6,6 +6,8 @@
 //   { kind: 'weekly', game, week, place, prize } you won a place on a weekly board (utils/weekly.js)
 //   { kind: 'passed', game, by, rank }         someone passed you on a board's top 10: `rank` is where you are now,
 //                                              past BOARD_TOP when it knocked you off the board
+//   { kind: 'announce', text }                 a message from the admins, to everyone or just you (the admin
+//                                              panel's Notifications, utils/announce.js): plain text they wrote
 // plus `id`, `at` (ISO time) and `read`.
 
 export const NOTES = Object.freeze({
@@ -24,7 +26,10 @@ export const BOARD_LABELS = Object.freeze({
   snake: 'Trusty Snake',
 });
 
-const KINDS = new Set(['payment', 'weekly', 'passed']);
+// The longest message an admin can send as a notification (utils/announce.js and the admin panel).
+export const ANNOUNCE_MAX = 300;
+
+const KINDS = new Set(['payment', 'weekly', 'passed', 'announce']);
 
 /**
  * The players a new best of `score` by `userId` passes on a board, from that board's top BOARD_TOP as it was just
@@ -62,6 +67,10 @@ export function cleanNote(raw) {
     at: typeof raw.at === 'string' && !Number.isNaN(Date.parse(raw.at)) ? raw.at : null,
     read: raw.read === true,
   };
+  if (raw.kind === 'announce') {
+    if (typeof raw.text !== 'string' || !raw.text.trim()) return null;
+    return { ...base, text: raw.text.slice(0, ANNOUNCE_MAX) };
+  }
   if (raw.kind === 'payment') {
     if (!isName(raw.from) || !isCount(raw.amount)) return null;
     return { ...base, from: raw.from, amount: raw.amount, note: typeof raw.note === 'string' ? raw.note.slice(0, 200) : '' };
@@ -82,9 +91,10 @@ export const ordinal = (n) => {
 };
 
 /**
- * Where a notification's link goes.
+ * Where a notification's link goes (null for one that's just a message: an announcement).
  */
 export function noteHref(note) {
+  if (note.kind === 'announce') return null;
   if (note.kind === 'payment') return '/pages/profile.html#haypay';
   if (note.kind === 'weekly') return '/pages/leaderboard.html#weekly';
   return `/pages/leaderboard.html#${note.game}`;

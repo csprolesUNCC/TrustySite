@@ -1,5 +1,6 @@
 import { connectToDatabase } from './db.js';
 import { authenticateUser, isAdmin } from './auth.js';
+import { logAdmin } from './admin-log.js';
 import { cleanText } from './text.js';
 import { currentAccount } from './rename.js';
 
@@ -68,6 +69,7 @@ async function postUpdate(req, res) {
     const db = await connectToDatabase();
     await db.collection('updates').insertOne({ ...update, by: user.username, savedAt: new Date() });
     console.log(`Admin ${user.username}: posted the Latest Update`);
+    await logAdmin(user, 'update.post', update.headline || update.text.slice(0, 120));
     return res.status(200).json(update);
 }
 
