@@ -291,8 +291,8 @@ const NAV = [
     { href: '/pages/games/trustis.html', label: 'Trustis' },
     { href: '/pages/games/draw.html', label: 'Draw Trusty' },
     { href: '/pages/games/snake.html', label: 'Trusty Snake' },
-    { href: '/pages/daily.html', label: 'Daily Games' },
   ] },
+  { href: '/pages/daily.html', label: 'Daily' },
   { href: '/pages/casino.html', label: 'Casino', items: [
     { href: '/pages/games/casino.html', label: 'Trusty Blackjack' },
     { href: '/pages/games/craps.html', label: 'Trusty Craps' },
@@ -890,7 +890,7 @@ class TrustyFooter extends HTMLElement {
             h('img', { class: 'brand-mark ink', src: FACE, alt: '', width: 40, height: 40 }),
             h('span', { class: 'brand-name' }, 'Trusty ', h('small', null, 'da'), ' Horse')),
           h('p', null, 'Comics, games, and a state of the art AI horse. Drawn in the margins since 8th grade math.')),
-        col('Explore', [['Comics', '/pages/comics.html'], ['Games', '/pages/games.html'], ['The Casino', '/pages/casino.html'], ['Trusty Media', '/pages/media.html'], ['Trusty Tools', '/pages/tools.html']]),
+        col('Explore', [['Comics', '/pages/comics.html'], ['Games', '/pages/games.html'], ['Daily Games', '/pages/daily.html'], ['The Casino', '/pages/casino.html'], ['Trusty Media', '/pages/media.html'], ['Trusty Tools', '/pages/tools.html']]),
         col('More', [['Leaderboards', '/pages/leaderboard.html'], ['Item Shop', SHOP_PAGE], ['About Trusty', '/pages/about.html'], ['Credits', '/pages/credits.html']])),
       h('div', { class: 'container footer-bottom' },
         h('p', null, `© ${new Date().getFullYear()} Trusty Comics`, here),

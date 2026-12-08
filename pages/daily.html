@@ -46,22 +46,10 @@
         <header class="page-head container">
             <p class="eyebrow">Every day, all in one place</p>
             <h1>Daily Games</h1>
-            <p class="lead">Play today’s Trustle, then bring your Wordle, Connections, Krillion, RNGdle and Minute Cryptic results here and see how everyone did.</p>
+            <p class="lead">Post your Wordle, Connections, Krillion, RNGdle and Minute Cryptic results, and see how everyone did at those and today’s Trustle.</p>
         </header>
 
-        <section class="section-tight container daily-top" aria-label="Today">
-            <article class="card daily-headliner">
-                <div class="card-media"><img src="/images/thumbnails/trustle.webp" alt="" width="800" height="600" fetchpriority="high" decoding="async"></div>
-                <div class="card-body">
-                    <ul class="tags"><li class="tag tag-gold">Headliner</li><li class="tag tag-green">Daily</li></ul>
-                    <h2 class="daily-headliner-title"><span id="trustle-number">Trustle</span></h2>
-                    <p>Guess Trusty’s word of the day in six tries. <span data-auth-show="in">Your game goes on the board below by itself.</span><span data-auth-show="out">Log in and your game goes on the board below by itself.</span></p>
-                    <div class="btn-row">
-                        <a class="btn btn-lg" href="/pages/games/trustle.html">Play today’s Trustle</a>
-                    </div>
-                </div>
-            </article>
-
+        <div class="section-tight container">
             <section class="panel daily-post" aria-labelledby="post-title">
                 <h2 class="panel-title" id="post-title">Post a result</h2>
                 <p class="muted daily-post-lead">Press <strong>Share</strong> at the end of a game, then paste what it copied here. Each game you post earns 100 clicks.</p>
@@ -82,6 +70,15 @@
                     <a class="btn btn-sm" id="login-link" href="/pages/auth/login.html">Log in</a>
                 </div>
             </section>
+        </div>
+
+        <section class="section-tight container" aria-labelledby="boards-title">
+            <div class="daily-day">
+                <button class="btn btn-outline btn-sm" type="button" id="day-prev">‹ Earlier</button>
+                <h2 class="daily-day-title" id="boards-title" aria-live="polite">Today</h2>
+                <button class="btn btn-outline btn-sm" type="button" id="day-next" disabled>Later ›</button>
+            </div>
+            <div class="grid daily-boards" style="--grid-min: 290px" id="boards"></div>
         </section>
 
         <section class="section-tight container" aria-labelledby="quests-title">
@@ -95,20 +92,11 @@
             </div>
         </section>
 
-        <section class="section-tight container" aria-labelledby="boards-title">
-            <div class="daily-day">
-                <button class="btn btn-outline btn-sm" type="button" id="day-prev">‹ Earlier</button>
-                <h2 class="daily-day-title" id="boards-title" aria-live="polite">Today</h2>
-                <button class="btn btn-outline btn-sm" type="button" id="day-next" disabled>Later ›</button>
-            </div>
-            <div class="grid daily-boards" style="--grid-min: 290px" id="boards"></div>
-        </section>
-
-        <section class="section container" aria-labelledby="how-title">
+        <section class="section-tight container" aria-labelledby="how-title">
             <div class="sticky-note blue daily-how">
                 <h2 id="how-title">How it works</h2>
-                <p>Trustle is played right here, so its board fills in by itself. Wordle, Connections, Krillion, RNGdle and Minute Cryptic live on other sites that don’t let anyone check a score, so this board runs on the honor system: whatever you paste is what goes up. The first result you post for a puzzle is the one that counts, and only today’s puzzles (or yesterday’s) can be posted. RNGdle’s share doesn’t say which day it’s from, so a roll counts for the day you post it.</p>
-                <p>Results that are hard to believe (Wordle in one guess, a perfect Krillion, a long run of perfect Connections, a top 0.1% RNGdle roll, a Minute Cryptic solved in under 10 seconds or 20 in a row with no hints) get a <span class="daily-sus">Sus?</span> tag until an admin takes a look. If you think someone’s fibbing, report it. Posting a result earns 100 clicks, once a day for each game, but it’s the same 100 whatever you scored, so there’s nothing to win by cheating except bragging rights.</p>
+                <p>Trustle’s board fills in by itself. The other games are on the honor system: paste your share text and it goes up. Your first post for a puzzle counts, and only today’s or yesterday’s puzzles can be posted (an RNGdle roll counts for the day you post it).</p>
+                <p>Each game you post earns 100 clicks once a day, whatever you scored. Results that are hard to believe get a <span class="daily-sus">Sus?</span> tag until an admin looks, and you can report one you think is fibbed.</p>
             </div>
         </section>
     </main>
@@ -228,7 +216,6 @@
                     showDay();
                 }
                 boards = data.boards;
-                if (day === today && data.boards.trustle) $('trustle-number').textContent = `Trustle #${fmt(data.boards.trustle.n)}`;
                 render();
             } catch {
                 if (want !== day) return;

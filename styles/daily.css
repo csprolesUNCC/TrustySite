@@ -1,20 +1,4 @@
-/* Daily Games (pages/daily.html): Trustle as the headliner, then everyone's results at each game. */
-
-.daily-top {
-  display: grid;
-  gap: clamp(16px, 2.5vw, 28px);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-  align-items: start;
-}
-
-.daily-headliner { flex-direction: row; }
-.daily-headliner .card-media { flex: 0 0 42%; border-bottom: 0; border-right: 2px solid var(--ink); }
-.daily-headliner .card-media img { height: 100%; object-fit: cover; }
-.daily-headliner-title { margin: 0; font-size: clamp(1.6rem, 3vw, 2.1rem); }
-@media (max-width: 560px) {
-  .daily-headliner { flex-direction: column; }
-  .daily-headliner .card-media { flex: none; border-right: 0; border-bottom: 2px solid var(--ink); }
-}
+/* Daily Games (pages/daily.html): post a result, then everyone's results at each game. */
 
 .daily-post-lead { margin: 0 0 14px; }
 .daily-post textarea { font-family: inherit; min-height: 9.5em; resize: vertical; }
