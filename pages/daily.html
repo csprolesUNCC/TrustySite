@@ -280,9 +280,12 @@
         // "Wordle #1,983", or just "RNGdle" or "Minute Cryptic", whose shares have no number.
         const puzzleName = (game, n) => (n === null || n === undefined ? GAMES[game].name : `${GAMES[game].name} #${fmt(n)}`);
 
+        let posting = false;
+
         $('post-form').addEventListener('submit', async (e) => {
             e.preventDefault();
-            if (!check()) return;
+            if (posting || !check()) return;
+            posting = true;
             const button = $('post-btn');
             button.disabled = true;
             status.dataset.tone = '';
@@ -311,6 +314,8 @@
                 status.dataset.tone = 'error';
                 status.textContent = err.message;
                 button.disabled = false;
+            } finally {
+                posting = false;
             }
         });
 
@@ -321,8 +326,9 @@
             paste.addEventListener('click', async () => {
                 try {
                     text.value = (await navigator.clipboard.readText()).slice(0, 2000);
-                    check();
-                    text.focus();
+                    // A valid result posts straight away; anything else stays in the box with the reason why.
+                    if (check() && !posting) $('post-form').requestSubmit();
+                    else text.focus();
                 } catch {
                     toast('Couldn’t read the clipboard. Paste into the box instead.', 'error');
                 }
