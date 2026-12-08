@@ -2944,6 +2944,9 @@ dialog.reader::backdrop { background: #1e1f23; }
 .quests-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 10px; }
 .quests-head .panel-title { margin: 0; }
 .quests-head p { margin: 0; max-width: 60ch; }
+/* The home page's pointer to Daily Games, at the foot of its quests panel. */
+.daily-callout { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 16px; padding-top: 14px; border-top: 2px dashed var(--pencil-light); }
+.daily-callout p { margin: 0; max-width: 62ch; }
 /* Holds its height until the script fills it in, so the page doesn't jump */
 .quests-body:empty { min-height: 230px; }
 .quest-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }

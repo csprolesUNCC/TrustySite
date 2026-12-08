@@ -285,6 +285,7 @@ export function setOwnStyle(style) {
 const NAV = [
   { href: '/pages/comics.html', label: 'Comics', section: '/pages/comics' },
   { href: '/pages/games.html', label: 'Games', section: '/pages/games', items: [
+    { href: '/pages/daily.html', label: 'Daily Games' },
     { href: '/pages/games/fever.html', label: 'Trusty Fever' },
     { href: '/pages/games/trustle.html', label: 'Trustle' },
     { href: '/pages/games/flappy.html', label: 'Flappy Trusty' },
@@ -292,7 +293,6 @@ const NAV = [
     { href: '/pages/games/draw.html', label: 'Draw Trusty' },
     { href: '/pages/games/snake.html', label: 'Trusty Snake' },
   ] },
-  { href: '/pages/daily.html', label: 'Daily' },
   { href: '/pages/casino.html', label: 'Casino', items: [
     { href: '/pages/games/casino.html', label: 'Trusty Blackjack' },
     { href: '/pages/games/craps.html', label: 'Trusty Craps' },
