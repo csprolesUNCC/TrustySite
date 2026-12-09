@@ -34,12 +34,13 @@ import { isHouse } from '../utils/house.js';
 import { GAME_KEYS, POST_REWARD, parseShare, puzzleOn, rankOf, flagsFor } from '../scripts/games/daily-games.js';
 import { puzzleWord } from '../scripts/games/trustle.js';
 import { ITEMS, cleanOrder, equippedOf, nameStyleOf, ownedSet, isFree, goalsOf, unlocked, needText, earnedOf, itemById } from '../scripts/rewards/shop.js';
-import { cleanEvent, boostFor, isBannerOnly } from '../scripts/rewards/events.js';
+import { cleanEvent, boostFor, isBannerOnly, hasBoosts, isOn, priceOf } from '../scripts/rewards/events.js';
 import { QUEST_REWARD, ALL_BONUS, factsOf, paidToday, questStatus, toClaim } from '../scripts/rewards/quests.js';
 import { GOLDEN, TOKEN, decide as goldenDecide, prize as goldenPrize } from '../scripts/rewards/golden.js';
 import { WEEKLY_BOARDS, DEFAULT_SETTINGS as WEEKLY_DEFAULTS, cleanSettings as cleanWeekly, weekOf, weekBefore, weekEnds, winnersOf } from '../scripts/games/weekly.js';
 import { TRANSFER, cleanTransfer, sendableAt, sendLeft } from '../scripts/rewards/transfer.js';
 import { NOTES, ANNOUNCE_MAX } from '../scripts/core/notifications.js';
+import { REQUEST, STATUSES, cleanRequest, cleanPayout, canTag } from '../scripts/core/feature-requests.js';
 import { randomBytes } from 'node:crypto';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -222,7 +223,9 @@ function shopApi(req, url, body) {
   if (!loggedIn(req)) return [401, { error: 'Log in to shop.' }];
   const account = bank.account(accountOf(req));
   const name = mockUser(req);
-  if (req.method === 'GET') return [200, { ...shopAnswer(account, name), house: isHouse(mockUser(req)), items: ITEMS.length }];
+  const event = eventFor(req);
+  const sale = event && event.sale && isOn(event, dayOf()) ? event : null;
+  if (req.method === 'GET') return [200, { ...shopAnswer(account, name), house: isHouse(mockUser(req)), items: ITEMS.length, sale }];
   const order = cleanOrder(body);
   if (!order) return [400, { error: 'That’s not something the shop sells.' }];
   if (isHouse(mockUser(req))) return [403, { error: 'Trusty’s account is the house: it can’t shop.' }];
@@ -242,21 +245,28 @@ function shopApi(req, url, body) {
     return [200, { ...shopAnswer(account, name), claimed: item.id }];
   }
   if (!unlocked(item, shopGoals(account, name))) return [403, { error: `${item.name} isn’t for sale to you yet. ${needText(item)}`, ...shopAnswer(account, name) }];
-  if (account.clicks < item.price) return [400, { error: `${item.name} costs ${item.price} clicks: you need ${item.price - account.clicks} more.`, ...shopAnswer(account, name) }];
-  account.clicks -= item.price;
-  shop.spent += item.price;
+  // An Item Shop sale (an event's `sale`) takes its percentage off; `price` is what the page showed.
+  const price = priceOf(item, sale, dayOf());
+  if (Number.isSafeInteger(body.price) && price > body.price) return [409, { error: `The sale on ${item.name} is over: it costs ${price} clicks now.`, ...shopAnswer(account, name) }];
+  if (account.clicks < price) return [400, { error: `${item.name} costs ${price} clicks: you need ${price - account.clicks} more.`, ...shopAnswer(account, name) }];
+  account.clicks -= price;
+  shop.spent += price;
   shop.owned.push(item.id);
   shop.equipped[item.kind] = item.id;
-  return [200, { ...shopAnswer(account, name), bought: item.id }];
+  return [200, { ...shopAnswer(account, name), bought: item.id, paid: price }];
 }
 
 // Events and boosts (utils/events.js): whatever an admin saves here lasts until a restart. The cookie mockevent=on
-// shows a sample event that's on today (2x TV and Radio, Daily Quests and Golden Trusties), to look at the banner.
+// shows a sample event that's on today (2x TV and Radio, Daily Quests and Golden Trusties), to look at the banner;
+// mockevent=sale a sample Item Shop sale (25% off name colors and highlights, Common to Epic).
 let savedEvent = null;
 const plusDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 function eventFor(req) {
   if (/(?:^|;\s*)mockevent=on(?:;|$)/.test(req.headers.cookie || '')) {
     return { name: 'Pretend Weekend', text: 'This is tools/dev-server.mjs talking.', boosts: ['watch', 'quests', 'golden'], times: 2, from: dayOf(), to: plusDays(dayOf(), 2) };
+  }
+  if (/(?:^|;\s*)mockevent=sale(?:;|$)/.test(req.headers.cookie || '')) {
+    return { name: 'Pretend Sale', text: '', boosts: [], times: 1, from: dayOf(), to: plusDays(dayOf(), 2), sale: { off: 25, kinds: ['color', 'highlight'], tiers: ['common', 'rare', 'epic'] } };
   }
   return savedEvent;
 }
@@ -276,6 +286,7 @@ function eventApi(req, body) {
   if (!event) return [400, { error: 'That’s not an event.' }];
   savedEvent = event;
   if (isBannerOnly(event)) logAdmin('banner.start', 'Put up a banner', `“${event.name}”, ${event.from} to ${event.to}`);
+  else if (event.sale && !hasBoosts(event)) logAdmin('sale.start', 'Started an Item Shop sale', `“${event.name}”, ${event.from} to ${event.to}`);
   else logAdmin('event.start', 'Started an event', `“${event.name}”, ${event.from} to ${event.to}`);
   return [200, { event }];
 }
@@ -450,6 +461,45 @@ function notificationsApi(req, body) {
   return [200, { unread: unread(), notes: [...list].reverse().slice(0, NOTES.shown) }];
 }
 
+// Feature requests (utils/feature-requests.js) with the real rules, kept in memory: a couple of samples to start,
+// and tagging one in the admin panel leaves its player a real notification (and pays them once it's built).
+const featureRequests = [
+  { name: 'hayhound', title: 'A Trusty bowling game', text: 'Trusty rolls a hay bale at ten pencils.', status: 'new' },
+  { name: 'margins', title: 'Dark mode for the comics reader', text: '', status: 'review' },
+].map((r, i) => {
+  const at = new Date(Date.now() - (i + 1) * 864e5).toISOString();
+  return { ...r, id: (0xf000 + i).toString(16).padStart(24, '0'), at, updatedAt: at, history: [] };
+});
+const shownRequest = ({ name, history, ...r }) => ({ ...r, payout: r.status === 'done' ? r.payout || 0 : undefined });
+function requestsApi(req, body) {
+  if (!loggedIn(req)) return [401, { error: 'Log in to request a feature.' }];
+  const me = mockUser(req);
+  if (req.method === 'GET') return [200, { requests: featureRequests.filter((r) => r.name === me).reverse().slice(0, REQUEST.shown).map(shownRequest) }];
+  const request = cleanRequest(body);
+  if (request.error) return [400, { error: request.error }];
+  const at = new Date().toISOString();
+  const r = { id: (0xf000 + featureRequests.length).toString(16).padStart(24, '0'), name: me, ...request, status: 'new', at, updatedAt: at, history: [] };
+  featureRequests.push(r);
+  return [201, { request: shownRequest(r) }];
+}
+function adminTagRequest(body) {
+  const r = featureRequests.find((x) => x.id === body?.id);
+  if (!r) return [404, { error: 'That request isn’t there any more.' }];
+  if (!canTag(r.status, body.status)) return [409, { error: 'It can’t be tagged that now.' }];
+  const payout = body.status === 'done' ? cleanPayout(body.payout) : 0;
+  if (payout === null) return [400, { error: `Pick a payout of 0 to ${REQUEST.maxPayout} clicks.` }];
+  r.status = body.status;
+  r.updatedAt = new Date().toISOString();
+  r.history.push({ status: body.status, by: 'carson', at: r.updatedAt });
+  if (body.status === 'done') {
+    r.payout = payout;
+    bank.account(`mock-${r.name}`).clicks += payout;
+  }
+  leaveNote(r.name, { kind: 'request', title: r.title, status: r.status, ...(r.status === 'done' ? { payout } : {}) });
+  logAdmin('request.tag', 'Tagged a feature request', `${r.name}’s “${r.title}”: ${STATUSES[r.status]}`);
+  return [200, { ok: true, status: r.status }];
+}
+
 // Flappy's, Trustis's and Snake's clicks for a finished game, paid like utils/game-rewards.js pays them (up to
 // each game's daily cap) into the pretend bank. Saving a score is pretend: every game is a "new best".
 function gameReward(req, game, body) {
@@ -591,6 +641,7 @@ async function api(req, url, body) {
     if (action === 'weekly') return weeklyApi(req, url, body);
     if (action === 'transfer') return transferApi(req, url, body);
     if (action === 'notifications') return notificationsApi(req, body);
+    if (action === 'requests') return requestsApi(req, body);
     if (action === 'update') return [200, { date: today(), headline: 'Pretend update!', text: 'This is tools/dev-server.mjs talking, not the real API.' }];
     if (action === 'fever') {
       const rooms = process.env.FEVER_ROOMS_URL || `ws://${req.headers.host}${LOCAL_ROOMS_PATH}`;
@@ -711,11 +762,13 @@ async function api(req, url, body) {
       if (view === 'transfers') {
         return [200, { payments: payments.filter((t) => t.amount >= TRANSFER.review).reverse().map(({ id, from, to, amount, note, at, status }) => ({ id, from, to, amount, note, at, status })) }];
       }
-      if (view === 'users') return [200, { users: NAMES.map((username, i) => ({ username, createdAt: new Date(Date.now() - i * 864e5).toISOString(), flags: [] })) }];
+      if (view === 'users') return [200, { total: NAMES.length, users: NAMES.map((name, i) => ({ name, email: `${name}@example.com`, joined: new Date(Date.now() - i * 864e5).toISOString(), flags: [] })) }];
       // The Email tab (utils/admin-email.js): nothing is really sent, it's just written down here.
       if (view === 'email') return [200, { recipients: NAMES.length, unsubscribed: 1, recent: adminEmails.slice(-10).reverse() }];
       if (view === 'announce') return [200, { max: ANNOUNCE_MAX, recent: adminLog.filter((e) => e.action.startsWith('announce.')).reverse().slice(0, 15) }];
       if (view === 'log') return [200, { log: [...adminLog].reverse() }];
+      if (view === 'requests') return [200, { requests: [...featureRequests].reverse().map((r) => ({ ...shownRequest(r), name: r.name, history: r.history })) }];
+      if (req.method === 'POST' && body?.kind === 'request') return adminTagRequest(body);
       if (view === 'stats') return [200, adminStats()];
       if (view === 'health') return [200, adminHealth()];
       if (view === 'shop') return [200, adminShop()];

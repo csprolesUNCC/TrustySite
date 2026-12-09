@@ -11,6 +11,7 @@ import { emailOverview, adminEmail } from './admin-email.js';
 import { announceOverview, announce } from './announce.js';
 import { logAdmin, listLog } from './admin-log.js';
 import { siteStats, siteHealth, shopOverview } from './admin-site.js';
+import { listRequests, tagRequest } from './feature-requests.js';
 
 // Reporting Draw Trusty drawings, and the admin panel (pages/admin.html). Both are served from existing
 // functions so they don't take up more Vercel functions:
@@ -18,7 +19,7 @@ import { siteStats, siteHealth, shopOverview } from './admin-site.js';
 //   /api/leaderboard?action=admin, for admins only (ADMINS in utils/auth.js):
 //     GET &view=drawings: the drawings on the site, most reported first, without the images.
 //     GET &view=drawing&id=&at=: one drawing as a PNG, so the list doesn't have to carry every image.
-//     GET &view=users: every username, newest first, with any bad words in it (utils/bad-words.js).
+//     GET &view=users: every username and its email, newest first, with any bad words in the name (utils/bad-words.js).
 //     POST { do: 'remove' | 'dismiss', id, at }: delete a drawing along with its score, or clear its reports.
 //     GET &view=daily: Daily Games results that were flagged or reported (utils/daily.js).
 //     POST { kind: 'daily', do: 'remove' | 'dismiss', id }: take one down, or clear its flags and reports.
@@ -27,6 +28,8 @@ import { siteStats, siteHealth, shopOverview } from './admin-site.js';
 //     POST { kind: 'email', do: 'test' | 'send', subject, message }: email yourself a test, or every account.
 //     GET &view=announce: the last notifications sent from the panel (utils/announce.js).
 //     POST { kind: 'announce', to: 'everyone' | <username>, text }: a notification under the mail button.
+//     GET &view=requests: every feature request, newest first (utils/feature-requests.js).
+//     POST { kind: 'request', id, status, payout }: tag one, which notifies its player (and pays them once it's built).
 //     GET &view=log: the audit log, every admin action newest first (utils/admin-log.js).
 //     GET &view=stats | health | shop: the overviews (utils/admin-site.js), read-only.
 // Every change an admin makes here (and in events, the weekly boards and the Latest Update) goes in the audit log.
@@ -119,7 +122,7 @@ async function listUsers(res) {
     const { db } = await connectToUsersDatabase();
     const accounts = db.collection('users');
     const [list, total] = await Promise.all([
-        accounts.find({}, { projection: { username: 1, createdAt: 1 } }).sort({ _id: -1 }).limit(MAX_USERS).toArray(),
+        accounts.find({}, { projection: { username: 1, email: 1, createdAt: 1 } }).sort({ _id: -1 }).limit(MAX_USERS).toArray(),
         accounts.countDocuments({}),
     ]);
     res.setHeader('Cache-Control', 'no-store');
@@ -127,7 +130,8 @@ async function listUsers(res) {
         total,
         users: list.map((account) => {
             const name = typeof account.username === 'string' ? account.username : '';
-            return { name, joined: account.createdAt || account._id.getTimestamp(), flags: badWordsIn(name) };
+            const email = typeof account.email === 'string' ? account.email : '';
+            return { name, email, joined: account.createdAt || account._id.getTimestamp(), flags: badWordsIn(name) };
         }),
     });
 }
@@ -203,6 +207,10 @@ export default async function adminApi(req, res) {
         }
         if (req.method === 'GET' && view === 'email') return await emailOverview(res);
         if (req.method === 'GET' && view === 'announce') return await announceOverview(res);
+        if (req.method === 'GET' && view === 'requests') {
+            res.setHeader('Cache-Control', 'no-store');
+            return res.status(200).json({ requests: await listRequests() });
+        }
         if (req.method === 'GET' && view === 'log') {
             res.setHeader('Cache-Control', 'no-store');
             return res.status(200).json({ log: await listLog() });
@@ -210,6 +218,7 @@ export default async function adminApi(req, res) {
         if (req.method === 'GET' && view === 'stats') return await siteStats(res);
         if (req.method === 'GET' && view === 'health') return await siteHealth(res);
         if (req.method === 'GET' && view === 'shop') return await shopOverview(res);
+        if (req.method === 'POST' && req.body?.kind === 'request') return await tagRequest(req, res, user);
         if (req.method === 'POST' && req.body?.kind === 'announce') return await announce(req, res, user);
         if (req.method === 'POST' && req.body?.kind === 'email') return await adminEmail(req, res, user);
         if (req.method === 'POST') return await moderate(req, res, user);

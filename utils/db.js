@@ -28,6 +28,7 @@ const INDEXES = {
     // The header's notifications (utils/notifications.js): each player's newest, and deleted after NOTES.keepDays.
     admin_emails: [{ at: -1 }], // the admin panel's emails to everyone (utils/admin-email.js)
     admin_log: [{ at: -1 }, { action: 1, at: -1 }], // the admin panel's audit log (utils/admin-log.js)
+    feature_requests: [{ userId: 1, at: -1 }, { at: -1 }], // feature requests (utils/feature-requests.js)
     notifications: [{ userId: 1, at: -1 }, { userId: 1, read: 1 }, [{ at: 1 }, { expireAfterSeconds: NOTES.keepDays * 24 * 60 * 60 }]],
 };
 

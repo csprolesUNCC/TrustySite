@@ -30,6 +30,7 @@ const NAME_COPIES = [
     ['profiles', 'username'],
     ['daily_scores', 'name'],
     ['weekly_scores', 'name'],
+    ['feature_requests', 'name'],
 ];
 
 /**

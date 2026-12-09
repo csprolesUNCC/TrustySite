@@ -87,16 +87,15 @@ a.admin-user-name:hover { color: var(--blue); }
 
 .admin-names {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
   gap: 0 20px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+.admin-names li { min-width: 0; padding: 5px 0; border-bottom: 1.5px dashed var(--rule); }
 .admin-names a, .admin-names span {
   display: block;
-  padding: 5px 0;
-  border-bottom: 1.5px dashed var(--rule);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -105,6 +104,9 @@ a.admin-user-name:hover { color: var(--blue); }
   text-decoration: none;
 }
 .admin-names a:hover { color: var(--blue); text-decoration: underline; }
+/* Each account's email, under its name (admins only) */
+.admin-names .admin-user-email, .admin-user-email { font-size: .85rem; font-weight: 400; color: var(--pencil); text-decoration: none; overflow-wrap: anywhere; }
+a.admin-user-email:hover { color: var(--blue); text-decoration: underline; }
 .admin-daily .btn-row { margin-left: auto; gap: 8px; }
 
 /* Events tab (scripts/rewards/events.js) */
@@ -114,6 +116,7 @@ a.admin-user-name:hover { color: var(--blue); }
 .admin-event-boosts > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
 .admin-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .admin-check input { width: 18px; height: 18px; accent-color: var(--blue); }
+.admin-sale-off { max-width: 220px; }
 .admin-event-row { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .admin-event-row .field { flex: 1 1 140px; }
 
@@ -233,3 +236,18 @@ a.admin-user-name:hover { color: var(--blue); }
 .admin-health li[data-ok="no"] { background: var(--note-pink); border-color: var(--red); }
 .admin-health-state { font-weight: 800; }
 .admin-health li[data-ok="no"] .admin-health-state { color: var(--red); }
+
+/* Feature requests tab (utils/feature-requests.js): plain cards, the status tag first, the text under the title */
+.admin-requests-filter { margin: 0; min-width: min(100%, 260px); }
+.admin-requests-note { margin: 0 0 6px; font-size: .92rem; }
+.admin-requests li { align-items: center; background: var(--card); border-color: var(--ink); }
+.admin-requests-title { min-width: 0; overflow-wrap: anywhere; }
+.admin-requests-text { flex-basis: 100%; margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.admin-requests-history { flex-basis: 100%; margin: 0; font-size: .85rem; color: var(--pencil); }
+.admin-requests-actions { flex-basis: 100%; align-items: center; gap: 8px; }
+.admin-requests-actions select { width: auto; padding-block: 6px; }
+.admin-requests-payout { padding-block: 6px; }
+.admin-requests-pay { display: inline-flex; align-items: center; gap: 6px; font-size: .92rem; font-weight: 700; }
+.admin-requests-pay[hidden] { display: none; }
+.admin-requests-payout { width: 7.5em; }
+.admin-requests-none { color: var(--pencil); }

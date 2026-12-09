@@ -8,7 +8,11 @@
 //                                              past BOARD_TOP when it knocked you off the board
 //   { kind: 'announce', text }                 a message from the admins, to everyone or just you (the admin
 //                                              panel's Notifications, utils/announce.js): plain text they wrote
+//   { kind: 'request', title, status, payout } an admin tagged your feature request (utils/feature-requests.js,
+//                                              STATUSES in scripts/core/feature-requests.js); `payout` once built
 // plus `id`, `at` (ISO time) and `read`.
+
+import { ADMIN_STATUSES } from './feature-requests.js';
 
 export const NOTES = Object.freeze({
   shown: 30, // the newest this many are listed
@@ -29,7 +33,10 @@ export const BOARD_LABELS = Object.freeze({
 // The longest message an admin can send as a notification (utils/announce.js and the admin panel).
 export const ANNOUNCE_MAX = 300;
 
-const KINDS = new Set(['payment', 'weekly', 'passed', 'announce']);
+// What a feature request can be tagged.
+const REQUEST_STATUSES = new Set(ADMIN_STATUSES);
+
+const KINDS = new Set(['payment', 'weekly', 'passed', 'announce', 'request']);
 
 /**
  * The players a new best of `score` by `userId` passes on a board, from that board's top BOARD_TOP as it was just
@@ -71,6 +78,11 @@ export function cleanNote(raw) {
     if (typeof raw.text !== 'string' || !raw.text.trim()) return null;
     return { ...base, text: raw.text.slice(0, ANNOUNCE_MAX) };
   }
+  if (raw.kind === 'request') {
+    if (typeof raw.title !== 'string' || !raw.title.trim() || !REQUEST_STATUSES.has(raw.status)) return null;
+    const payout = Number.isSafeInteger(raw.payout) && raw.payout > 0 ? raw.payout : 0;
+    return { ...base, title: raw.title.slice(0, 80), status: raw.status, payout };
+  }
   if (raw.kind === 'payment') {
     if (!isName(raw.from) || !isCount(raw.amount)) return null;
     return { ...base, from: raw.from, amount: raw.amount, note: typeof raw.note === 'string' ? raw.note.slice(0, 200) : '' };
@@ -91,10 +103,10 @@ export const ordinal = (n) => {
 };
 
 /**
- * Where a notification's link goes (null for one that's just a message: an announcement).
+ * Where a notification's link goes (null for one that's just a message: an announcement, a feature request).
  */
 export function noteHref(note) {
-  if (note.kind === 'announce') return null;
+  if (note.kind === 'announce' || note.kind === 'request') return null;
   if (note.kind === 'payment') return '/pages/profile.html#haypay';
   if (note.kind === 'weekly') return '/pages/leaderboard.html#weekly';
   return `/pages/leaderboard.html#${note.game}`;
