@@ -190,3 +190,28 @@ test('what was spent in the shop today doesn’t lower the day’s betting limit
   assert.equal(limitBasis(27000, 0, 25000), 52000);
   assert.equal(limitBasis(6000, 1500), 4500);
 });
+
+// Item Shop sales (an event's `sale`, scripts/rewards/events.js), from CLAUDE.md's "Events and boosts".
+test('a sale only takes its percentage off paid items of the kinds and tiers it covers, while it is on', async () => {
+  const { cleanEvent, cleanSale, saleOff, priceOf, isBannerOnly, saleLine } = await import('../scripts/rewards/events.js');
+  const base = { name: 'Sale', boosts: [], from: '2026-12-09', to: '2026-12-10' };
+  assert.equal(cleanSale({ off: 33, kinds: ['font'], tiers: ['rare'] }), null);
+  assert.equal(cleanSale({ off: 25, kinds: [], tiers: ['rare'] }), null);
+  assert.equal(cleanSale({ off: 25, kinds: ['font'], tiers: ['free'] }), null);
+  assert.equal(cleanEvent({ ...base, sale: { off: 25, kinds: ['nope'], tiers: ['rare'] } }), null);
+  const event = cleanEvent({ ...base, sale: { off: 25, kinds: ['color', 'font'], tiers: ['epic', 'rare'] } });
+  assert.deepEqual(event.sale, { off: 25, kinds: ['font', 'color'], tiers: ['rare', 'epic'] });
+  assert.equal(isBannerOnly(event), false);
+  assert.equal(isBannerOnly(cleanEvent(base)), true);
+  assert.equal(saleLine(event), '25% off name fonts and name colors in the Item Shop (Rare and Epic items)');
+  const today = '2026-12-09';
+  assert.equal(priceOf(itemById('silver'), event, today), 18750); // Rare color
+  assert.equal(priceOf(itemById('blackletter'), event, today), 37500); // Epic font
+  assert.equal(priceOf(itemById('red'), event, today), 500); // Starter: not covered
+  assert.equal(priceOf(itemById('glow'), event, today), 60000); // a highlight: not covered
+  assert.equal(priceOf(itemById('silver'), event, '2026-12-11'), 25000); // over
+  for (const item of ITEMS.filter((i) => isFree(i) || isEarned(i))) {
+    assert.equal(saleOff(cleanEvent({ ...base, sale: { off: 50, kinds: KINDS, tiers: ['starter', 'common', 'rare', 'epic', 'legendary'] } }), item, today), 0, item.id);
+  }
+  for (const item of ITEMS) assert.ok(Number.isSafeInteger(priceOf(item, event, today)), item.id);
+});

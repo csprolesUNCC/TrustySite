@@ -3001,6 +3001,7 @@ dialog.reader::backdrop { background: #1e1f23; }
 /* margin-block only: the p is also a .container, whose margin-inline: auto centers it on wide screens */
 .event-banner p { margin-block: 0; padding: 8px 0; font-size: .98rem; text-align: center; overflow-wrap: anywhere; }
 .event-banner strong { font-family: var(--font-marker); font-weight: 400; letter-spacing: .01em; }
+.event-banner a { color: var(--ink); font-weight: 700; white-space: nowrap; }
 
 /* =========================================================================
    Daily Quests (scripts/rewards/quests-panel.js), on the home page and Daily Games

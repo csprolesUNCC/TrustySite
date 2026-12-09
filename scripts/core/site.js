@@ -1,7 +1,7 @@
 // Shared chrome (header/footer), session state, and small DOM helpers for every page.
 import { rankFor, nextRank, rankProgress, dailyBonus, dayOf, CLICKER, pressPays, pressesPaid, pressesToday, tiredness } from '/scripts/rewards/milestones.js';
 import { DEFAULTS as SHOP_DEFAULTS, itemById, cleanStyle, LETTER_FONTS, BY_LETTER } from '/scripts/rewards/shop.js';
-import { cleanEvent, isOn, boostLine, whenLine, isBannerOnly } from '/scripts/rewards/events.js';
+import { cleanEvent, isOn, perksLine, whenLine, isBannerOnly } from '/scripts/rewards/events.js';
 import { NOTES, BOARD_LABELS, BOARD_TOP, cleanNote, noteHref, agoLine, ordinal } from '/scripts/core/notifications.js';
 import { startSketch } from '/scripts/core/sketch.js';
 
@@ -915,8 +915,10 @@ function eventBanner(event) {
       on ? null : 'Coming up: ',
       h('strong', null, event.name), ': ',
       // A banner with no boosts (an announcement like "Maintenance tonight") just says when.
-      isBannerOnly(event) ? `${whenLine(event, today)}.` : `${boostLine(event)}, ${whenLine(event, today)}.`,
-      event.text ? ` ${event.text}` : null));
+      isBannerOnly(event) ? `${whenLine(event, today)}.` : `${perksLine(event)}, ${whenLine(event, today)}.`,
+      event.text ? ` ${event.text}` : null,
+      // An Item Shop sale that's on links to the shop (except on the shop itself).
+      on && event.sale && !location.pathname.startsWith('/pages/shop') ? [' ', h('a', { href: '/pages/shop.html' }, 'Shop the sale')] : null));
 }
 
 function showEvent(event) {

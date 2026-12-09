@@ -5,7 +5,9 @@ import { authenticateUser } from './auth.js';
 import { cachePublic } from './cache.js';
 import { dayOf } from './bank.js';
 import { isHouse } from './house.js';
+import { currentEvent } from './events.js';
 import { GRADER_VERSION } from '../scripts/games/draw-grader.js';
+import { priceOf, isOn } from '../scripts/rewards/events.js';
 import { ITEMS, EXTRA_GOALS, ownedSet, equippedOf, nameStyleOf, cleanOrder, isFree, goalsOf, unlocked, needText } from '../scripts/rewards/shop.js';
 
 // The Item Shop (pages/shop.html), served from api/leaderboard.js as ?action=shop so it doesn't take up another
@@ -15,11 +17,15 @@ import { ITEMS, EXTRA_GOALS, ownedSet, equippedOf, nameStyleOf, cleanOrder, isFr
 //   GET &n=<name>&n=<name>... (public): how those players' names look, { styles: { [name]: { font, color,
 //     highlight } } }, only for names that aren't all the defaults. Every page that shows names asks for them
 //     (nameStyles() in scripts/core/site.js); themes are never in it, since only their owner sees them.
-//   GET (logged in): { clicks, owned, equipped, spent, goals, house }: your clicks, what you have, and how far you
-//     are towards the items that have to be earned first (`goals`, goalsOf() in scripts/rewards/shop.js).
-//   POST { do: 'buy', id }: buys an item and puts it on. One atomic update takes the price off your clicks and adds
-//     the item, and only if you have the clicks and don't own it yet, so two tabs can never pay twice. An item with
-//     `needs` is refused until its goal is reached (goals only go up, so checking first is enough).
+//   GET (logged in): { clicks, owned, equipped, spent, goals, house, sale }: your clicks, what you have, how far you
+//     are towards the items that have to be earned first (`goals`, goalsOf() in scripts/rewards/shop.js) and the
+//     event that's on if it's an Item Shop sale (`sale`, the event, or null).
+//   POST { do: 'buy', id, price? }: buys an item and puts it on. One atomic update takes the price off your clicks
+//     and adds the item, and only if you have the clicks and don't own it yet, so two tabs can never pay twice. An item
+//     with `needs` is refused until its goal is reached (goals only go up, so checking first is enough). While an
+//     admin's Item Shop sale is on (an event's `sale`, scripts/rewards/events.js), the price is the sale price
+//     (priceOf()); `price` is what the page showed, and a buy that would cost more than that (the sale ended in the
+//     meantime) is refused instead of charging more.
 //   POST { do: 'claim', id }: an earned item (price 0 with a `needs`, isEarned() in scripts/rewards/shop.js), free
 //     once its goal is reached, and put on. One atomic update that only adds it if you don't have it yet; no clicks
 //     are taken and nothing counts as spent.
@@ -54,6 +60,16 @@ export async function extraGoals(db, userId, now = new Date()) {
     posts,
   };
 }
+// The event that's on, if it's an Item Shop sale. A problem reading it never stops the shop: there's just no sale.
+async function saleEvent(now = new Date()) {
+  try {
+    const event = await currentEvent();
+    return event && event.sale && isOn(event, dayOf(now)) ? event : null;
+  } catch (error) {
+    console.error('Shop sale lookup error:', error);
+    return null;
+  }
+}
 const needsExtra = (item) => Boolean(item.needs && EXTRA_GOALS.includes(item.needs.goal));
 const noExtra = async () => ({});
 
@@ -83,8 +99,14 @@ async function styles(col, names) {
 }
 
 // `extra` looks up the goals that aren't on the click_game document (extraGoals()), only asked when the item needs one.
-export async function buy(col, user, item, now = new Date(), extra = noExtra) {
+// `event` is the event that's on (utils/events.js), for an Item Shop sale; `expected` is the price the page showed.
+export async function buy(col, user, item, now = new Date(), extra = noExtra, event = null, expected = null) {
   const today = dayOf(now);
+  const price = priceOf(item, event, today);
+  if (expected != null && price > expected) {
+    const doc = await col.findOne({ userId: user.userId }, { projection: MINE });
+    return [409, { error: `The sale on ${item.name} is over: it costs ${fmt(price)} clicks now.`, ...mine(doc) }];
+  }
   if (item.needs) {
     const doc = await col.findOne({ userId: user.userId }, { projection: MINE });
     const more = needsExtra(item) ? await extra() : {};
@@ -93,22 +115,22 @@ export async function buy(col, user, item, now = new Date(), extra = noExtra) {
   // The first purchase of a new day starts the day's count from zero.
   await col.updateOne({ userId: user.userId, 'shop.day': { $ne: today } }, { $set: { 'shop.day': today, 'shop.today': 0 } });
   const done = unwrap(await col.findOneAndUpdate(
-    { userId: user.userId, clicks: { $gte: item.price }, 'shop.owned': { $ne: item.id }, 'shop.day': today },
+    { userId: user.userId, clicks: { $gte: price }, 'shop.owned': { $ne: item.id }, 'shop.day': today },
     {
-      $inc: { clicks: -item.price, 'shop.spent': item.price, 'shop.today': item.price },
+      $inc: { clicks: -price, 'shop.spent': price, 'shop.today': price },
       $push: { 'shop.owned': item.id },
       $set: { [`shop.equipped.${item.kind}`]: item.id, 'shop.boughtAt': now },
     },
     { returnDocument: 'after', projection: MINE }
   ));
-  if (done) return [200, { ...mine(done), bought: item.id }];
+  if (done) return [200, { ...mine(done), bought: item.id, paid: price }];
 
   // Why not?
   const doc = await col.findOne({ userId: user.userId }, { projection: MINE });
   if (!doc) return [400, { error: 'You don’t have any clicks yet: click Trusty at the top of the page to earn some.' }];
   if (ownedSet(doc.shop && doc.shop.owned).has(item.id)) return [409, { error: `You already have ${item.name}.`, ...mine(doc) }];
-  const short = item.price - (doc.clicks || 0);
-  if (short > 0) return [400, { error: `${item.name} costs ${fmt(item.price)} clicks: you need ${fmt(short)} more.`, ...mine(doc) }];
+  const short = price - (doc.clicks || 0);
+  if (short > 0) return [400, { error: `${item.name} costs ${fmt(price)} clicks: you need ${fmt(short)} more.`, ...mine(doc) }];
   return [409, { error: 'Something changed in the meantime. Try again?', ...mine(doc) }];
 }
 
@@ -162,15 +184,16 @@ export default async function shop(req, res) {
 
     const extra = () => extraGoals(db, user.userId);
     if (req.method === 'GET') {
-      const [doc, more] = await Promise.all([col.findOne({ userId: user.userId }, { projection: MINE }), extra()]);
-      return res.status(200).json({ ...mine(doc, more), house: isHouse(user.username), items: ITEMS.length });
+      const [doc, more, sale] = await Promise.all([col.findOne({ userId: user.userId }, { projection: MINE }), extra(), saleEvent()]);
+      return res.status(200).json({ ...mine(doc, more), house: isHouse(user.username), items: ITEMS.length, sale });
     }
     if (req.method !== 'POST') return res.status(405).json({ message: 'Method Not Allowed' });
 
     const order = cleanOrder(req.body);
     if (!order) return res.status(400).json({ error: 'That’s not something the shop sells.' });
     if (isHouse(user.username)) return res.status(403).json({ error: 'Trusty’s account is the house: it can’t shop.' });
-    const [status, answer] = order.do === 'buy' ? await buy(col, user, order.item, new Date(), extra)
+    const expected = Number.isSafeInteger(req.body.price) && req.body.price >= 0 ? req.body.price : null;
+    const [status, answer] = order.do === 'buy' ? await buy(col, user, order.item, new Date(), extra, await saleEvent(), expected)
       : order.do === 'claim' ? await claim(col, user, order.item, new Date(), extra)
         : await equip(col, user, order.item);
     return res.status(status).json(answer);
