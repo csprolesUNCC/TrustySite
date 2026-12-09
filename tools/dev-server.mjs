@@ -907,6 +907,8 @@ export function startServer(port = 8787) {
     let data = fs.readFileSync(file);
     // The same security headers vercel.json sends, so the smoke test catches a page they'd break.
     const headers = { 'Content-Type': type, 'Cache-Control': 'no-cache', ...SECURITY_HEADERS };
+    // Fonts can be loaded from anywhere, as vercel.json lets them: the emails (utils/email.js) use them.
+    if (/^fonts\//.test(rel)) headers['Access-Control-Allow-Origin'] = '*';
     if (/text|javascript|json|xml|svg/.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] || '') && req.method !== 'HEAD') {
       data = zlib.gzipSync(data);
       headers['Content-Encoding'] = 'gzip';
