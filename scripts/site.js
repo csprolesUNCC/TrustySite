@@ -1,5 +1,6 @@
 // Shared chrome (header/footer), session state, and small DOM helpers for every page.
 import { rankFor, nextRank, rankProgress, dailyBonus, dayOf } from '/scripts/milestones.js';
+import { PER_SECOND as CLICK_LIMIT, PAGE as CLICK_BATCH } from '/scripts/clicker.js';
 
 const LS_FLAG = 'isUserLoggedIn';
 const LS_USER = 'username';
@@ -12,7 +13,6 @@ const LS_RANK_OWNER = 'trusty:rank:owner';
 const LS_NAME_KEYS = ['trusty:trustle:owner', LS_RANK_OWNER];
 const FACE = '/images/icons/mobile-icon-96.webp';
 const ADMIN_PAGE = '/pages/admin.html';
-const CLICK_LIMIT = 3; // header clicker: clicks per second
 const NOTE_MS = 4500; // how long a rank up or daily bonus note stays under the clicker
 
 function lsGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -348,15 +348,16 @@ function setupClicker(button, news) {
   const face = button.querySelector('.clicker-face');
   const dailyBadge = h('span', { class: 'clicker-daily', 'aria-hidden': 'true', hidden: true });
   button.append(dailyBadge);
-  // Shown count = highest total the server has reported + clicks whose POST hasn't answered yet.
+  // Shown count = highest total the server has reported + clicks waiting to be sent + clicks sent but not answered.
   let serverCount = 0;
+  let pending = 0;
   let inFlight = 0;
   let loaded = false;
   // The daily bonus as GET /api/clicks last told it ({ ready, streak, next }), and the day that was.
   let daily = null;
   let dailyDay = null;
   const render = () => {
-    const count = serverCount + inFlight;
+    const count = serverCount + pending + inFlight;
     countEl.textContent = fmt(count);
     // The ring around Trusty fills up toward the next click rank (scripts/milestones.js).
     face.style.setProperty('--progress', rankProgress(count).toFixed(3));
@@ -471,19 +472,29 @@ function setupClicker(button, news) {
     return false;
   };
 
-  button.addEventListener('click', async () => {
-    if (tooFast()) {
-      if (!slowNote) {
-        slowNote = floatUp('Slow down!', 'plus-one slow-down');
-        slowNote.addEventListener('animationend', () => { slowNote = null; });
-      }
-      return;
-    }
-    inFlight += 1;
-    render();
-    floatUp('+1');
+  // Clicks go to the server in batches (scripts/clicker.js): CLICK_BATCH.idle after the last click, at the latest
+  // CLICK_BATCH.wait after the first one waiting, or once CLICK_BATCH.max are waiting. One request at a time;
+  // clicks made meanwhile wait for the next one. The day's first click goes at once, so its bonus shows straight
+  // away, and whatever's waiting goes when the page is hidden or left (keepalive outlives the page).
+  let idleTimer = null;
+  let waitTimer = null;
+  let sending = false;
+  const send = async (leaving = false) => {
+    clearTimeout(idleTimer);
+    clearTimeout(waitTimer);
+    idleTimer = waitTimer = null;
+    if (!pending || (sending && !leaving)) return;
+    const count = pending;
+    pending = 0;
+    inFlight += count;
+    sending = true;
     try {
-      const res = await fetch('/api/clicks', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+      const res = await fetch('/api/clicks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ count }),
+        keepalive: leaving
+      });
       if (res.status === 401) {
         sessionExpired();
         return;
@@ -496,12 +507,39 @@ function setupClicker(button, news) {
         else if (daily && daily.ready) daily = { ...daily, ready: false };
         checkRank();
       }
-    } catch { /* the click didn't land; drop it from the optimistic count */ }
+    } catch { /* the clicks didn't land; drop them from the optimistic count */ }
     finally {
-      inFlight -= 1;
+      inFlight -= count;
+      sending = false;
       render();
     }
+    // Clicks made while that was on its way.
+    if (pending) schedule();
+  };
+  const schedule = () => {
+    if (pending >= CLICK_BATCH.max) { send(); return; }
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(send, CLICK_BATCH.idle);
+    if (!waitTimer) waitTimer = setTimeout(send, CLICK_BATCH.wait);
+  };
+
+  button.addEventListener('click', () => {
+    if (tooFast()) {
+      if (!slowNote) {
+        slowNote = floatUp('Slow down!', 'plus-one slow-down');
+        slowNote.addEventListener('animationend', () => { slowNote = null; });
+      }
+      return;
+    }
+    pending += 1;
+    render();
+    floatUp('+1');
+    if (daily && daily.ready && !sending && !inFlight) send();
+    else schedule();
   });
+  const leave = () => { if (pending) send(true); };
+  window.addEventListener('pagehide', leave);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
 
   // Clicks earned elsewhere on the page (watching Trusty TV, finishing a Trustle) float up as +N like a click does.
   document.addEventListener('trusty:clicks', (e) => {

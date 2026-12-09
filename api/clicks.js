@@ -2,12 +2,10 @@ import { connectToDatabase } from '../utils/db.js';
 import { authenticateUser } from '../utils/auth.js';
 import { CHANNELS } from '../scripts/tv-lineup.js';
 import { dayOf, dailyClaim, dailyStatus } from '../scripts/milestones.js';
+import { PER_SECOND, CLICK_MS, BURST_MS, cleanCount } from '../scripts/clicker.js';
 
-// At most MAX_CLICKS clicks per WINDOW_MS (the header clicker enforces the same limit).
-// The server allows a little slack so network jitter doesn't reject honest clicks.
-const MAX_CLICKS = 3;
-const WINDOW_MS = 1000;
-const JITTER_MS = 100;
+// The header clicker sends its clicks in batches (POST { count }), at most PER_SECOND a second on average,
+// kept to by the account's click clock (scripts/clicker.js explains it).
 
 // Watching Trusty TV (POST ?action=tv) earns TV_CLICKS clicks every TV_EVERY_MS, at most once per
 // window for the account no matter how many tabs are open. The slack covers timer and network jitter.
@@ -79,7 +77,7 @@ export default async (req, res) => {
             // No match: either this user has never clicked, or the last reward was too recent.
             const inserted = await collection.updateOne(
                 { userId: user.userId },
-                { $setOnInsert: { clicks: TV_CLICKS, username: user.username, lastTvReward: now, recent: [], tvSeconds: seconds } },
+                { $setOnInsert: { clicks: TV_CLICKS, username: user.username, lastTvReward: now, tvSeconds: seconds } },
                 { upsert: true }
             );
             if (inserted.upsertedCount) {
@@ -89,23 +87,33 @@ export default async (req, res) => {
         }
 
         if (req.method === 'POST') {
+            const count = cleanCount(req.body);
+            if (count === null) return res.status(400).json({ error: 'That’s not a number of clicks.' });
             const now = new Date();
             const today = dayOf(now);
-            const cutoff = new Date(now.getTime() - WINDOW_MS + JITTER_MS);
-            // `recent` keeps the times of the last MAX_CLICKS clicks, newest first. A click only
-            // counts if the oldest of those is outside the window (or there aren't that many yet).
+            const cost = count * CLICK_MS;
+            // The batch counts only if the click clock stays within BURST_MS of now once it's moved on by the
+            // batch's clicks from whichever is later, the clock or now (clickClock() in scripts/clicker.js), all in
+            // one update so two tabs can't both spend the same time. `recent` was the clock before batching.
             const result = await collection.findOneAndUpdate(
-                { userId: user.userId, [`recent.${MAX_CLICKS - 1}`]: { $not: { $gt: cutoff } } },
-                {
-                    $inc: { clicks: 1 },
-                    $set: { username: user.username, lastClicked: now },
-                    $push: { recent: { $each: [now], $position: 0, $slice: MAX_CLICKS } }
-                },
+                { userId: user.userId, clickClock: { $not: { $gt: new Date(now.getTime() + BURST_MS - cost) } } },
+                [
+                    {
+                        $set: {
+                            clicks: { $add: [{ $ifNull: ['$clicks', 0] }, count] },
+                            // $literal: in a pipeline a name starting with $ would be read as a field.
+                            username: { $literal: user.username },
+                            lastClicked: now,
+                            clickClock: { $add: [{ $max: ['$clickClock', now] }, cost] }
+                        }
+                    },
+                    { $unset: 'recent' }
+                ],
                 { returnDocument: 'after', projection: { clicks: 1, daily: 1 } }
             );
             const doc = result && 'value' in result ? result.value : result;
             if (doc) {
-                // The click already counted, so a problem with the bonus doesn't fail it: the next click tries again.
+                // The clicks already counted, so a problem with the bonus doesn't fail them: the next batch tries again.
                 const bonus = await payDaily(collection, user.userId, doc.daily, today).catch((error) => {
                     console.error('Daily bonus error:', error);
                     return null;
@@ -118,13 +126,13 @@ export default async (req, res) => {
             const first = dailyClaim(null, today);
             const inserted = await collection.updateOne(
                 { userId: user.userId },
-                { $setOnInsert: { clicks: 1 + first.added, username: user.username, lastClicked: now, recent: [now], daily: { day: today, streak: first.streak } } },
+                { $setOnInsert: { clicks: count + first.added, username: user.username, lastClicked: now, clickClock: new Date(now.getTime() + cost), daily: { day: today, streak: first.streak } } },
                 { upsert: true }
             );
             if (inserted.upsertedCount) {
-                return res.status(200).json({ clicks: 1 + first.added, daily: first });
+                return res.status(200).json({ clicks: count + first.added, daily: first });
             }
-            return res.status(429).json({ error: `Slow down! Max ${MAX_CLICKS} clicks per second.` });
+            return res.status(429).json({ error: `Slow down! Max ${PER_SECOND} clicks per second.` });
         }
 
         return res.status(405).json({ message: 'Method Not Allowed' });

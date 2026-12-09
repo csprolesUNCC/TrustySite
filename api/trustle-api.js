@@ -53,7 +53,7 @@ async function payRewards(db, user, games) {
         // No match: either this account has never clicked, or another request has just paid for this puzzle.
         const inserted = await col.updateOne(
             { userId: user.userId },
-            { $setOnInsert: { clicks, username: user.username, recent: [], trustleRewards: [paid] } },
+            { $setOnInsert: { clicks, username: user.username, trustleRewards: [paid] } },
             { upsert: true }
         );
         if (inserted.upsertedCount) added += clicks;

@@ -25,6 +25,7 @@ import { MACHINE as SLOT_MACHINE } from '../scripts/slots.js';
 import { memoryJackpot } from '../utils/slots-jackpot.js';
 import { puzzleNumber, cleanGame, rewardFor, rewardable } from '../scripts/trustle.js';
 import { dayOf, dailyClaim, dailyStatus } from '../scripts/milestones.js';
+import { cleanCount } from '../scripts/clicker.js';
 import { isHouse } from '../utils/house.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -103,8 +104,10 @@ async function api(req, url, body) {
       account.clicks += 5;
       return [200, { clicks: account.clicks, added: 5 }];
     }
-    // A click, and the daily bonus with the day's first one, as api/clicks.js pays it.
-    account.clicks += 1;
+    // A batch of clicks, and the daily bonus with the day's first one, as api/clicks.js pays it.
+    const count = cleanCount(body);
+    if (count === null) return [400, { error: 'That’s not a number of clicks.' }];
+    account.clicks += count;
     const claim = dailyClaim(account.daily, dayOf());
     if (!claim) return [200, { clicks: account.clicks }];
     account.daily = { day: dayOf(), streak: claim.streak };
