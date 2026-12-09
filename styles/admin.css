@@ -236,3 +236,18 @@ a.admin-user-email:hover { color: var(--blue); text-decoration: underline; }
 .admin-health li[data-ok="no"] { background: var(--note-pink); border-color: var(--red); }
 .admin-health-state { font-weight: 800; }
 .admin-health li[data-ok="no"] .admin-health-state { color: var(--red); }
+
+/* Feature requests tab (utils/feature-requests.js): plain cards, the status tag first, the text under the title */
+.admin-requests-filter { margin: 0; min-width: min(100%, 260px); }
+.admin-requests-note { margin: 0 0 6px; font-size: .92rem; }
+.admin-requests li { align-items: center; background: var(--card); border-color: var(--ink); }
+.admin-requests-title { min-width: 0; overflow-wrap: anywhere; }
+.admin-requests-text { flex-basis: 100%; margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.admin-requests-history { flex-basis: 100%; margin: 0; font-size: .85rem; color: var(--pencil); }
+.admin-requests-actions { flex-basis: 100%; align-items: center; gap: 8px; }
+.admin-requests-actions select { width: auto; padding-block: 6px; }
+.admin-requests-payout { padding-block: 6px; }
+.admin-requests-pay { display: inline-flex; align-items: center; gap: 6px; font-size: .92rem; font-weight: 700; }
+.admin-requests-pay[hidden] { display: none; }
+.admin-requests-payout { width: 7.5em; }
+.admin-requests-none { color: var(--pencil); }

@@ -3,6 +3,7 @@ import { rankFor, nextRank, rankProgress, dailyBonus, dayOf, CLICKER, pressPays,
 import { DEFAULTS as SHOP_DEFAULTS, itemById, cleanStyle, LETTER_FONTS, BY_LETTER } from '/scripts/rewards/shop.js';
 import { cleanEvent, isOn, perksLine, whenLine, isBannerOnly } from '/scripts/rewards/events.js';
 import { NOTES, BOARD_LABELS, BOARD_TOP, cleanNote, noteHref, agoLine, ordinal } from '/scripts/core/notifications.js';
+import { statusLine } from '/scripts/core/feature-requests.js';
 import { startSketch } from '/scripts/core/sketch.js';
 
 const LS_FLAG = 'isUserLoggedIn';
@@ -342,7 +343,18 @@ const ICON_CARET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 
 const ICON_MAIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 6.6c5.8-.5 11.4-.4 17.2.1.3 3.6.3 7.2 0 10.8-5.7.5-11.4.5-17.1 0-.4-3.6-.4-7.3-.1-10.9Z"/><path d="M3.8 7.2c2.8 2.3 5.5 4.3 8.3 6.1 2.9-1.9 5.6-3.9 8.2-6.1"/></svg>';
 
+const ICON_IDEA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.1 17.2c-.1-1.9-.9-2.9-2-4.2-1.6-1.9-1.8-4.6-.5-6.6 1.3-2 3.6-3 5.8-2.7 2.5.3 4.5 2.2 4.9 4.7.3 1.8-.3 3.4-1.4 4.7-1.1 1.2-1.8 2.3-1.8 4.1"/><path d="M9.3 17.4c1.8.2 3.5.2 5.3-.1M9.6 20.1c1.6.2 3.2.2 4.7 0M10.9 22.2c.7.1 1.4.1 2 0"/></svg>';
+
 const ICON_MENU = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path class="icon-open" d="M4 7c5-.6 11 .4 16-.2M4 12.2c6 .4 10-.5 16 0M4 17.4c4-.4 10 .3 16-.3"/><path class="icon-close" d="M6.2 6c4 4 7.8 8.2 11.8 12.2M18 5.8C14 10 10 14 6 18.2"/></svg>';
+
+// The "Request a feature" dialog (scripts/core/feature-request-dialog.js), only loaded once it's asked for. From the
+// menu, the menu closes first.
+function openFeatureRequest() {
+  if (document.documentElement.classList.contains('menu-open')) document.querySelector('.menu-toggle')?.click();
+  import('/scripts/core/feature-request-dialog.js')
+    .then((m) => m.openFeatureRequest())
+    .catch(() => toast('Couldn’t open that. Try again?', 'error'));
+}
 
 // Under their name in the header everyone gets a small Shop button (the Item Shop), and admins an Admin button
 // in its place, so the row is no wider than the name; the menu has both next to Log out.
@@ -357,6 +369,7 @@ function accountContent({ menu = false } = {}) {
       return [
         name,
         h('a', { class: 'btn btn-outline btn-sm', href: SHOP_PAGE, 'aria-current': here(SHOP_PAGE) }, 'Item Shop'),
+        session.isAdmin ? null : h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: openFeatureRequest }, 'Request a feature'),
         session.isAdmin ? h('a', { class: 'btn btn-highlight btn-sm', href: ADMIN_PAGE, 'aria-current': here(ADMIN_PAGE) }, 'Admin panel') : null,
         logOut,
       ].filter(Boolean);
@@ -390,6 +403,10 @@ class TrustyHeader extends HTMLElement {
     mailToggle.innerHTML = ICON_MAIL;
     const mailPanel = h('div', { class: 'mail-panel', id: 'mail-panel', role: 'region', 'aria-label': 'Notifications', hidden: true });
     const mail = h('div', { class: 'mail', hidden: true }, mailToggle, mailPanel);
+    // Request a feature (players, not admins): opens a dialog (scripts/core/feature-request-dialog.js). It goes
+    // wherever the mail button goes, just before it.
+    const idea = h('button', { type: 'button', class: 'mail-toggle idea-toggle', hidden: true, 'aria-label': 'Request a feature', title: 'Request a feature', onclick: openFeatureRequest });
+    idea.innerHTML = ICON_IDEA;
 
     const toggle = h('button', { type: 'button', class: 'menu-toggle', 'aria-expanded': 'false', 'aria-controls': 'mobile-menu', 'aria-label': 'Open menu' });
     toggle.innerHTML = ICON_MENU;
@@ -408,7 +425,7 @@ class TrustyHeader extends HTMLElement {
             h('img', { class: 'brand-mark ink', src: FACE, alt: '', width: 40, height: 40 }),
             h('span', { class: 'brand-name' }, 'Trusty ', h('small', null, 'da'), ' Horse')),
           h('nav', { class: 'site-nav', 'aria-label': 'Main' }, navList({ dropdowns: true })),
-          h('div', { class: 'header-actions' }, clicker, clickerNews, mail, desktopAccount, toggle)),
+          h('div', { class: 'header-actions' }, clicker, clickerNews, idea, mail, desktopAccount, toggle)),
         menu));
 
     // The mail button sits under the name, next to the Shop (or Admin) button, while the full nav shows, so the
@@ -419,6 +436,7 @@ class TrustyHeader extends HTMLElement {
       const under = fullNav.matches ? desktopAccount.querySelector('.account-under') : null;
       if (under) { if (mail.parentElement !== under) under.append(mail); }
       else if (mail.parentElement !== actions || mail.nextElementSibling !== desktopAccount) actions.insertBefore(mail, desktopAccount);
+      if (idea.nextElementSibling !== mail) mail.before(idea);
     };
     fullNav.addEventListener('change', placeMail);
 
@@ -428,6 +446,7 @@ class TrustyHeader extends HTMLElement {
       mobileAccount.replaceChildren(...accountContent({ menu: true }));
       clicker.hidden = !session.loggedIn;
       mail.hidden = !session.loggedIn;
+      idea.hidden = !session.loggedIn || session.isAdmin;
       placeMail();
     };
     renderAccount();
@@ -730,13 +749,16 @@ function setupClicker(button, news) {
 
 /* ---------- Notifications (scripts/core/notifications.js) ---------- */
 
-const NOTE_ICONS = { payment: '💸', weekly: '🏆', passed: '🏇', announce: '📣' };
+const NOTE_ICONS = { payment: '💸', weekly: '🏆', passed: '🏇', announce: '📣', request: '💡' };
 
 // What a notification says. Names come from other players, so they're only ever text (styled like everywhere else).
 function noteBody(note) {
   const who = (name) => styleName(h('strong', { class: 'mail-name' }, name), name);
   if (note.kind === 'announce') {
     return [h('span', null, h('strong', null, 'From the Trusty team: '), h('span', { class: 'mail-message' }, note.text))];
+  }
+  if (note.kind === 'request') {
+    return [h('span', null, 'Your feature request ', h('strong', null, `“${note.title}”`), ` ${statusLine(note.status, note.payout)}`)];
   }
   if (note.kind === 'payment') {
     return [

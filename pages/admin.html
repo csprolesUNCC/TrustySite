@@ -69,6 +69,7 @@
                             <li><a href="#announce" data-tab="announce">Notifications</a></li>
                             <li><a href="#events" data-tab="events">Events and banners</a></li>
                             <li><a href="#email" data-tab="email">Email</a></li>
+                            <li><a href="#requests" data-tab="requests">Feature requests</a></li>
                         </ul>
                     </div>
                     <div class="admin-group" data-group="economy">
@@ -229,6 +230,19 @@
                     <ul class="admin-flagged" id="payments" aria-label="Big HayPay payments, newest first"></ul>
                 </section>
 
+                <section class="admin-panel" id="panel-requests" aria-labelledby="title-requests" data-tab="requests" hidden>
+                    <h2 class="admin-panel-title" id="title-requests">Feature requests</h2>
+                    <div class="admin-head">
+                        <p class="admin-summary" id="requests-summary" role="status"></p>
+                        <div class="field admin-requests-filter">
+                            <label for="requests-filter">Show</label>
+                            <select id="requests-filter"></select>
+                        </div>
+                    </div>
+                    <p class="muted admin-requests-note" id="requests-note"></p>
+                    <ul class="admin-flagged admin-requests" id="requests" aria-label="Feature requests, newest first"></ul>
+                </section>
+
                 <section class="admin-panel" id="panel-email" aria-labelledby="title-email" data-tab="email" hidden>
                     <h2 class="admin-panel-title" id="title-email">Email</h2>
                     <div class="admin-head">
@@ -341,6 +355,7 @@
         import { WEEKLY_BOARDS, PLACES, MAX_PRIZE, MAX_MIN_PLAYERS, cleanSettings, prizeLine, weekLine, dateLine } from '/scripts/games/weekly.js';
         import { TRANSFER } from '/scripts/rewards/transfer.js';
         import { ANNOUNCE_MAX } from '/scripts/core/notifications.js';
+        import { REQUEST, STATUSES, STATUS_KEYS, ADMIN_STATUSES, canTag } from '/scripts/core/feature-requests.js';
         import { KIND_NAMES, TIERS, ITEMS } from '/scripts/rewards/shop.js';
         import { onLobby } from '/scripts/core/presence.js';
 
@@ -1091,6 +1106,92 @@
             }
         });
 
+        /* ---------- Feature requests ---------- */
+
+        // What players asked for from the header's 💡 button (utils/feature-requests.js). Tagging one tells its player
+        // in a notification; tagging an approved or planned one Built pays them the payout (once).
+        let requests = [];
+
+        $('requests-filter').replaceChildren(
+            h('option', { value: 'open' }, 'Not decided yet (sent or under review)'),
+            h('option', { value: '' }, 'Everything'),
+            ...STATUS_KEYS.map((key) => h('option', { value: key }, STATUSES[key])));
+        $('requests-note').textContent = `Each change sends the player a notification. Approved tells them they’ll get clicks once it’s built; Built pays them (${fmt(REQUEST.payout)} clicks unless you pick another amount, up to ${fmt(REQUEST.maxPayout)}) and can’t be changed after.`;
+
+        function showRequests() {
+            const filter = $('requests-filter').value;
+            const shown = requests.filter((r) => (filter === 'open' ? r.status === 'new' || r.status === 'review' : !filter || r.status === filter));
+            const counts = STATUS_KEYS.map((key) => [key, requests.filter((r) => r.status === key).length]).filter(([, n]) => n);
+            $('requests-summary').textContent = requests.length
+                ? `${plural(requests.length, 'request')}: ${counts.map(([key, n]) => `${fmt(n)} ${STATUSES[key].toLowerCase()}`).join(', ')}.`
+                : 'Nobody has asked for anything yet.';
+            $('requests').replaceChildren(...(shown.length ? shown.map(requestItem)
+                : requests.length ? [h('li', { class: 'admin-requests-none' }, 'None of those.')] : []));
+        }
+
+        function requestItem(r) {
+            const select = h('select', { class: 'input', 'aria-label': `New status for “${r.title}”` },
+                ADMIN_STATUSES.filter((s) => canTag(r.status, s)).map((s) => h('option', { value: s }, STATUSES[s])));
+            const payout = h('input', { type: 'number', min: 0, max: REQUEST.maxPayout, step: 1, value: REQUEST.payout, inputmode: 'numeric', 'aria-label': 'Clicks to pay', class: 'input admin-requests-payout' });
+            const payoutField = h('label', { class: 'admin-requests-pay' }, 'Pay ', payout, ' clicks');
+            const save = h('button', { type: 'button', class: 'btn btn-sm' }, 'Tag it');
+            const syncPayout = () => { payoutField.hidden = select.value !== 'done'; };
+            select.addEventListener('change', syncPayout);
+            syncPayout();
+            save.addEventListener('click', () => tagRequest(r, select.value, payout.value, [select, payout, save]));
+            const history = (r.history || []).map((e) => `${STATUSES[e.status] || e.status} by ${e.by} ${formatDate(e.at)}`).join(' · ');
+            return h('li', null,
+                h('span', { class: 'tag feature-status', dataset: { status: r.status } }, STATUSES[r.status] || r.status),
+                h('strong', { class: 'admin-requests-title' }, r.title),
+                nameLink(r.name, 'admin-user-name'),
+                h('span', { class: 'admin-user-joined' }, formatDate(r.at)),
+                r.text ? h('p', { class: 'admin-requests-text' }, r.text) : null,
+                history || r.status === 'done' ? h('p', { class: 'admin-requests-history' },
+                    [history, r.status === 'done' ? `Paid ${fmt(r.payout || 0)} clicks` : ''].filter(Boolean).join(' · ')) : null,
+                select.options.length ? h('span', { class: 'btn-row admin-requests-actions' }, select, payoutField, save) : null);
+        }
+
+        async function tagRequest(r, status, payout, controls) {
+            const pay = status === 'done' ? Number(payout) : 0;
+            if (status === 'done' && !(Number.isSafeInteger(pay) && pay >= 0 && pay <= REQUEST.maxPayout)) {
+                toast(`Pick a payout of 0 to ${fmt(REQUEST.maxPayout)} clicks.`, 'error');
+                return;
+            }
+            if (status === 'done' && !confirm(`Mark “${r.title}” built and pay ${r.name} ${plural(pay, 'click')}? It can’t be undone.`)) return;
+            controls.forEach((c) => { c.disabled = true; });
+            try {
+                const { res, data, denied } = await request('', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'request', id: r.id, status, payout: pay }),
+                });
+                if (denied) return;
+                if (!res.ok) throw new Error(data.error || 'Couldn’t do that. Try again?');
+                toast(`${STATUSES[status]}. ${r.name} got a notification.`, 'success');
+                loadRequests();
+            } catch (error) {
+                controls.forEach((c) => { c.disabled = false; });
+                toast(error.message, 'error');
+            }
+        }
+
+        async function loadRequests() {
+            const summary = $('requests-summary');
+            if (!requests.length) summary.textContent = 'Loading requests…';
+            try {
+                const { res, data, denied } = await request('&view=requests');
+                if (denied) return;
+                if (!res.ok || !Array.isArray(data.requests)) throw new Error(`HTTP ${res.status}`);
+                requests = data.requests;
+                showRequests();
+            } catch {
+                loaded.delete('requests');
+                $('requests').replaceChildren();
+                summary.replaceChildren('Couldn’t load the requests. ', retryButton('requests'));
+            }
+        }
+        $('requests-filter').addEventListener('change', showRequests);
+
         /* ---------- Shop and prizes overview ---------- */
 
         // What the Item Shop sells most and what the weekly boards paid (utils/admin-site.js). Read-only.
@@ -1291,7 +1392,7 @@
         const panels = Object.fromEntries([...document.querySelectorAll('.admin-panel')].map((p) => [p.dataset.tab, p]));
         const loaders = {
             drawings: loadDrawings, users: loadUsers, daily: loadDaily,
-            announce: loadAnnounce, events: loadEvents, email: loadEmail,
+            announce: loadAnnounce, events: loadEvents, email: loadEmail, requests: loadRequests,
             payments: loadPayments, weekly: loadWeekly, shop: loadShop,
             stats: loadStats, health: loadHealth, log: loadLog,
         };
