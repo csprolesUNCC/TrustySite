@@ -2249,6 +2249,54 @@ dialog.reader::backdrop { background: #1e1f23; }
   background-attachment: fixed;
 }
 
+/* Manila Folder: tan folder stock, a tab sticking up from every notebook sheet, and a red CONFIDENTIAL stamp in
+   the corner of the screen. */
+:root[data-site-theme="manila"] {
+  --paper: #e9d3a1; --paper-deep: #dcc086; --card: #fbf3df;
+  --rule: #d9c08e; --rule-faint: #ebdcb8; --margin: #b3262a; --grid: #e2cb98; --grid-strong: #d4b981;
+  --blue: #a8231e; --blue-dark: #7f1915; --red: #a8231e;
+  --note-yellow: #fff3c4;
+  --stamp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='100' viewBox='0 0 260 100'%3E%3Cg transform='rotate(-10 130 50)' fill='%23b3262a' fill-opacity='.3' stroke='%23b3262a' stroke-opacity='.3'%3E%3Crect x='14' y='27' width='232' height='46' rx='4' fill='none' stroke-width='4'/%3E%3Ctext x='130' y='61' text-anchor='middle' font-family='Impact, Arial Black, sans-serif' font-size='30' letter-spacing='3' stroke='none'%3ECONFIDENTIAL%3C/text%3E%3C/g%3E%3C/svg%3E");
+}
+:root[data-site-theme="manila"] body {
+  background-image: var(--stamp), repeating-linear-gradient(91deg, rgba(120, 84, 30, .05) 0 1px, transparent 1px 6px);
+  background-position: right 16px bottom 16px, 0 0;
+  background-size: 260px 100px, auto;
+  background-repeat: no-repeat, repeat;
+  background-attachment: fixed, scroll;
+}
+:root[data-site-theme="manila"] main .sheet::after {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: calc(var(--margin-x) + 12px);
+  width: min(190px, 40%);
+  height: 15px;
+  background: var(--card);
+  border-radius: 9px 9px 0 0;
+  box-shadow: 0 -2px 3px -1px rgba(90, 60, 20, .18);
+  pointer-events: none;
+}
+
+/* Rodeo: a faded denim page, rawhide cards and panels with a stitched seam around them, and a denim footer. */
+:root[data-site-theme="rodeo"] {
+  --paper: #c9d7e8; --paper-deep: #b3c6dd; --card: #f7ead3;
+  --ink: #1d2433; --ink-soft: #343c4d; --pencil: #4f576a; --pencil-light: #7d8494;
+  --rule: #dcc6a0; --rule-faint: #ebdcc2; --margin: #b0542a; --grid: #e0cdab; --grid-strong: #d1b98f;
+  --blue: #8b4513; --blue-dark: #6a3410; --red: #b0362a;
+  --note-yellow: #fbefc9;
+}
+:root[data-site-theme="rodeo"] body {
+  background-image:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .16) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(-45deg, rgba(30, 50, 90, .09) 0 1px, transparent 1px 4px);
+}
+:root[data-site-theme="rodeo"] :is(.card, .panel) {
+  outline: 2px dashed rgba(176, 108, 42, .75);
+  outline-offset: -7px;
+}
+:root[data-site-theme="rodeo"] .site-footer { background: #3d5a85; --ink: #fff; --ink-soft: #e6eefa; --pencil: #cfdcf0; --blue: #f3d29b; --blue-dark: #fff0d4; color: #fff; }
+
 /* Channel Surfer (earned): off-air grey with a faint dot screen, and test-pattern color bars down both margins. */
 :root[data-site-theme="channel-surfer"] {
   --paper: #ececea; --paper-deep: #dededb; --card: #fafaf8;
@@ -2542,6 +2590,8 @@ dialog.reader::backdrop { background: #1e1f23; }
 /* Upside Down and Double-Struck are Unicode letters too (upsideDown() and doubleStruck() in scripts/rewards/shop.js). */
 .uname[data-font="upside-down"] .uname-ink { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 600; }
 .uname[data-font="double-struck"] .uname-ink { font-family: "Cambria Math", "STIX Two Math", "Noto Sans Math", system-ui, sans-serif; font-weight: 400; letter-spacing: .03em; }
+/* Bingo Balls: Unicode circled letters (circled() in scripts/rewards/shop.js). */
+.uname[data-font="bingo"] .uname-ink { font-family: "Segoe UI Symbol", "Apple Symbols", system-ui, -apple-system, sans-serif; font-weight: 400; letter-spacing: .04em; }
 /* Wobbly and Ransom Note get a span per letter (.uname-ch, with its place in the name as --i). */
 .uname:is([data-font="wobbly"], [data-font="ransom"]) .uname-ch { display: inline-block; }
 .uname[data-font="wobbly"] .uname-ch {
@@ -2571,7 +2621,7 @@ dialog.reader::backdrop { background: #1e1f23; }
 .uname[data-font="ransom"] .uname-ch:nth-child(5n + 4) { font-family: var(--font-marker); font-weight: 400; background: #ffd1e0; rotate: 5deg; font-size: 1.05em; }
 .uname[data-font="ransom"] .uname-ch:nth-child(5n) { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 900; background: #cfe6ff; rotate: -6deg; font-size: .95em; font-style: italic; }
 .uname[data-font="ransom"]:is([data-color="two-tone"], [data-color="silver"], [data-color="gilded"], [data-color="rainbow"], [data-color="sunset-ombre"], [data-color="holographic"], [data-color="fire"], [data-color="galaxy"],
-  [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"]) .uname-ch {
+  [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"], [data-color="watermelon"], [data-color="neapolitan"]) .uname-ch {
   background: none;
   box-shadow: none;
 }
@@ -2597,7 +2647,7 @@ dialog.reader::backdrop { background: #1e1f23; }
 /* The gradient inks are the background showing through the letters, so their outline is a drop shadow (a text
    shadow would cover the gradient). */
 .uname:is([data-color="two-tone"], [data-color="silver"], [data-color="gilded"], [data-color="rainbow"], [data-color="sunset-ombre"], [data-color="holographic"], [data-color="fire"], [data-color="galaxy"],
-  [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"]) .uname-ink {
+  [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"], [data-color="watermelon"], [data-color="neapolitan"]) .uname-ink {
   background: var(--uname-ink) 0 0 / var(--uname-size, 100%) 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -2663,6 +2713,16 @@ dialog.reader::backdrop { background: #1e1f23; }
   animation: galaxy-drift 9s linear infinite;
 }
 @keyframes galaxy-drift { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 28px 22px, -23px 17px, 0 0; } }
+
+/* Watermelon: rind green into juicy pink. Neapolitan: strawberry, vanilla and chocolate stripes, top to bottom. */
+.uname[data-color="watermelon"] .uname-ink {
+  --uname-ink: linear-gradient(90deg, #2f8a3a, #6cc04a 22%, #ff7a92 52%, #e8304f);
+  filter: drop-shadow(0 0 .6px var(--name-outline)) drop-shadow(0 0 .4px var(--name-outline));
+}
+.uname[data-color="neapolitan"] .uname-ink {
+  --uname-ink: linear-gradient(180deg, #f27a9b 0 36%, #f6e4b0 36% 62%, #7a4322 62%);
+  filter: drop-shadow(0 0 .6px var(--name-outline)) drop-shadow(0 0 .4px var(--name-outline));
+}
 
 /* The earned inks (scripts/rewards/shop.js): Morning Routine is sunrise into coffee, Gold Rush is gold streaked
    with dark ore (so it's never taken for the clicks board's gold $), Lucky Sevens is slot-machine cherry red. */
@@ -2872,8 +2932,8 @@ dialog.reader::backdrop { background: #1e1f23; }
   box-shadow: inset 0 0 .4em rgba(120, 80, 30, .35);
 }
 /* Podium Finish: a little trophy after the name (decoration only, so screen readers skip it). */
-.uname:is([data-highlight="podium"], [data-highlight="horseshoe"]) { padding-right: 0; }
-.uname:is([data-highlight="podium"], [data-highlight="horseshoe"])::after {
+.uname:is([data-highlight="podium"], [data-highlight="horseshoe"], [data-highlight="carrot"]) { padding-right: 0; }
+.uname:is([data-highlight="podium"], [data-highlight="horseshoe"], [data-highlight="carrot"])::after {
   content: "";
   display: inline-block;
   width: .95em;
@@ -2888,6 +2948,10 @@ dialog.reader::backdrop { background: #1e1f23; }
 /* Loyal Steed: a lucky horseshoe after the name, open end up so the luck doesn't run out. */
 .uname[data-highlight="horseshoe"]::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 2.5v8.5a6.5 6.5 0 0 0 13 0V2.5' fill='none' stroke='%231b1b1f' stroke-width='5.4' stroke-linecap='round'/%3E%3Cpath d='M5.5 2.5v8.5a6.5 6.5 0 0 0 13 0V2.5' fill='none' stroke='%23a7adb6' stroke-width='3.4' stroke-linecap='round'/%3E%3Cg fill='%231b1b1f'%3E%3Ccircle cx='5.5' cy='6' r='.75'/%3E%3Ccircle cx='18.5' cy='6' r='.75'/%3E%3Ccircle cx='6.4' cy='13.4' r='.75'/%3E%3Ccircle cx='17.6' cy='13.4' r='.75'/%3E%3C/g%3E%3C/svg%3E");
+}
+/* Carrot (a paid one, sharing the trophy's spot after the name): a carrot with its leafy top. */
+.uname[data-highlight="carrot"]::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 9C17 6 18.5 4 20 2.5M15 9c3-1.2 5.2-1 7 .5M15 9c1.4-2.8 4.2-4 7-4' fill='none' stroke='%232f8a3a' stroke-width='1.9' stroke-linecap='round'/%3E%3Cpath d='M2.5 21.5C5 16 9.5 10.5 13 7.8c1.5-1.1 3.6.7 3.2 2.4C14.5 14 8.5 19.2 2.5 21.5Z' fill='%23f28a1e' stroke='%238a3d00' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M7.5 16.2l1.6 1.1M10.3 12.8l1.5 1.1M12.6 10.2l1.3 1' fill='none' stroke='%238a3d00' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 /* Stallion Sash: a pale blue prize ribbon, notched at both ends. */
 .uname[data-highlight="stallion-sash"] {

@@ -36,10 +36,12 @@ export const ITEMS = [
   { id: 'kraft', kind: 'theme', name: 'Kraft Paper', price: 1000, about: 'A brown paper bag, written on in dark brown pen.', swatch: ['#dcbf94', '#5a3416'] },
   { id: 'chalkboard', kind: 'theme', name: 'Chalkboard', price: 2500, dark: true, about: 'Chalk on a green board, with the pages pinned on top. Easy on the eyes at night.', swatch: ['#28372f', '#f1efe6'] },
   { id: 'pasture', kind: 'theme', name: 'Pasture', price: 5000, about: 'Pale grass green with barn-red trim. Trusty’s home turf.', swatch: ['#e4f0cf', '#a3291f'] },
+  { id: 'manila', kind: 'theme', name: 'Manila Folder', price: 5000, about: 'Tan folder stock with a tab on every page and a red CONFIDENTIAL stamp. Trusty’s secret files.', swatch: ['#e9d3a1', '#a8231e'] },
   { id: 'trusty-times', kind: 'theme', name: 'The Trusty Times', price: 7500, about: 'Grey newsprint and black serif headlines. Extra! Extra!', swatch: ['#ebeae3', '#161616'] },
   { id: 'blueprint', kind: 'theme', name: 'Blueprint', price: 10000, dark: true, about: 'White lines on blueprint blue, like Trusty’s plans for world domination.', swatch: ['#16407c', '#e9f2ff'] },
   { id: 'sunset', kind: 'theme', name: 'Sunset Sketchbook', price: 10000, about: 'Peach paper and plum ink, from a sketchbook left out at golden hour.', swatch: ['#fde2cf', '#8f2f62'] },
   { id: 'snow-day', kind: 'theme', name: 'Snow Day ❄️', price: 10000, about: 'White and ice blue, with snowflakes all down the margins. No school today.', swatch: ['#f2f8ff', '#2366a8'] },
+  { id: 'rodeo', kind: 'theme', name: 'Rodeo', price: 10000, about: 'Faded denim and saddle tan, with stitched seams around the cards. Yeehaw.', swatch: ['#c9d7e8', '#8b4513'] },
   { id: 'tractor-crew', kind: 'theme', name: 'Da Tractor Crew', price: 15000, about: 'Tractor green and yellow with comic-panel borders, straight out of the comics.', swatch: ['#fff3b0', '#2b7a30'] },
   { id: 'hay-day', kind: 'theme', name: 'Hay Day', price: 25000, about: 'Straw and Slots-cabinet blue, from Trusty’s Hay Day.', swatch: ['#f6e3a3', '#2c45b0'] },
   { id: 'golden-horse', kind: 'theme', name: 'Golden Horse 金馬', price: 75000, about: 'Red and gold for the Year of the Horse.', swatch: ['#fff0cf', '#b3121e'] },
@@ -47,7 +49,7 @@ export const ITEMS = [
   { id: 'pegasus', kind: 'theme', name: 'Pegasus', price: 300000, about: 'Cloud white and sky blue, with wings drawn in the margin. Trusty, but higher. The shop’s most expensive theme.', swatch: ['#eef6ff', '#2463b0'] },
 
   // Name fonts. None of them downloads a new font: they're the site's own two, system fonts and Unicode letters.
-  // Blackletter, Upside Down and Double-Struck are Unicode letters (LETTER_FONTS below); Wobbly and Ransom Note put
+  // Blackletter, Upside Down, Double-Struck and Bingo Balls are Unicode letters (LETTER_FONTS below); Wobbly and Ransom Note put
   // each letter in a box of its own (BY_LETTER).
   { id: 'standard', kind: 'font', name: 'Standard', price: 0, about: 'The site’s usual lettering.' },
   { id: 'scrawl', kind: 'font', name: 'Scrawl', price: 500, about: 'Quick handwriting in the margin.' },
@@ -57,6 +59,7 @@ export const ITEMS = [
   { id: 'crayon', kind: 'font', name: 'Crayon', price: 5000, about: 'Waxy and a bit smudged.' },
   { id: 'headline', kind: 'font', name: 'Headline', price: 5000, about: 'Bold condensed serif, for front-page news.' },
   { id: 'upside-down', kind: 'font', name: 'Upside Down', price: 7500, about: 'Your name, flipped on its head. Turn your phone around.' },
+  { id: 'bingo', kind: 'font', name: 'Bingo Balls', price: 7500, about: 'Every letter in a ball of its own, fresh out of the bingo cage. B-4!' },
   { id: 'calligraphy', kind: 'font', name: 'Calligraphy', price: 15000, about: 'Fancy pen, fancy horse.' },
   { id: 'double-struck', kind: 'font', name: 'Double-Struck', price: 20000, about: 'Chalkboard math letters, every stroke drawn twice.' },
   { id: 'blackletter', kind: 'font', name: 'Blackletter', price: 50000, about: 'Ye olde horse.' },
@@ -76,7 +79,9 @@ export const ITEMS = [
   { id: 'hl-orange', kind: 'color', name: 'Highlighter Orange', price: 2500, outline: true, about: 'Traffic-cone orange.' },
   { id: 'hl-purple', kind: 'color', name: 'Highlighter Purple', price: 2500, outline: true, about: 'Grape soda purple.' },
   { id: 'glow-green', kind: 'color', name: 'Glow Green', price: 5000, outline: true, about: 'Glow-in-the-dark green, like the stars on a bedroom ceiling.' },
+  { id: 'watermelon', kind: 'color', name: 'Watermelon', price: 7500, outline: true, about: 'Rind green fading into juicy pink. A summer snack.' },
   { id: 'two-tone', kind: 'color', name: 'Two-Tone Ink', price: 10000, about: 'The four-color pen, blue fading into red.' },
+  { id: 'neapolitan', kind: 'color', name: 'Neapolitan', price: 10000, outline: true, about: 'Strawberry, vanilla and chocolate stripes, like the ice cream nobody eats the vanilla of.' },
   { id: 'sunset-ombre', kind: 'color', name: 'Sunset Ombré', price: 15000, outline: true, about: 'Peach fading into plum, like Sunset Sketchbook.' },
   { id: 'silver', kind: 'color', name: 'Silver', price: 25000, outline: true, about: 'Shiny metal letters.' },
   { id: 'holographic', kind: 'color', name: 'Holographic', price: 75000, outline: true, about: 'A trading-card shine, the colors shifting as you look.' },
@@ -95,6 +100,7 @@ export const ITEMS = [
   { id: 'pastel-green', kind: 'highlight', name: 'Pastel Green', price: 2500, about: 'A soft green swipe.' },
   { id: 'pastel-lavender', kind: 'highlight', name: 'Pastel Lavender', price: 2500, about: 'A soft lavender swipe.' },
   { id: 'sticky-note', kind: 'highlight', name: 'Sticky Note', price: 5000, about: 'Your name on a little yellow sticky note, stuck on a bit crooked.' },
+  { id: 'carrot', kind: 'highlight', name: 'Carrot', price: 5000, about: 'A crunchy carrot after your name. Trusty would trade a lot for one.' },
   { id: 'scribble', kind: 'highlight', name: 'Marker Scribble', price: 7500, about: 'Scribbled in behind your name.' },
   { id: 'circled', kind: 'highlight', name: 'Circled in Red', price: 10000, about: 'A red-pen loop around your name. See me after class.' },
   { id: 'gold-star', kind: 'highlight', name: 'Gold Star Sticker', price: 15000, about: 'A teacher’s gold star after your name. Good job!' },
@@ -308,8 +314,20 @@ export function upsideDown(text) {
   return Array.from(String(text), (ch) => FLIPPED[ch] ?? ch).reverse().join('');
 }
 
+// Bingo Balls names are Unicode's circled letters and digits (Ⓣⓡⓤⓢⓣⓨ), in nearly every device's fonts.
+export function circled(text) {
+  return Array.from(String(text), (ch) => {
+    const code = ch.charCodeAt(0);
+    if (code >= 65 && code <= 90) return String.fromCodePoint(0x24B6 + code - 65);
+    if (code >= 97 && code <= 122) return String.fromCodePoint(0x24D0 + code - 97);
+    if (code >= 49 && code <= 57) return String.fromCodePoint(0x2460 + code - 49);
+    if (code === 48) return '\u24EA';
+    return ch;
+  }).join('');
+}
+
 // Fonts drawn in other Unicode letters, by font id. Screen readers would spell those out, so styleName() in
 // scripts/core/site.js gives them the real name too.
-export const LETTER_FONTS = { blackletter: fraktur, 'double-struck': doubleStruck, 'upside-down': upsideDown };
+export const LETTER_FONTS = { blackletter: fraktur, 'double-struck': doubleStruck, 'upside-down': upsideDown, bingo: circled };
 // Fonts that style each letter on its own (each one in a span of its own, the real name for screen readers).
 export const BY_LETTER = new Set(['wobbly', 'ransom']);

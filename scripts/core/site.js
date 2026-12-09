@@ -201,7 +201,7 @@ function paintName(el, name, style) {
   }
   const look = {};
   for (const kind of ['font', 'color', 'highlight']) if (style[kind]) look[kind] = style[kind];
-  // Blackletter, Double-Struck and Upside Down are drawn in Unicode letters, which screen readers would spell out,
+  // Blackletter, Double-Struck, Upside Down and Bingo Balls are drawn in Unicode letters, which screen readers would spell out,
   // and Wobbly and Ransom Note in a span per letter: screen readers get the real name.
   const swap = Object.hasOwn(LETTER_FONTS, style.font) ? LETTER_FONTS[style.font] : null;
   const drawn = swap ? swap(shown)
