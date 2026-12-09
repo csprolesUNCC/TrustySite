@@ -31,6 +31,11 @@
 .shop-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .shop-card-buttons { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .shop-price { font-family: var(--font-marker); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+/* An Item Shop sale (an admin's event, scripts/rewards/events.js): the full price struck through before the sale one. */
+/* A fixed dark red (cards keep light paper under every theme), dark enough for small text either way round. */
+.shop-price.is-sale { color: #a8182f; }
+.shop-was { color: var(--pencil); font-size: .85em; }
+.tag-sale { background: #a8182f; border-color: #a8182f; color: #fff; }
 
 .tag-legendary { background: var(--ink); color: var(--gold); border-color: var(--ink); }
 

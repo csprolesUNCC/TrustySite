@@ -114,6 +114,7 @@ a.admin-user-name:hover { color: var(--blue); }
 .admin-event-boosts > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
 .admin-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .admin-check input { width: 18px; height: 18px; accent-color: var(--blue); }
+.admin-sale-off { max-width: 220px; }
 .admin-event-row { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .admin-event-row .field { flex: 1 1 140px; }
 

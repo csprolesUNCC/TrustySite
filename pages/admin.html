@@ -130,11 +130,12 @@
                         <button class="btn btn-danger btn-sm" type="button" id="event-end" hidden>End it now</button>
                     </div>
                     <form class="panel admin-event-form" id="event-form" novalidate>
-                        <h3 class="panel-title">Start an event or a banner</h3>
-                        <p class="muted">An event multiplies what the rewards you pick pay (never their daily caps, so reaching a cap takes as long as ever), from midnight Eastern on its first day to midnight after its last. A banner boosts nothing: it’s just a message, like “Maintenance tonight”. Everyone sees either one at the top of every page while it’s on or coming up. Starting one replaces whichever is on, event or banner.</p>
+                        <h3 class="panel-title">Start an event, a sale or a banner</h3>
+                        <p class="muted">An event multiplies what the rewards you pick pay (never their daily caps, so reaching a cap takes as long as ever), from midnight Eastern on its first day to midnight after its last. An Item Shop sale takes a percentage off the shop’s items, picked by type and price tier (earned items are free anyway, so they’re never in it). A banner does neither: it’s just a message, like “Maintenance tonight”. Everyone sees any of them at the top of every page while it’s on or coming up. Starting one replaces whichever is on.</p>
                         <fieldset class="field admin-choice">
                             <legend>What it is</legend>
                             <label class="admin-check"><input type="radio" name="event-kind" value="boost" checked> An event that boosts rewards</label>
+                            <label class="admin-check"><input type="radio" name="event-kind" value="sale"> An Item Shop sale</label>
                             <label class="admin-check"><input type="radio" name="event-kind" value="banner"> Just a banner, no boosts</label>
                         </fieldset>
                         <div class="field">
@@ -149,6 +150,21 @@
                             <legend>What it boosts</legend>
                             <div id="event-boosts"></div>
                         </fieldset>
+                        <div id="event-sale-field" hidden>
+                            <div class="field admin-sale-off">
+                                <label for="event-sale-off">How much off</label>
+                                <select id="event-sale-off"></select>
+                            </div>
+                            <fieldset class="field admin-event-boosts">
+                                <legend>Item types on sale</legend>
+                                <div id="event-sale-kinds"></div>
+                            </fieldset>
+                            <fieldset class="field admin-event-boosts">
+                                <legend>Price tiers on sale (by full price)</legend>
+                                <div id="event-sale-tiers"></div>
+                            </fieldset>
+                            <p class="muted" id="event-sale-count" role="status"></p>
+                        </div>
                         <div class="admin-event-row">
                             <div class="field" id="event-times-field">
                                 <label for="event-times">By</label>
@@ -320,12 +336,12 @@
         import { h, fmt, toast, sessionReady, sessionExpired, loginHref, profileHref, eventChanged } from '/scripts/core/site.js';
         import { openDrawing, BOARDS, fetchWeekly } from '/scripts/games/leaderboard.js';
         import { BOARD_NAMES, describe } from '/scripts/games/daily-games.js';
-        import { BOOSTS, BOOST_KEYS, TIMES, MAX_DAYS, cleanEvent, boostLine, whenLine, isOn, daysIn, isBannerOnly } from '/scripts/rewards/events.js';
+        import { BOOSTS, BOOST_KEYS, TIMES, MAX_DAYS, SALE_OFF, SALE_KINDS, SALE_TIERS, TIER_NAMES, cleanEvent, perksLine, whenLine, isOn, daysIn, isBannerOnly, saleOff } from '/scripts/rewards/events.js';
         import { dayOf } from '/scripts/rewards/milestones.js';
         import { WEEKLY_BOARDS, PLACES, MAX_PRIZE, MAX_MIN_PLAYERS, cleanSettings, prizeLine, weekLine, dateLine } from '/scripts/games/weekly.js';
         import { TRANSFER } from '/scripts/rewards/transfer.js';
         import { ANNOUNCE_MAX } from '/scripts/core/notifications.js';
-        import { KIND_NAMES } from '/scripts/rewards/shop.js';
+        import { KIND_NAMES, TIERS, ITEMS } from '/scripts/rewards/shop.js';
         import { onLobby } from '/scripts/core/presence.js';
 
         // Everything here comes from utils/moderation.js (?action=admin on api/leaderboard.js), which checks
@@ -614,16 +630,47 @@
         $('event-boosts').replaceChildren(...BOOST_KEYS.map((key) => h('label', { class: 'admin-check' },
             h('input', { type: 'checkbox', name: 'boost', value: key }), ` ${BOOSTS[key][0].toUpperCase()}${BOOSTS[key].slice(1)}`)));
         $('event-times').replaceChildren(...TIMES.map((n) => h('option', { value: n }, `${n}x`)));
-        // An event boosts rewards; a banner boosts nothing and is just its name and message at the top of every page.
-        const bannerOnly = () => document.querySelector('input[name="event-kind"]:checked')?.value === 'banner';
+        // An Item Shop sale: how much off, which item types and which price tiers (scripts/rewards/events.js). Every
+        // type and tier starts ticked; the line under them counts the items it would put on sale.
+        $('event-sale-off').replaceChildren(...SALE_OFF.map((n) => h('option', { value: n, selected: n === 25 }, `${n}% off`)));
+        $('event-sale-kinds').replaceChildren(...SALE_KINDS.map((kind) => h('label', { class: 'admin-check' },
+            h('input', { type: 'checkbox', name: 'sale-kind', value: kind, checked: true }), ` ${KIND_NAMES[kind]}`)));
+        const tierRange = (key) => {
+            const i = TIERS.findIndex((t) => t.key === key);
+            const at = Math.max(TIERS[i].at, 500);
+            return i === 0 ? `${fmt(at)}+` : `${fmt(at)}–${fmt(TIERS[i - 1].at - 1)}`;
+        };
+        $('event-sale-tiers').replaceChildren(...SALE_TIERS.map((key) => h('label', { class: 'admin-check' },
+            h('input', { type: 'checkbox', name: 'sale-tier', value: key, checked: true }), ` ${TIER_NAMES[key]} (${tierRange(key)})`)));
+        const saleForm = () => ({
+            off: Number($('event-sale-off').value),
+            kinds: [...document.querySelectorAll('#event-sale-kinds input:checked')].map((box) => box.value),
+            tiers: [...document.querySelectorAll('#event-sale-tiers input:checked')].map((box) => box.value),
+        });
+        function countSale() {
+            const sale = saleForm();
+            const today = dayOf();
+            const n = sale.kinds.length && sale.tiers.length
+                ? ITEMS.filter((item) => saleOff({ from: today, to: today, sale }, item, today)).length : 0;
+            $('event-sale-count').textContent = n ? `That puts ${plural(n, 'item')} on sale.` : 'Pick at least one item type and one price tier.';
+        }
+        $('event-sale-field').addEventListener('change', countSale);
+        countSale();
+
+        // An event boosts rewards; a sale takes clicks off the Item Shop's prices; a banner does neither and is just
+        // its name and message at the top of every page.
+        const eventKind = () => document.querySelector('input[name="event-kind"]:checked')?.value || 'boost';
+        const bannerOnly = () => eventKind() === 'banner';
         function showEventKind() {
-            const banner = bannerOnly();
-            $('event-boosts-field').hidden = banner;
-            $('event-times-field').hidden = banner;
+            const kind = eventKind();
+            const banner = kind === 'banner';
+            $('event-boosts-field').hidden = kind !== 'boost';
+            $('event-times-field').hidden = kind !== 'boost';
+            $('event-sale-field').hidden = kind !== 'sale';
             $('event-text-label').textContent = banner ? 'Message (what the banner says after its name)' : 'Message (optional)';
-            $('event-name').placeholder = banner ? 'Maintenance tonight' : 'Thanksgiving Feast';
-            $('event-text').placeholder = banner ? 'The site might be down for a few minutes around 11pm Eastern.' : 'Happy Thanksgiving from Trusty!';
-            $('event-save').textContent = banner ? 'Put up banner' : 'Start event';
+            $('event-name').placeholder = banner ? 'Maintenance tonight' : kind === 'sale' ? 'Black Friday Sale' : 'Thanksgiving Feast';
+            $('event-text').placeholder = banner ? 'The site might be down for a few minutes around 11pm Eastern.' : kind === 'sale' ? 'Treat your name to something new.' : 'Happy Thanksgiving from Trusty!';
+            $('event-save').textContent = banner ? 'Put up banner' : kind === 'sale' ? 'Start sale' : 'Start event';
         }
         document.querySelectorAll('input[name="event-kind"]').forEach((radio) => radio.addEventListener('change', showEventKind));
         $('event-from').value = dayOf();
@@ -632,9 +679,9 @@
         function summarizeEvent() {
             const today = dayOf();
             const e = currentEvent;
-            $('events-summary').textContent = !e ? 'No event or banner on or coming up. Rewards pay their usual amounts.'
+            $('events-summary').textContent = !e ? 'No event, sale or banner on or coming up. Rewards and shop prices are their usual amounts.'
                 : isBannerOnly(e) ? `${isOn(e, today) ? 'On now' : 'Coming up'}: the banner “${e.name}”, ${whenLine(e, today)}. Rewards pay their usual amounts.`
-                : `${isOn(e, today) ? 'On now' : 'Coming up'}: “${e.name}”, ${boostLine(e)}, ${whenLine(e, today)}.`;
+                : `${isOn(e, today) ? 'On now' : 'Coming up'}: “${e.name}”, ${perksLine(e)}, ${whenLine(e, today)}.`;
             $('event-end').hidden = !e;
         }
 
@@ -667,17 +714,20 @@
         $('event-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const status = $('event-status');
+            const kind = eventKind();
             const event = {
                 name: $('event-name').value,
                 text: $('event-text').value,
-                boosts: bannerOnly() ? [] : [...document.querySelectorAll('#event-boosts input:checked')].map((box) => box.value),
-                times: bannerOnly() ? 1 : Number($('event-times').value),
+                boosts: kind === 'boost' ? [...document.querySelectorAll('#event-boosts input:checked')].map((box) => box.value) : [],
+                times: kind === 'boost' ? Number($('event-times').value) : 1,
                 from: $('event-from').value,
                 to: $('event-to').value,
+                ...(kind === 'sale' ? { sale: saleForm() } : {}),
             };
             status.dataset.tone = 'error';
-            if (!event.name.trim()) { status.textContent = bannerOnly() ? 'Give the banner a name (it’s the bold part).' : 'Give the event a name.'; return; }
-            if (!bannerOnly() && !event.boosts.length) { status.textContent = 'Pick at least one thing for it to boost, or make it just a banner.'; return; }
+            if (!event.name.trim()) { status.textContent = kind === 'banner' ? 'Give the banner a name (it’s the bold part).' : kind === 'sale' ? 'Give the sale a name.' : 'Give the event a name.'; return; }
+            if (kind === 'boost' && !event.boosts.length) { status.textContent = 'Pick at least one thing for it to boost, or make it just a banner.'; return; }
+            if (kind === 'sale' && (!event.sale.kinds.length || !event.sale.tiers.length)) { status.textContent = 'Pick at least one item type and one price tier for the sale.'; return; }
             if (!event.from || !event.to || event.to < event.from) { status.textContent = 'The last day can’t be before the first.'; return; }
             if (daysIn(event.from, event.to) > MAX_DAYS) { status.textContent = `An event can run ${MAX_DAYS} days at most.`; return; }
             if (event.to < dayOf()) { status.textContent = 'That event would already be over.'; return; }
@@ -693,7 +743,7 @@
                 eventChanged(currentEvent);
                 summarizeEvent();
                 status.dataset.tone = 'success';
-                status.textContent = `${isBannerOnly(currentEvent) ? 'Banner' : 'Event'} saved. Other visitors see it within a minute.`;
+                status.textContent = `${isBannerOnly(currentEvent) ? 'Banner' : currentEvent.sale && !currentEvent.boosts.length ? 'Sale' : 'Event'} saved. Other visitors see it within a minute.`;
             } catch (error) {
                 status.dataset.tone = 'error';
                 status.textContent = error.message;
@@ -703,7 +753,7 @@
         });
 
         $('event-end').addEventListener('click', async () => {
-            if (!currentEvent || !confirm(isBannerOnly(currentEvent) ? `Take the banner “${currentEvent.name}” down now?` : `End “${currentEvent.name}” now? Rewards go back to their usual amounts.`)) return;
+            if (!currentEvent || !confirm(isBannerOnly(currentEvent) ? `Take the banner “${currentEvent.name}” down now?` : `End “${currentEvent.name}” now? Rewards and prices go back to their usual amounts.`)) return;
             $('event-end').disabled = true;
             try {
                 const { res, denied } = await eventRequest({ do: 'end' });

@@ -34,7 +34,7 @@ import { isHouse } from '../utils/house.js';
 import { GAME_KEYS, POST_REWARD, parseShare, puzzleOn, rankOf, flagsFor } from '../scripts/games/daily-games.js';
 import { puzzleWord } from '../scripts/games/trustle.js';
 import { ITEMS, cleanOrder, equippedOf, nameStyleOf, ownedSet, isFree, goalsOf, unlocked, needText, earnedOf } from '../scripts/rewards/shop.js';
-import { cleanEvent, boostFor, isBannerOnly } from '../scripts/rewards/events.js';
+import { cleanEvent, boostFor, isBannerOnly, hasBoosts, isOn, priceOf } from '../scripts/rewards/events.js';
 import { QUEST_REWARD, ALL_BONUS, factsOf, paidToday, questStatus, toClaim } from '../scripts/rewards/quests.js';
 import { GOLDEN, TOKEN, decide as goldenDecide, prize as goldenPrize } from '../scripts/rewards/golden.js';
 import { WEEKLY_BOARDS, DEFAULT_SETTINGS as WEEKLY_DEFAULTS, cleanSettings as cleanWeekly, weekOf, weekBefore, weekEnds, winnersOf } from '../scripts/games/weekly.js';
@@ -222,7 +222,9 @@ function shopApi(req, url, body) {
   if (!loggedIn(req)) return [401, { error: 'Log in to shop.' }];
   const account = bank.account(accountOf(req));
   const name = mockUser(req);
-  if (req.method === 'GET') return [200, { ...shopAnswer(account, name), house: isHouse(mockUser(req)), items: ITEMS.length }];
+  const event = eventFor(req);
+  const sale = event && event.sale && isOn(event, dayOf()) ? event : null;
+  if (req.method === 'GET') return [200, { ...shopAnswer(account, name), house: isHouse(mockUser(req)), items: ITEMS.length, sale }];
   const order = cleanOrder(body);
   if (!order) return [400, { error: 'That’s not something the shop sells.' }];
   if (isHouse(mockUser(req))) return [403, { error: 'Trusty’s account is the house: it can’t shop.' }];
@@ -242,21 +244,28 @@ function shopApi(req, url, body) {
     return [200, { ...shopAnswer(account, name), claimed: item.id }];
   }
   if (!unlocked(item, shopGoals(account, name))) return [403, { error: `${item.name} isn’t for sale to you yet. ${needText(item)}`, ...shopAnswer(account, name) }];
-  if (account.clicks < item.price) return [400, { error: `${item.name} costs ${item.price} clicks: you need ${item.price - account.clicks} more.`, ...shopAnswer(account, name) }];
-  account.clicks -= item.price;
-  shop.spent += item.price;
+  // An Item Shop sale (an event's `sale`) takes its percentage off; `price` is what the page showed.
+  const price = priceOf(item, sale, dayOf());
+  if (Number.isSafeInteger(body.price) && price > body.price) return [409, { error: `The sale on ${item.name} is over: it costs ${price} clicks now.`, ...shopAnswer(account, name) }];
+  if (account.clicks < price) return [400, { error: `${item.name} costs ${price} clicks: you need ${price - account.clicks} more.`, ...shopAnswer(account, name) }];
+  account.clicks -= price;
+  shop.spent += price;
   shop.owned.push(item.id);
   shop.equipped[item.kind] = item.id;
-  return [200, { ...shopAnswer(account, name), bought: item.id }];
+  return [200, { ...shopAnswer(account, name), bought: item.id, paid: price }];
 }
 
 // Events and boosts (utils/events.js): whatever an admin saves here lasts until a restart. The cookie mockevent=on
-// shows a sample event that's on today (2x TV and Radio, Daily Quests and Golden Trusties), to look at the banner.
+// shows a sample event that's on today (2x TV and Radio, Daily Quests and Golden Trusties), to look at the banner;
+// mockevent=sale a sample Item Shop sale (25% off name colors and highlights, Common to Epic).
 let savedEvent = null;
 const plusDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 function eventFor(req) {
   if (/(?:^|;\s*)mockevent=on(?:;|$)/.test(req.headers.cookie || '')) {
     return { name: 'Pretend Weekend', text: 'This is tools/dev-server.mjs talking.', boosts: ['watch', 'quests', 'golden'], times: 2, from: dayOf(), to: plusDays(dayOf(), 2) };
+  }
+  if (/(?:^|;\s*)mockevent=sale(?:;|$)/.test(req.headers.cookie || '')) {
+    return { name: 'Pretend Sale', text: '', boosts: [], times: 1, from: dayOf(), to: plusDays(dayOf(), 2), sale: { off: 25, kinds: ['color', 'highlight'], tiers: ['common', 'rare', 'epic'] } };
   }
   return savedEvent;
 }
@@ -276,6 +285,7 @@ function eventApi(req, body) {
   if (!event) return [400, { error: 'That’s not an event.' }];
   savedEvent = event;
   if (isBannerOnly(event)) logAdmin('banner.start', 'Put up a banner', `“${event.name}”, ${event.from} to ${event.to}`);
+  else if (event.sale && !hasBoosts(event)) logAdmin('sale.start', 'Started an Item Shop sale', `“${event.name}”, ${event.from} to ${event.to}`);
   else logAdmin('event.start', 'Started an event', `“${event.name}”, ${event.from} to ${event.to}`);
   return [200, { event }];
 }

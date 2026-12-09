@@ -69,6 +69,7 @@
                 <h2 id="how-title">How it works</h2>
                 <p>Buy something and it goes on straight away. Everything you buy is yours for good: switch between them here, or pick a theme on <a href="/pages/profile.html">your profile</a>.</p>
                 <p>Buying takes the price off your clicks, so it lowers your click total on the leaderboard (but not your betting limit for the day). Themes are just for you; your name’s font, color and highlight show to everyone.</p>
+                <p>Now and then there’s a sale: the cards it covers show what they cost while it lasts, and that’s what you pay. It ends at midnight Eastern on its last day.</p>
                 <p><a href="#earned-title">Earned items</a> can’t be bought at all: do what each one says and claim it for free. Late Night TV takes 5 hours of Trusty TV (watched while it’s paying clicks), and High Roller takes 50,000 clicks spent at the Casino (every click you lose on a bet counts, even if you win it back later). Some count from when they were added to the shop, so what you did before then doesn’t count towards those.</p>
             </aside>
         </section>
@@ -105,12 +106,19 @@
     <script type="module">
         import { h, fmt, toast, session, sessionReady, sessionExpired, onSession, loginHref, announceBalance, applyTheme, setOwnStyle, namePreview } from '/scripts/core/site.js';
         import { KINDS, ITEMS, DEFAULTS, GOALS, itemsOf, tierOf, nameStyleOf, isFree, isEarned, unlocked, needText } from '/scripts/rewards/shop.js';
+        import { cleanEvent, saleOff, priceOf } from '/scripts/rewards/events.js';
+        import { dayOf } from '/scripts/rewards/milestones.js';
 
         const $ = (id) => document.getElementById(id);
         // What the API says you have: { clicks, owned, equipped, goals, house }, or null while logged out or loading.
         let mine = null;
         let busy = null; // the id of the item being bought or put on
         let previewing = null;
+        // The event that's on, for an Item Shop sale (scripts/rewards/events.js): from the public event API for
+        // everyone, then the shop's own answer when logged in. Prices with the sale taken off are what the server charges.
+        let saleEvent = null;
+        const offOf = (item) => saleOff(saleEvent, item, dayOf());
+        const priceNow = (item) => priceOf(item, saleEvent, dayOf());
 
         const owns = (item) => isFree(item) || Boolean(mine && mine.owned.includes(item.id));
         const isOn = (item) => Boolean(mine) ? mine.equipped[item.kind] === item.id : item.id === DEFAULTS[item.kind];
@@ -135,14 +143,15 @@
             if (owns(item)) return h('button', { type: 'button', class: 'btn btn-sm', disabled: Boolean(busy) || mine.house, onclick: () => equip(item) }, busy === item.id ? 'Putting on…' : isFree(item) ? 'Switch back' : 'Put on');
             if (!unlocked(item, mine.goals)) return h('button', { type: 'button', class: 'btn btn-sm', disabled: true }, 'Locked');
             if (isEarned(item)) return h('button', { type: 'button', class: 'btn btn-sm btn-highlight', disabled: Boolean(busy) || mine.house, onclick: () => claim(item) }, busy === item.id ? 'Claiming…' : 'Claim it');
-            const short = item.price - mine.clicks;
+            const price = priceNow(item);
+            const short = price - mine.clicks;
             return h('button', {
                 type: 'button',
                 class: 'btn btn-sm btn-highlight',
                 disabled: Boolean(busy) || mine.house || short > 0,
                 title: short > 0 ? `${fmt(short)} more clicks to go` : null,
                 onclick: () => buy(item),
-            }, busy === item.id ? 'Buying…' : short > 0 ? `${fmt(short)} more to go` : `Buy for ${fmt(item.price)}`);
+            }, busy === item.id ? 'Buying…' : short > 0 ? `${fmt(short)} more to go` : `Buy for ${fmt(price)}`);
         }
 
         // What an item that has to be earned first takes, and (logged in) how far along you are.
@@ -157,12 +166,24 @@
                 have == null ? null : h('span', { class: 'shop-need-bar', 'aria-hidden': 'true' }, h('span', { style: `--done: ${(100 * have / item.needs.at).toFixed(1)}%` })));
         }
 
+        // A paid item's price, with the full one struck through while it's on sale.
+        function priceTag(item) {
+            if (isFree(item)) return h('span', { class: 'shop-price' }, 'Free');
+            if (isEarned(item)) return h('span', { class: 'shop-price' }, 'Free to claim');
+            if (!offOf(item) || owns(item)) return h('span', { class: 'shop-price' }, `${fmt(item.price)} clicks`);
+            return h('span', { class: 'shop-price is-sale' },
+                h('s', { class: 'shop-was' }, h('span', { class: 'sr-only' }, 'was '), fmt(item.price)), ' ',
+                `${fmt(priceNow(item))} clicks`);
+        }
+
         function card(item) {
             const tier = tierOf(item.price);
+            const off = !owns(item) ? offOf(item) : 0;
             return h('article', { class: `card shop-card${isOn(item) ? ' is-on' : ''}${owns(item) && !isFree(item) ? ' is-owned' : ''}`, dataset: { item: item.id } },
                 h('div', { class: 'shop-card-art' }, sample(item)),
                 h('div', { class: 'card-body' },
                     h('ul', { class: 'tags' },
+                        off ? h('li', { class: 'tag tag-sale' }, `${off}% off`) : null,
                         isEarned(item) ? h('li', { class: 'tag tag-gold' }, 'Earned') : h('li', { class: `tag ${TIER_TAGS[tier.key]}` }, tier.name),
                         isEarned(item) ? h('li', { class: 'tag tag-quiet' }, KIND_TAGS[item.kind]) : null,
                         item.dark ? h('li', { class: 'tag tag-quiet' }, 'Dark') : null,
@@ -172,7 +193,7 @@
                     h('p', null, item.about),
                     need(item),
                     h('div', { class: 'shop-card-foot' },
-                        h('span', { class: 'shop-price' }, isFree(item) ? 'Free' : isEarned(item) ? 'Free to claim' : `${fmt(item.price)} clicks`),
+                        priceTag(item),
                         h('span', { class: 'shop-card-buttons' },
                             item.kind === 'theme' && !isOn(item)
                                 ? h('button', { type: 'button', class: 'btn btn-sm btn-ghost', 'aria-pressed': String(previewing === item.id), onclick: () => preview(item) }, previewing === item.id ? 'Previewing' : 'Preview')
@@ -240,11 +261,13 @@
 
         async function buy(item) {
             if (busy || !mine) return;
-            if (!confirm(`Buy ${item.name} for ${fmt(item.price)} clicks? You’ll have ${fmt(mine.clicks - item.price)} left.`)) return;
+            const price = priceNow(item);
+            if (!confirm(`Buy ${item.name} for ${fmt(price)} clicks? You’ll have ${fmt(mine.clicks - price)} left.`)) return;
             busy = item.id;
             render();
             try {
-                await send({ do: 'buy', id: item.id });
+                // The price shown goes along, so a sale that ended in the meantime is refused instead of charging more.
+                await send({ do: 'buy', id: item.id, price });
                 announceBalance(mine.clicks);
                 if (previewing) stopPreview();
                 toast(`${item.name} is yours, and it’s on!`, 'success');
@@ -288,8 +311,21 @@
             }
         }
 
+        // Everyone sees sale prices, logged in or not (the event API is public and CDN-cached).
+        async function loadSale() {
+            try {
+                const res = await fetch('/api/leaderboard?action=event');
+                if (!res.ok) return;
+                const data = await res.json();
+                const event = cleanEvent(data && data.event);
+                saleEvent = event && event.sale ? event : null;
+                render();
+            } catch { /* no sale shown */ }
+        }
+
         async function load() {
             render();
+            loadSale();
             const { loggedIn } = await sessionReady;
             if (!loggedIn) return;
             try {
@@ -300,6 +336,7 @@
                 mine = null;
                 took(data);
                 mine.house = Boolean(data.house);
+                if ('sale' in data) { const event = cleanEvent(data.sale); saleEvent = event && event.sale ? event : null; }
             } catch {
                 const note = $('wallet-note').querySelector('[data-auth-show="in"]');
                 note.textContent = 'Couldn’t reach the shop. Reload to try again.';

@@ -16,6 +16,7 @@ export const ACTIONS = {
     'daily.dismiss': 'Cleared a Daily Games result',
     'event.start': 'Started an event',
     'banner.start': 'Put up a banner',
+    'sale.start': 'Started an Item Shop sale',
     'event.end': 'Ended the event or banner',
     'weekly.settings': 'Changed the weekly prizes',
     'weekly.remove': 'Took down a weekly score',

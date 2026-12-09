@@ -3,14 +3,16 @@ import { authenticateUser, isAdmin } from './auth.js';
 import { currentAccount } from './rename.js';
 import { logAdmin } from './admin-log.js';
 import { dayOf } from '../scripts/rewards/milestones.js';
-import { cleanEvent, boostFor, boostLine, isBannerOnly } from '../scripts/rewards/events.js';
+import { cleanEvent, boostFor, perksLine, isBannerOnly, hasBoosts } from '../scripts/rewards/events.js';
 
 // Events and boosts (rules in scripts/rewards/events.js), served from api/leaderboard.js as ?action=event so it doesn't
 // take up another Vercel function.
 //   GET: the event that's on or coming up, { event: { name, text, boosts, times, from, to } | null }. The same for
 //     everyone, so Vercel's CDN keeps it for a minute; &fresh=1 skips the CDN (admins load it that way).
 //   POST { name, text, boosts, times, from, to }: an admin (ADMINS in utils/auth.js) starts an event, which
-//     replaces any other. One with no boosts is just a banner ("Maintenance tonight"), which changes no reward. POST { do: 'end' }: ends it now.
+//     replaces any other. It can also carry `sale: { off, kinds, tiers }`, an Item Shop sale (utils/shop.js asks
+//     priceOf() for what an item costs while it's on). One with no boosts and no sale is just a banner ("Maintenance
+//     tonight"), which changes no reward. POST { do: 'end' }: ends it now.
 // Every save is kept in the `events` collection and the newest one counts (an ended event is saved as
 // { ended: true }), like the Latest Update (utils/update.js).
 // boost(key) is what the rewards ask: api/clicks.js (TV, Radio, the daily bonus, Golden Trusties),
@@ -74,12 +76,12 @@ async function postEvent(req, res) {
         return res.status(200).json({ event: null });
     }
     const event = cleanEvent(body);
-    if (!event) return res.status(400).json({ error: 'Give the event a name, pick how much it boosts by (or nothing, for a banner), and days no more than two weeks apart.' });
+    if (!event) return res.status(400).json({ error: 'Give the event a name, pick how much it boosts by or what the sale covers (or nothing, for a banner), and days no more than two weeks apart.' });
     if (event.to < dayOf()) return res.status(400).json({ error: 'That event would already be over.' });
     await db.collection(COLLECTION).insertOne({ ...event, by: user.username, savedAt: new Date() });
     kept = null;
-    await logAdmin(user, isBannerOnly(event) ? 'banner.start' : 'event.start',
-        `“${event.name}”${isBannerOnly(event) ? '' : `, ${boostLine(event)}`}, ${event.from} to ${event.to}`);
+    await logAdmin(user, isBannerOnly(event) ? 'banner.start' : event.sale && !hasBoosts(event) ? 'sale.start' : 'event.start',
+        `“${event.name}”${isBannerOnly(event) ? '' : `, ${perksLine(event)}`}, ${event.from} to ${event.to}`);
     console.log(`Admin ${user.username}: started the event "${event.name}"`);
     return res.status(200).json({ event });
 }
