@@ -27,7 +27,7 @@ import { POCKETS } from '../scripts/casino/roulette.js';
 import { MACHINE as SLOT_MACHINE } from '../scripts/casino/slots.js';
 import { memoryJackpot } from '../utils/slots-jackpot.js';
 import { puzzleNumber, cleanGame, rewardFor, rewardable } from '../scripts/games/trustle.js';
-import { dayOf, dailyClaim, dailyStatus, CLICKER, CLICKER_LAST, pressPays, pressesToday } from '../scripts/rewards/milestones.js';
+import { dayOf, dailyClaim, dailyStatus, CLICKER, CLICKER_LAST, pressesPaid, pressesToday, cleanPresses } from '../scripts/rewards/milestones.js';
 import { WATCH_REWARD } from '../scripts/media/tv-schedule.js';
 import { GAME_REWARDS, payable } from '../scripts/games/game-rewards.js';
 import { isHouse } from '../utils/house.js';
@@ -680,15 +680,19 @@ async function api(req, url, body) {
       }
       return [200, { clicks: account.clicks, added: paid, today: counted + clicks, cap }];
     }
-    // A press, and the daily bonus with the day's first one, as api/clicks.js pays them: a click while Trusty's
+    // Presses, and the daily bonus with the day's first one, as api/clicks.js pays them: a click while Trusty's
     // fresh, one in CLICKER.every once he's tired, none once he's done for the day.
     const day = dayOf();
     // The cookie mockclicker=tired or =done starts the day's count where Trusty gets tired or is done, to look at them.
     const preset = /(?:^|;\s*)mockclicker=(tired|done)(?:;|$)/.exec(req.headers.cookie || '');
     if (preset && !pressesToday(account.clicker, day)) account.clicker = { day, n: preset[1] === 'done' ? CLICKER_LAST : CLICKER.full };
-    const n = pressesToday(account.clicker, day) + 1;
+    // A batch of presses ({ count }, PRESSES in scripts/rewards/milestones.js).
+    const count = cleanPresses(body);
+    if (count === null) return [400, { error: 'That’s not a number of clicks.' }];
+    const before = pressesToday(account.clicker, day);
+    const n = before + count;
     account.clicker = { day, n };
-    const added = pressPays(n) ? 1 : 0;
+    const added = pressesPaid(n) - pressesPaid(before);
     account.clicks += added;
     const press = { added, clicker: account.clicker };
     const claim = dailyClaim(account.daily, day);

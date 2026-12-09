@@ -111,5 +111,35 @@ export function pressesPaid(n) {
 // Today's presses from an account's `clicker` ({ day, n }), 0 if they're from another day.
 export const pressesToday = (clicker, today) => (clicker && clicker.day === today && Number.isSafeInteger(clicker.n) && clicker.n > 0 ? clicker.n : 0);
 
+/* ---------- Sending presses in batches ---------- */
+
+// The header clicker doesn't send a request per press: it adds them up and sends { count } (at most
+// PRESSES.maxBatch) `idle` ms after the last press, at the latest `wait` ms after the first one waiting, or once
+// `max` are waiting; the day's first at once (so its bonus shows) and what's waiting when the page is hidden or left.
+// The limit is still PRESSES.perSecond a second on average, kept by a "click clock" on the account (`clickClock` on
+// click_game): every press moves it on by PRESS_MS from whichever is later, the clock or now, and a batch only
+// counts if the clock doesn't end up more than BURST_MS ahead of now. So after a pause a whole batch fits at once,
+// and over any longer stretch nobody gets more than PRESSES.perSecond a second. api/clicks.js does the same sum in
+// its update pipeline (pressUpdate()); site.js stops presses past the limit before they're counted.
+export const PRESSES = { perSecond: 6, maxBatch: 60, idle: 1500, wait: 5000, max: 40 };
+// Whole milliseconds, since a stored date has no fractions (a hair under a sixth of a second, so never stricter).
+export const PRESS_MS = Math.floor(1000 / PRESSES.perSecond);
+export const BURST_MS = PRESSES.maxBatch * PRESS_MS + 1000;
+
+// The presses a request asked for: 1 for a request with no count (a page from before batches), null for anything
+// that isn't a whole number from 1 to PRESSES.maxBatch.
+export function cleanPresses(body) {
+  if (!body || typeof body !== 'object' || body.count === undefined) return 1;
+  const n = body.count;
+  return Number.isSafeInteger(n) && n >= 1 && n <= PRESSES.maxBatch ? n : null;
+}
+
+// Where the click clock goes (ms) if `count` presses fit at `now` with it at `clock` (ms, or null for none yet),
+// or null if they don't.
+export function pressClock(clock, now, count) {
+  const next = Math.max(Number.isFinite(clock) ? clock : 0, now) + count * PRESS_MS;
+  return next - now <= BURST_MS ? next : null;
+}
+
 // How tired Trusty is after `n` presses today: 'fresh', 'tired' (one click in CLICKER.every) or 'done'.
 export const tiredness = (n) => (n >= CLICKER_LAST ? 'done' : n >= CLICKER.full ? 'tired' : 'fresh');

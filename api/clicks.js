@@ -2,16 +2,13 @@ import { connectToDatabase } from '../utils/db.js';
 import { authenticateUser } from '../utils/auth.js';
 import { CHANNELS } from '../scripts/media/tv-lineup.js';
 import { WATCH_REWARD } from '../scripts/media/tv-schedule.js';
-import { dayOf, dailyClaim, dailyStatus, CLICKER, CLICKER_LAST, pressPays, pressesToday } from '../scripts/rewards/milestones.js';
+import { dayOf, dailyClaim, dailyStatus, CLICKER, pressesPaid, pressesToday, PRESSES, PRESS_MS, BURST_MS, cleanPresses } from '../scripts/rewards/milestones.js';
 import { equippedOf, nameStyleOf } from '../scripts/rewards/shop.js';
 import { boost } from '../utils/events.js';
 import golden from '../utils/golden.js';
 
-// At most MAX_CLICKS clicks per WINDOW_MS (the header clicker enforces the same limit).
-// The server allows a little slack so network jitter doesn't reject honest clicks.
-const MAX_CLICKS = 6;
-const WINDOW_MS = 1000;
-const JITTER_MS = 100;
+// The header clicker sends its presses in batches, at most PRESSES.perSecond a second on average, kept by the
+// account's click clock (PRESSES in scripts/rewards/milestones.js explains it).
 
 // Watching Trusty TV (POST ?action=tv) or listening to Trusty Radio (POST ?action=radio) earns WATCH_REWARD.clicks
 // every WATCH_REWARD.every seconds, at most once per window for the account no matter how many tabs are open, and at
@@ -82,38 +79,44 @@ async function payWatch(collection, user, source, body) {
     return [429, { error: `${source.name} gives ${CLICKS} clicks every ${every} seconds.` }];
 }
 
-// One press of the header clicker, as an update pipeline so it's a single atomic update: it counts the day's
-// presses in `clicker` ({ day, n }, starting over each day) and pays a click only when pressPays() says that
-// press does (scripts/rewards/milestones.js: every press up to CLICKER.full, then one in CLICKER.every, then none), and
-// keeps `recent` (the times of the last MAX_CLICKS presses, newest first) for the rate limit.
-export function pressUpdate(now, today, username) {
-    const n = '$clicker.n';
-    const pays = {
-        $or: [
-            { $lte: [n, CLICKER.full] },
-            { $and: [{ $lte: [n, CLICKER_LAST] }, { $eq: [{ $mod: [{ $subtract: [n, CLICKER.full] }, CLICKER.every] }, 0] }] }
+// How many clicks the day's first `k` presses paid (pressesPaid() in scripts/rewards/milestones.js), as an
+// aggregation expression.
+const paidBy = (k) => ({
+    $min: [CLICKER.max, {
+        $add: [
+            { $min: [k, CLICKER.full] },
+            { $floor: { $divide: [{ $max: [0, { $subtract: [k, CLICKER.full] }] }, CLICKER.every] } }
         ]
-    };
+    }]
+});
+
+// A batch of `count` presses of the header clicker, as an update pipeline so it's a single atomic update: it counts
+// the day's presses in `clicker` ({ day, n }, starting over each day), pays what pressesPaid() says the new presses
+// pay (every press up to CLICKER.full, then one in CLICKER.every, then none), and moves the click clock on by the
+// batch (`clickClock`; the filter in the handler checks it has room). `recent` was the rate limit before batches.
+export function pressUpdate(now, today, username, count = 1) {
+    const n = '$clicker.n';
     return [
         {
             $set: {
                 clicker: {
                     $cond: [
                         { $and: [{ $eq: ['$clicker.day', today] }, { $gt: [{ $ifNull: ['$clicker.n', 0] }, 0] }] },
-                        { day: today, n: { $add: ['$clicker.n', 1] } },
-                        { day: today, n: 1 }
+                        { day: today, n: { $add: ['$clicker.n', count] } },
+                        { day: today, n: count }
                     ]
                 }
             }
         },
         {
             $set: {
-                clicks: { $add: [{ $ifNull: ['$clicks', 0] }, { $cond: [pays, 1, 0] }] },
+                clicks: { $add: [{ $ifNull: ['$clicks', 0] }, { $subtract: [paidBy(n), paidBy({ $subtract: [n, count] })] }] },
                 username: { $literal: username },
                 lastClicked: now,
-                recent: { $slice: [{ $concatArrays: [[now], { $ifNull: ['$recent', []] }] }, MAX_CLICKS] }
+                clickClock: { $add: [{ $max: ['$clickClock', now] }, count * PRESS_MS] }
             }
-        }
+        },
+        { $unset: 'recent' }
     ];
 }
 
@@ -180,41 +183,42 @@ export default async (req, res) => {
         }
 
         if (req.method === 'POST') {
+            const count = cleanPresses(req.body);
+            if (count === null) return res.status(400).json({ error: 'That’s not a number of clicks.' });
             const now = new Date();
             const today = dayOf(now);
-            const cutoff = new Date(now.getTime() - WINDOW_MS + JITTER_MS);
-            // A press only counts if the oldest of the last MAX_CLICKS is outside the window (or there aren't that
-            // many yet).
+            // The batch only counts if the click clock, moved on by its presses, stays within BURST_MS of now.
             const result = await collection.findOneAndUpdate(
-                { userId: user.userId, [`recent.${MAX_CLICKS - 1}`]: { $not: { $gt: cutoff } } },
-                pressUpdate(now, today, user.username),
+                { userId: user.userId, clickClock: { $not: { $gt: new Date(now.getTime() + BURST_MS - count * PRESS_MS) } } },
+                pressUpdate(now, today, user.username, count),
                 { returnDocument: 'after', projection: { clicks: 1, daily: 1, clicker: 1 } }
             );
             const doc = result && 'value' in result ? result.value : result;
             if (doc) {
-                // The click already counted, so a problem with the bonus doesn't fail it: the next click tries again.
+                // The presses already counted, so a problem with the bonus doesn't fail them: the next batch tries again.
                 const bonus = await payDaily(collection, user.userId, doc.daily, today).catch((error) => {
                     console.error('Daily bonus error:', error);
                     return null;
                 });
-                // `added` is 0 once Trusty's tired and this press didn't pay; `clicker` is today's presses so far.
+                // `added` is what the batch paid (less than `count` once Trusty's tired); `clicker` is today's presses so far.
                 const n = pressesToday(doc.clicker, today);
-                const press = { added: pressPays(n) ? 1 : 0, clicker: { day: today, n } };
+                const press = { added: pressesPaid(n) - pressesPaid(n - count), clicker: { day: today, n } };
                 return res.status(200).json(bonus ? { ...bonus, ...press } : { clicks: doc.clicks, ...press });
             }
 
             // No match: either this is the user's first click ever (which gets the first day's bonus too),
             // or they're clicking too fast.
             const first = dailyClaim(null, today);
+            const paid = pressesPaid(count);
             const inserted = await collection.updateOne(
                 { userId: user.userId },
-                { $setOnInsert: { clicks: 1 + first.added, username: user.username, lastClicked: now, recent: [now], daily: { day: today, streak: first.streak }, clicker: { day: today, n: 1 } } },
+                { $setOnInsert: { clicks: paid + first.added, username: user.username, lastClicked: now, clickClock: new Date(now.getTime() + count * PRESS_MS), daily: { day: today, streak: first.streak }, clicker: { day: today, n: count } } },
                 { upsert: true }
             );
             if (inserted.upsertedCount) {
-                return res.status(200).json({ clicks: 1 + first.added, daily: first, added: 1, clicker: { day: today, n: 1 } });
+                return res.status(200).json({ clicks: paid + first.added, daily: first, added: paid, clicker: { day: today, n: count } });
             }
-            return res.status(429).json({ error: `Slow down! Max ${MAX_CLICKS} clicks per second.` });
+            return res.status(429).json({ error: `Slow down! Max ${PRESSES.perSecond} clicks per second.` });
         }
 
         return res.status(405).json({ message: 'Method Not Allowed' });

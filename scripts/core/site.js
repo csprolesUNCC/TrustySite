@@ -1,5 +1,5 @@
 // Shared chrome (header/footer), session state, and small DOM helpers for every page.
-import { rankFor, nextRank, rankProgress, dailyBonus, dayOf, CLICKER, pressPays, pressesPaid, pressesToday, tiredness } from '/scripts/rewards/milestones.js';
+import { rankFor, nextRank, rankProgress, dailyBonus, dayOf, CLICKER, pressPays, pressesPaid, pressesToday, tiredness, PRESSES } from '/scripts/rewards/milestones.js';
 import { DEFAULTS as SHOP_DEFAULTS, itemById, cleanStyle, LETTER_FONTS, BY_LETTER } from '/scripts/rewards/shop.js';
 import { cleanEvent, isOn, perksLine, whenLine, isBannerOnly } from '/scripts/rewards/events.js';
 import { NOTES, BOARD_LABELS, BOARD_TOP, cleanNote, noteHref, agoLine, ordinal } from '/scripts/core/notifications.js';
@@ -22,7 +22,6 @@ const LS_RANK_OWNER = 'trusty:rank:owner';
 const LS_NAME_KEYS = ['trusty:trustle:owner', LS_RANK_OWNER];
 const FACE = '/images/icons/mobile-icon-96.webp';
 const ADMIN_PAGE = '/pages/admin.html';
-const CLICK_LIMIT = 6; // header clicker: clicks per second
 const NOTE_MS = 4500; // how long a rank up or daily bonus note stays under the clicker
 
 function lsGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -543,7 +542,8 @@ function setupClicker(button, news) {
   const face = button.querySelector('.clicker-face');
   const dailyBadge = h('span', { class: 'clicker-daily', 'aria-hidden': 'true', hidden: true });
   button.append(dailyBadge);
-  // Shown count = highest total the server has reported + clicks whose POST hasn't answered yet.
+  // Shown count = highest total the server has reported + clicks the server hasn't answered for yet (waiting to
+  // be sent or on their way).
   let serverCount = 0;
   let inFlight = 0;
   let loaded = false;
@@ -681,33 +681,43 @@ function setupClicker(button, news) {
     await refresh();
   };
 
-  // At most CLICK_LIMIT clicks per second (api/clicks.js enforces the same limit).
+  // At most PRESSES.perSecond clicks per second (api/clicks.js enforces the same limit).
   const recent = [];
   let slowNote = null;
   const tooFast = () => {
     const now = performance.now();
     while (recent.length && now - recent[0] >= 1000) recent.shift();
-    if (recent.length >= CLICK_LIMIT) return true;
+    if (recent.length >= PRESSES.perSecond) return true;
     recent.push(now);
     return false;
   };
 
-  button.addEventListener('click', async () => {
-    if (tooFast()) {
-      if (!slowNote) {
-        slowNote = floatUp('Slow down!', 'plus-one slow-down');
-        slowNote.addEventListener('animationend', () => { slowNote = null; });
-      }
-      return;
-    }
-    // Whether this press pays: always while Trusty's fresh, one in CLICKER.every once he's tired.
-    const pays = pressPays(pressedToday() + pressing + 1);
-    pressing += 1;
-    if (pays) inFlight += 1;
-    render();
-    floatUp(pays ? '+1' : 'z', pays ? 'plus-one' : 'plus-one is-tired');
+  // Presses go to the server in batches (PRESSES in scripts/rewards/milestones.js): PRESSES.idle after the last
+  // one, at the latest PRESSES.wait after the first one waiting, or once PRESSES.max are waiting. One request at a
+  // time; presses made meanwhile wait for the next one. The day's first goes at once, so its bonus shows straight
+  // away, and whatever's waiting goes when the page is hidden or left (keepalive lets it outlive the page).
+  // `pressing` and `inFlight` count waiting presses too; `queued`/`queuedPaid` are just the ones not sent yet.
+  let queued = 0;
+  let queuedPaid = 0;
+  let idleTimer = null;
+  let waitTimer = null;
+  let sending = false;
+  const send = async (leaving = false) => {
+    clearTimeout(idleTimer);
+    clearTimeout(waitTimer);
+    idleTimer = waitTimer = null;
+    if (!queued || (sending && !leaving)) return;
+    const count = queued;
+    const paid = queuedPaid;
+    queued = queuedPaid = 0;
+    sending = true;
     try {
-      const res = await fetch('/api/clicks', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+      const res = await fetch('/api/clicks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ count }),
+        keepalive: leaving,
+      });
       if (res.status === 401) {
         sessionExpired();
         return;
@@ -721,13 +731,44 @@ function setupClicker(button, news) {
         checkRank();
         checkTired();
       }
-    } catch { /* the click didn't land; drop it from the optimistic count */ }
+    } catch { /* the presses didn't land; drop them from the optimistic count */ }
     finally {
-      pressing -= 1;
-      if (pays) inFlight -= 1;
+      pressing -= count;
+      inFlight -= paid;
+      sending = false;
       render();
     }
+    // Presses made while that was on its way.
+    if (queued) schedule();
+  };
+  const schedule = () => {
+    if (queued >= PRESSES.max) { send(); return; }
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(send, PRESSES.idle);
+    if (!waitTimer) waitTimer = setTimeout(send, PRESSES.wait);
+  };
+
+  button.addEventListener('click', () => {
+    if (tooFast()) {
+      if (!slowNote) {
+        slowNote = floatUp('Slow down!', 'plus-one slow-down');
+        slowNote.addEventListener('animationend', () => { slowNote = null; });
+      }
+      return;
+    }
+    // Whether this press pays: always while Trusty's fresh, one in CLICKER.every once he's tired.
+    const pays = pressPays(pressedToday() + pressing + 1);
+    pressing += 1;
+    queued += 1;
+    if (pays) { inFlight += 1; queuedPaid += 1; }
+    render();
+    floatUp(pays ? '+1' : 'z', pays ? 'plus-one' : 'plus-one is-tired');
+    if (daily && daily.ready && !sending) send();
+    else schedule();
   });
+  const leave = () => { if (queued) send(true); };
+  window.addEventListener('pagehide', leave);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
 
   // Clicks earned elsewhere on the page (watching Trusty TV, finishing a Trustle) float up as +N like a click does.
   document.addEventListener('trusty:clicks', (e) => {
