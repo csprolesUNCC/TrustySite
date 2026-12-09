@@ -2427,7 +2427,7 @@ dialog.reader::backdrop { background: #1e1f23; }
   .missing-media, .missing-poster, .reward-stamp, .wx-teaser-art, .input, .field input, .field select,
   .field textarea, .chip, .stage, .stat, kbd, .pad-btn, .segmented, .tetris-box, .board-thumb, .podium-thumb,
   .wx-board, .wx-bubble, .tv-body, .radio-body, .admin-drawing, .shop-card, .shop-wallet, .event-banner,
-  .mail-panel
+  .mail-panel, .trustle-tile, .trustle-key
 ) {
   color-scheme: light;
   --paper: var(--surface-paper); --paper-deep: var(--surface-paper-deep); --card: var(--surface-card);
