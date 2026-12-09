@@ -52,7 +52,7 @@ async function recent(db, userId) {
 
 async function search(usersDb, q) {
   const accounts = await usersDb.collection('users').find(
-    { username: { $regex: `^${escapeRegex(q)}`, $options: 'i' } },
+    { username: { $regex: `^${escapeRegex(q)}`, $options: 'i' }, deletedAt: { $exists: false } },
     { projection: { _id: 0, username: 1 } }
   ).sort({ username: 1 }).limit(SEARCH + 1).toArray();
   return accounts.map((a) => a.username).filter((name) => typeof name === 'string' && !isHouse(name)).slice(0, SEARCH);
@@ -85,7 +85,7 @@ export async function send(db, usersDb, account, order, now = new Date()) {
   }
 
   const to = await usersDb.collection('users').findOne(
-    { username: order.to },
+    { username: order.to, deletedAt: { $exists: false } }, // nobody can pay a deleted account (utils/account-deletion.js)
     { collation: CASE_INSENSITIVE, projection: { username: 1 } }
   );
   if (!to) return [404, { error: `There’s no one called “${order.to}”.` }];
@@ -145,9 +145,9 @@ export default async function transfer(req, res) {
     const { db: usersDb } = await connectToUsersDatabase();
     const account = await usersDb.collection('users').findOne(
       { _id: new ObjectId(String(user.userId)) },
-      { projection: { username: 1, createdAt: 1, passwordChangedAt: 1 } }
+      { projection: { username: 1, createdAt: 1, passwordChangedAt: 1, deletedAt: 1 } }
     );
-    if (!account || tokenRevoked(user, account)) return res.status(401).json({ error: 'Log in to send clicks.' });
+    if (!account || account.deletedAt || tokenRevoked(user, account)) return res.status(401).json({ error: 'Log in to send clicks.' });
     const db = await connectToDatabase();
 
     if (req.method === 'GET') {

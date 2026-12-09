@@ -25,8 +25,9 @@ export default async (req, res) => {
         const { db } = await connectToDatabase();
         const usersCollection = db.collection('users');
 
+        // Not to an account the admins deleted (utils/account-deletion.js): it can't log in anyway.
         const user = await usersCollection.findOne(
-            { email },
+            { email, deletedAt: { $exists: false } },
             { collation: { locale: 'en', strength: 2 } }
         );
 

@@ -39,7 +39,7 @@ export async function announce(req, res, admin) {
         if (await countHit('admin-announce:all', EVERY_MINUTES * 60 * 1000) > 1) {
             return res.status(429).json({ error: `A notification to everyone already went out in the last ${EVERY_MINUTES} minutes. Wait a bit before sending another.` });
         }
-        const accounts = await users.find({}, { projection: { _id: 1 } }).toArray();
+        const accounts = await users.find({ deletedAt: { $exists: false } }, { projection: { _id: 1 } }).toArray();
         const notes = (await connectToDatabase()).collection('notifications');
         const at = new Date();
         let sent = 0;
@@ -53,7 +53,7 @@ export async function announce(req, res, admin) {
         return res.status(200).json({ ok: true, sent });
     }
 
-    const account = await users.findOne({ username: to.trim() }, { collation: CASE_INSENSITIVE, projection: { username: 1 } });
+    const account = await users.findOne({ username: to.trim(), deletedAt: { $exists: false } }, { collation: CASE_INSENSITIVE, projection: { username: 1 } });
     if (!account) return res.status(404).json({ error: `Nobody is called ${to.trim()}.` });
     await notify(String(account._id), note);
     await logAdmin(admin, 'announce.player', `To ${account.username}: “${text}”`);

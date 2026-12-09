@@ -93,7 +93,8 @@ function emailFor(content, origin, account, subjectPrefix = '') {
 
 /* ---------- Who gets it ---------- */
 
-const RECIPIENTS = { email: { $type: 'string', $ne: '' }, emailOptOut: { $ne: true } };
+// Never a deleted account (utils/account-deletion.js).
+const RECIPIENTS = { email: { $type: 'string', $ne: '' }, emailOptOut: { $ne: true }, deletedAt: { $exists: false } };
 
 async function recipients() {
     const { db } = await connectToUsersDatabase();

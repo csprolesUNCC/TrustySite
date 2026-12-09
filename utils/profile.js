@@ -39,7 +39,8 @@ async function getProfile(req, res) {
 
     const { db: usersDb } = await connectToUsersDatabase();
     const account = await usersDb.collection('users').findOne(
-        { username: name },
+        // A deleted account (utils/account-deletion.js) has no profile.
+        { username: name, deletedAt: { $exists: false } },
         { collation: CASE_INSENSITIVE, projection: { username: 1, createdAt: 1, usernameChangedAt: 1 } }
     );
     if (!account) return res.status(404).json({ error: 'No one by that name' });

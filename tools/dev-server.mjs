@@ -41,6 +41,7 @@ import { WEEKLY_BOARDS, DEFAULT_SETTINGS as WEEKLY_DEFAULTS, cleanSettings as cl
 import { TRANSFER, cleanTransfer, sendableAt, sendLeft } from '../scripts/rewards/transfer.js';
 import { NOTES, ANNOUNCE_MAX } from '../scripts/core/notifications.js';
 import { REQUEST, STATUSES, cleanRequest, cleanPayout, canTag } from '../scripts/core/feature-requests.js';
+import { DELETION, restoreUntil, daysLeft, cleanReason, waitingFor } from '../scripts/core/account-deletion.js';
 import { randomBytes } from 'node:crypto';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -524,6 +525,69 @@ function logAdmin(action, label, detail = '') {
   adminLog.push({ by: 'carson', action, label, detail, at: new Date().toISOString() });
 }
 
+// The admin panel's Account deletions (utils/account-deletion.js), forgotten on restart. It starts with a request
+// from luke waiting for your OK and an account deleted a few days ago; mockuser=luke plays the other admin.
+// Deleting only takes the name off the Usernames list here.
+const MOCK_ADMINS = ['carson', 'luke'];
+const accountDeletions = [
+  { id: 'd'.repeat(24), name: 'neigh_sayer', email: 'neigh_sayer@example.com', reason: 'Asked us to delete it', requestedBy: 'luke', at: new Date(Date.now() - 3600e3).toISOString(), approvals: ['luke'], status: 'pending' },
+  { id: 'e'.repeat(24), name: 'old_nag', email: 'old_nag@example.com', reason: 'Spam account', requestedBy: 'carson', at: new Date(Date.now() - 4 * 864e5).toISOString(), approvals: ['carson', 'luke'], status: 'deleted', deletedAt: new Date(Date.now() - 4 * 864e5 + 3600e3).toISOString() },
+];
+const deletedNames = () => new Set(accountDeletions.filter((d) => d.status === 'deleted').map((d) => d.name));
+
+function adminDeletions(me) {
+  const shown = (d) => (d.status === 'pending'
+    ? { ...d, waitingFor: waitingFor(d.approvals, MOCK_ADMINS), canApprove: waitingFor(d.approvals, MOCK_ADMINS).includes(me) }
+    : { ...d, restoreUntil: restoreUntil(d.deletedAt).toISOString(), daysLeft: daysLeft(restoreUntil(d.deletedAt)) });
+  return {
+    restoreDays: DELETION.restoreDays,
+    pending: accountDeletions.filter((d) => d.status === 'pending').reverse().map(shown),
+    deleted: accountDeletions.filter((d) => d.status === 'deleted' && daysLeft(restoreUntil(d.deletedAt)) > 0).reverse().map(shown),
+  };
+}
+
+function adminAccount(body, me) {
+  if (body.do === 'request') {
+    const name = typeof body.username === 'string' ? body.username.trim() : '';
+    const real = NAMES.find((n) => n.toLowerCase() === name.toLowerCase());
+    if (!real || deletedNames().has(real)) return [404, { error: `Nobody is called ${name}.` }];
+    if (MOCK_ADMINS.includes(real)) return [403, { error: 'Admin accounts can’t be deleted from here.' }];
+    if (isHouse(real)) return [403, { error: 'Trusty’s account is the house: it can’t be deleted.' }];
+    if (accountDeletions.some((d) => d.name === real && (d.status === 'pending' || d.status === 'deleted'))) {
+      return [409, { error: `${real}’s account already has a deletion request, or was just deleted.` }];
+    }
+    const reason = cleanReason(body.reason);
+    accountDeletions.push({ id: randomBytes(12).toString('hex'), name: real, email: `${real}@example.com`, reason, requestedBy: me, at: new Date().toISOString(), approvals: [me], status: 'pending' });
+    logAdmin('account.request', 'Asked to delete an account', `${real}${reason ? `: ${reason}` : ''}`);
+    return [201, { ok: true, deleted: false }];
+  }
+  const d = accountDeletions.find((x) => x.id === body.id);
+  if (!d) return [404, { error: 'No such request' }];
+  if (body.do === 'approve') {
+    if (d.status !== 'pending') return [409, { error: 'That request was already decided.' }];
+    if (d.approvals.includes(me)) return [409, { error: 'You already said yes. The other admin has to OK it too.' }];
+    d.approvals.push(me);
+    logAdmin('account.approve', 'Said yes to deleting an account', d.name);
+    if (waitingFor(d.approvals, MOCK_ADMINS).length) return [200, { ok: true, deleted: false }];
+    Object.assign(d, { status: 'deleted', deletedAt: new Date().toISOString() });
+    logAdmin('account.delete', 'Deleted an account', d.name);
+    return [200, { ok: true, deleted: true }];
+  }
+  if (body.do === 'cancel') {
+    if (d.status !== 'pending') return [409, { error: 'That request was already decided.' }];
+    d.status = 'cancelled';
+    logAdmin('account.cancel', 'Turned down deleting an account', d.name);
+    return [200, { ok: true }];
+  }
+  if (body.do === 'restore') {
+    if (d.status !== 'deleted' || !daysLeft(restoreUntil(d.deletedAt))) return [409, { error: 'That account can’t be restored any more.' }];
+    d.status = 'restored';
+    logAdmin('account.restore', 'Restored a deleted account', d.name);
+    return [200, { ok: true }];
+  }
+  return [400, { error: 'Invalid request' }];
+}
+
 // The admin panel's Site and Economy overviews (utils/admin-site.js), made up from the pretend accounts.
 function adminStats() {
   const days = Array.from({ length: 30 }, (_, i) => ({ day: dayOf(Date.now() - i * 864e5), n: (i * 7 + 3) % 5 }));
@@ -756,7 +820,13 @@ async function api(req, url, body) {
       if (view === 'transfers') {
         return [200, { payments: payments.filter((t) => t.amount >= TRANSFER.review).reverse().map(({ id, from, to, amount, note, at, status }) => ({ id, from, to, amount, note, at, status })) }];
       }
-      if (view === 'users') return [200, { total: NAMES.length, users: NAMES.map((name, i) => ({ name, email: `${name}@example.com`, joined: new Date(Date.now() - i * 864e5).toISOString(), flags: [] })) }];
+      if (view === 'users') {
+        const users = NAMES.map((name, i) => ({ name, email: `${name}@example.com`, joined: new Date(Date.now() - i * 864e5).toISOString(), flags: [] }))
+          .filter((u) => !deletedNames().has(u.name));
+        return [200, { total: users.length, users }];
+      }
+      if (view === 'deletions') return [200, adminDeletions(mockUser(req))];
+      if (req.method === 'POST' && body?.kind === 'account') return adminAccount(body, mockUser(req));
       // The Email tab (utils/admin-email.js): nothing is really sent, it's just written down here.
       if (view === 'email') return [200, { recipients: NAMES.length, unsubscribed: 1, recent: adminEmails.slice(-10).reverse() }];
       if (view === 'announce') return [200, { max: ANNOUNCE_MAX, recent: adminLog.filter((e) => e.action.startsWith('announce.')).reverse().slice(0, 15) }];
