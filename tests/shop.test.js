@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { KINDS, ITEMS, DEFAULTS, TIERS, GOALS, TV_CHANNELS, EXTRA_GOALS, itemById, itemsOf, tierOf, equippedOf, nameStyleOf, cleanStyle, cleanOrder, fraktur, goalsOf, unlocked, needText, isFree, isEarned, earnedOf } from '../scripts/rewards/shop.js';
 import { CHANNELS } from '../scripts/media/tv-lineup.js';
 import { limitBasis } from '../utils/bank-rules.js';
-import { buy, claim } from '../utils/shop.js';
+import { claim } from '../utils/shop.js';
 import { mockBank } from '../tools/mock-bank.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -75,13 +75,10 @@ test('blackletter only swaps A–Z and a–z', () => {
   assert.equal(fraktur('Ty_9'), `${String.fromCodePoint(0x1D57F, 0x1D59E)}_9`); // bold Fraktur T and y
 });
 
-test('items that have to be earned: goals add up from the account, and the shop page says the same numbers', () => {
-  const earned = ITEMS.filter((i) => i.needs && !isEarned(i));
-  assert.deepEqual(earned.map((i) => i.id).sort(), ['high-roller', 'late-night-tv']);
-  for (const item of earned) {
-    assert.ok(GOALS[item.needs.goal], item.id);
-    assert.ok(Number.isSafeInteger(item.needs.at) && item.needs.at > 0, item.id);
-  }
+test('Late Night TV and High Roller are earned: their goals add up from the account, and the shop page says the same numbers', () => {
+  assert.deepEqual(ITEMS.filter((i) => i.needs && !isEarned(i)), [], 'every item with a goal is earned, not bought');
+  const goaled = ['late-night-tv', 'high-roller'].map(itemById);
+  for (const item of goaled) assert.ok(isEarned(item), item.id);
   assert.ok(Object.values(goalsOf(null)).every((n) => n === 0));
   const doc = { bank: { lost: { blackjack: 30000, slots: 15000, poker: 5000, fever: 9999, craps: 'x' } }, tvSeconds: { trusty: 17000, snn: 1000, bad: -5 } };
   assert.equal(goalsOf(doc).casino, 50000); // Fever isn't the Casino
@@ -91,21 +88,22 @@ test('items that have to be earned: goals add up from the account, and the shop 
   assert.ok(!unlocked(itemById('high-roller'), { casino: 49999, tv: 0 }));
   assert.ok(!unlocked(itemById('late-night-tv'), { casino: 0 }));
   assert.ok(unlocked(itemById('neon'), {}));
-  assert.equal(needText(itemById('late-night-tv')), 'Unlocks after 5 hours of Trusty TV.');
-  assert.equal(needText(itemById('high-roller')), 'Unlocks after 50,000 clicks spent at the Casino.');
+  assert.equal(needText(itemById('late-night-tv')), 'Free after 5 hours of Trusty TV.');
+  assert.equal(needText(itemById('high-roller')), 'Free after 50,000 clicks spent at the Casino.');
 
   const page = fs.readFileSync(path.join(root, 'pages/shop.html'), 'utf8');
-  for (const item of earned) assert.ok(page.includes(`${item.name} takes ${GOALS[item.needs.goal].say(item.needs.at)}`), `the shop's note says what ${item.id} takes`);
+  for (const item of goaled) assert.ok(page.includes(`${item.name} takes ${GOALS[item.needs.goal].say(item.needs.at)}`), `the shop's note says what ${item.id} takes`);
 });
 
-test('the shop won’t sell an item whose goal isn’t reached, and doesn’t touch the clicks', async () => {
+test('the shop won’t give out an earned item whose goal isn’t reached, and doesn’t touch the clicks', async () => {
   const doc = { clicks: 500000, tvSeconds: { trusty: 600 }, bank: { lost: { slots: 100 } } };
   const col = {
     findOne: async () => doc,
     updateOne: async () => assert.fail('nothing should be written'),
-    findOneAndUpdate: async () => assert.fail('nothing should be bought'),
+    findOneAndUpdate: async () => assert.fail('nothing should be claimed'),
   };
-  const [status, answer] = await buy(col, { userId: 'u1' }, itemById('high-roller'));
+  assert.equal(cleanOrder({ do: 'buy', id: 'high-roller' }), null, 'High Roller can’t be bought');
+  const [status, answer] = await claim(col, { userId: 'u1' }, itemById('high-roller'));
   assert.equal(status, 403);
   assert.match(answer.error, /50,000 clicks spent at the Casino/);
   assert.equal(answer.goals.casino, 100);
@@ -114,7 +112,7 @@ test('the shop won’t sell an item whose goal isn’t reached, and doesn’t to
 
 test('earned items: free to claim once earned, never a default, never for sale, and only from goals the server keeps', () => {
   const earned = ITEMS.filter(isEarned);
-  assert.ok(earned.length >= 12);
+  assert.ok(earned.length >= 14);
   for (const item of earned) {
     assert.equal(item.price, 0, item.id);
     assert.ok(GOALS[item.needs.goal], item.id);

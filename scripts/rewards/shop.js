@@ -42,10 +42,7 @@ export const ITEMS = [
   { id: 'snow-day', kind: 'theme', name: 'Snow Day ❄️', price: 10000, about: 'White and ice blue, with snowflakes all down the margins. No school today.', swatch: ['#f2f8ff', '#2366a8'] },
   { id: 'tractor-crew', kind: 'theme', name: 'Da Tractor Crew', price: 15000, about: 'Tractor green and yellow with comic-panel borders, straight out of the comics.', swatch: ['#fff3b0', '#2b7a30'] },
   { id: 'hay-day', kind: 'theme', name: 'Hay Day', price: 25000, about: 'Straw and Slots-cabinet blue, from Trusty’s Hay Day.', swatch: ['#f6e3a3', '#2c45b0'] },
-  // Late Night TV and High Roller have to be earned first (`needs`, GOALS below).
-  { id: 'late-night-tv', kind: 'theme', name: 'Late Night TV', price: 50000, dark: true, needs: { goal: 'tv', at: 5 * 3600 }, about: 'Green phosphor glow and faint scanlines, for when Trusty TV is the only thing on.', swatch: ['#06170c', '#5dff8f'] },
   { id: 'golden-horse', kind: 'theme', name: 'Golden Horse 金馬', price: 75000, about: 'Red and gold for the Year of the Horse.', swatch: ['#fff0cf', '#b3121e'] },
-  { id: 'high-roller', kind: 'theme', name: 'High Roller', price: 100000, dark: true, needs: { goal: 'casino', at: 50000 }, about: 'Casino-felt green with gold trim. The house knows your name.', swatch: ['#0d3b26', '#e6b94a'] },
   { id: 'neon', kind: 'theme', name: 'Midnight Neon', price: 150000, dark: true, about: 'Pink and cyan neon on a midnight sky.', swatch: ['#100b22', '#4df3ff'] },
   { id: 'pegasus', kind: 'theme', name: 'Pegasus', price: 300000, about: 'Cloud white and sky blue, with wings drawn in the margin. Trusty, but higher. The shop’s most expensive theme.', swatch: ['#eef6ff', '#2463b0'] },
 
@@ -112,6 +109,8 @@ export const ITEMS = [
   // Earned items (isEarned()): free, claimed once the goal is reached, never sold and never a default. Only goals the
   // server can check from what it keeps (GOALS below): never browser-sent scores (Flappy, Trustis, Snake) or
   // anything HayPay could pass between accounts.
+  { id: 'late-night-tv', kind: 'theme', name: 'Late Night TV', price: 0, dark: true, needs: { goal: 'tv', at: 5 * 3600 }, about: 'Green phosphor glow and faint scanlines, for when Trusty TV is the only thing on.', swatch: ['#06170c', '#5dff8f'] },
+  { id: 'high-roller', kind: 'theme', name: 'High Roller', price: 0, dark: true, needs: { goal: 'casino', at: 50000 }, about: 'Casino-felt green with gold trim. The house knows your name.', swatch: ['#0d3b26', '#e6b94a'] },
   { id: 'channel-surfer', kind: 'theme', name: 'Channel Surfer', price: 0, needs: { goal: 'surfer', at: 600 }, about: 'Grey off-air paper with test-pattern color bars down both margins. Please stand by.', swatch: ['#ececea', '#1c3fae'] },
   { id: 'steady-hand', kind: 'font', name: 'Steady Hand', price: 0, needs: { goal: 'draw', at: 85 }, about: 'Neat drafting-table capitals, for someone who can really draw Trusty.' },
   { id: 'quest-log', kind: 'font', name: 'Quest Master', price: 0, needs: { goal: 'quests', at: 15 }, about: 'Storybook italics straight out of an adventurer’s quest log.' },
@@ -128,10 +127,12 @@ export const ITEMS = [
 
 export const DEFAULTS = { theme: 'notebook', font: 'standard', color: 'ink', highlight: 'none' };
 
-// Some items have to be earned first (`needs: { goal, at }`): `at` of a goal, which goalsOf() works out from the
-// account's click_game document (plus a few the server looks up elsewhere, `extra`). A paid item with `needs` can
-// be bought once it's reached; an earned item (price 0) is then claimed for free. Most goals only ever go up, so an
-// unlocked item stays unlocked; `clicks` can go down, but an item claimed is kept.
+// Earned items need `at` of a goal (`needs: { goal, at }`), which goalsOf() works out from the account's click_game
+// document (plus a few the server looks up elsewhere, `extra`); once it's reached the item is claimed for free. (A
+// paid item with `needs` would be for sale once it's reached, and utils/shop.js's buy() still checks that, but every
+// item with `needs` is earned now: Late Night TV and High Roller used to be bought after their goal, and anyone who
+// bought one then keeps it.) Most goals only ever go up, so an earned item stays earned; `clicks` can go down, but an
+// item claimed is kept.
 //   casino   clicks spent at the Casino: what every Blackjack, Craps, Slots, Poker, Roulette and Plinko bet lost, bet by bet (a bet
 //            that paid back less than it cost counts the difference, and winning it back on another bet doesn't take
 //            it off). The bank adds it up as it settles (`bank.lost.<game>` in utils/bank.js), from when that began.

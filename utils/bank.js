@@ -103,7 +103,7 @@ async function close(col, userId, betId, bet, payout, now, windfall = 0) {
         // A bet from an earlier day was already counted against that day.
         'bank.net': (bet.day === today ? payout : payout - bet.amount) - windfall,
         [`bank.stats.${bet.game}.${monthOf(now)}`]: payout - bet.amount,
-        // Every click ever lost on a bet, per game, which unlocks the Item Shop's High Roller (goalsOf() in
+        // Every click ever lost on a bet, per game, which earns the Item Shop's High Roller (goalsOf() in
         // scripts/rewards/shop.js). Unlike the stats, a win never takes it back off.
         ...(lost ? { [`bank.lost.${bet.game}`]: lost } : {}),
         // Grand Jackpots won (the only windfall), for the Item Shop's Lucky Sevens.
