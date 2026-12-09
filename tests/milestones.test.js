@@ -148,35 +148,56 @@ function evaluate(expr, doc) {
     case '$add': return args.reduce((a, b) => num(a) + num(b));
     case '$subtract': return num(args[0]) - num(args[1]);
     case '$mod': return num(args[0]) % num(args[1]);
+    case '$multiply': return args.reduce((a, b) => num(a) * num(b));
+    case '$divide': return num(args[0]) / num(args[1]);
+    case '$floor': return Math.floor(num(args[0]));
+    case '$min': return Math.min(...args.map(num));
+    case '$max': return Math.max(...args.map(num));
     case '$ifNull': return args[0] ?? args[1];
     case '$slice': return args[0].slice(0, args[1]);
     case '$concatArrays': return args.flat(1);
     default: throw new Error(`the test doesn't know ${op}`);
   }
 }
-const runPipeline = (pipeline, doc) => pipeline.reduce((d, stage) => ({ ...d, ...evaluate(stage.$set, d) }), doc);
+const runPipeline = (pipeline, doc) => pipeline.reduce((d, stage) => {
+  if (stage.$unset) return Object.fromEntries(Object.entries(d).filter(([k]) => !stage.$unset.includes(k)));
+  return { ...d, ...evaluate(stage.$set, d) };
+}, doc);
 
-test('api/clicks.js pays a press the way pressPays() says', async () => {
-  const { pressUpdate } = await import('../api/clicks.js');
+test('api/clicks.js pays a batch of presses the way pressPays() says', async () => {
+  const { pressUpdate, MAX_BATCH } = await import('../api/clicks.js');
   const today = '2026-11-24';
-  const now = new Date('2026-11-24T15:00:00Z');
+  const now = Date.parse('2026-11-24T15:00:00Z');
   const name = '$weird.name';
-  // An account from before presses were counted, and one with yesterday's count.
+  // An account from before presses were counted, and one with yesterday's count and the old limit's `recent`.
   for (const start of [{ clicks: 40 }, { clicks: 40, clicker: { day: '2026-11-23', n: 99999 }, recent: [now, now, now] }]) {
-    const doc = runPipeline(pressUpdate(now, today, name), start);
-    assert.deepEqual(doc.clicker, { day: today, n: 1 }, 'the first press of the day starts the count over');
+    const doc = runPipeline(pressUpdate(now, today, name, 1), start);
+    assert.deepEqual(doc.clicker, { day: today, n: 1, took: 1 }, 'the first press of the day starts the count over');
     assert.equal(doc.clicks, 41);
     assert.equal(doc.username, name, 'a username is never read as a field path');
-    assert.ok(doc.recent.length >= 1 && doc.recent.length <= 6 && doc.recent[0] === now);
+    assert.ok(!('recent' in doc) && !('_press' in doc) && !('_took' in doc), 'no working fields are left behind');
   }
   for (const n of [1, 2, CLICKER.full - 1, CLICKER.full, CLICKER.full + 1, CLICKER.full + CLICKER.every - 1, CLICKER.full + CLICKER.every,
     CLICKER_LAST - 1, CLICKER_LAST, CLICKER_LAST + 1, CLICKER_LAST + CLICKER.every]) {
-    const before = { clicks: 500, clicker: { day: today, n: n - 1 }, recent: [now, now, now, now, now, now] };
-    const after = runPipeline(pressUpdate(now, today, 'carson'), before);
-    assert.equal(after.clicker.n, n);
-    assert.equal(after.clicks - before.clicks, pressPays(n) ? 1 : 0, `press ${n}`);
-    assert.equal(after.recent.length, 6, 'only the last six presses are kept');
+    for (const presses of [1, 6, 17]) {
+      const before = { clicks: 500, clicker: { day: today, n: n - 1 } };
+      const after = runPipeline(pressUpdate(now, today, 'carson', presses), before);
+      assert.equal(after.clicker.n, n - 1 + presses);
+      let pays = 0;
+      for (let k = n; k < n + presses; k += 1) pays += pressPays(k) ? 1 : 0;
+      assert.equal(after.clicks - before.clicks, pays, `presses ${n} to ${n + presses - 1}`);
+    }
   }
+  // Held to six presses a second over time: a full batch, then only what the time since allows.
+  let doc = { clicks: 0 };
+  doc = runPipeline(pressUpdate(now, today, 'carson', MAX_BATCH), doc);
+  assert.equal(doc.clicker.took, MAX_BATCH, 'a batch from a quiet account all counts');
+  doc = runPipeline(pressUpdate(now, today, 'carson', 6), doc);
+  assert.ok(doc.clicker.took <= 1, 'next to nothing more counts straight after a full batch');
+  doc = runPipeline(pressUpdate(now + 1000, today, 'carson', 10), doc);
+  assert.equal(doc.clicker.took, 6, 'a second later, six more do');
+  for (let t = 2000; t <= 60000; t += 1000) doc = runPipeline(pressUpdate(now + t, today, 'carson', MAX_BATCH), doc);
+  assert.ok(doc.clicker.n <= MAX_BATCH + 6 * 60 + 1, 'a minute of full batches is held to six presses a second');
 });
 
 test('pages/leaderboard.html says how Trusty gets tired', () => {

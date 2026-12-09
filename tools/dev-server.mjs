@@ -616,11 +616,15 @@ async function api(req, url, body) {
     // The cookie mockclicker=tired or =done starts the day's count where Trusty gets tired or is done, to look at them.
     const preset = /(?:^|;\s*)mockclicker=(tired|done)(?:;|$)/.exec(req.headers.cookie || '');
     if (preset && !pressesToday(account.clicker, day)) account.clicker = { day, n: preset[1] === 'done' ? CLICKER_LAST : CLICKER.full };
-    const n = pressesToday(account.clicker, day) + 1;
+    // The header clicker sends its presses in batches ({ presses }); the pretend API counts them all.
+    const took = Number.isSafeInteger(body?.presses) && body.presses >= 1 ? Math.min(body.presses, 30) : 1;
+    const n0 = pressesToday(account.clicker, day);
+    const n = n0 + took;
     account.clicker = { day, n };
-    const added = pressPays(n) ? 1 : 0;
+    let added = 0;
+    for (let k = n0 + 1; k <= n; k += 1) added += pressPays(k) ? 1 : 0;
     account.clicks += added;
-    const press = { added, clicker: account.clicker };
+    const press = { added, took, clicker: account.clicker };
     const claim = dailyClaim(account.daily, day);
     if (!claim) return [200, { clicks: account.clicks, ...press }];
     account.daily = { day, streak: claim.streak };

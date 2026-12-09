@@ -692,7 +692,71 @@ function setupClicker(button, news) {
     return false;
   };
 
-  button.addEventListener('click', async () => {
+  // Presses go to api/clicks.js in batches (`{ presses }`) so a fast clicker costs one request a second, not
+  // six: the first press after a quiet second goes at once (so the daily bonus shows straight away), and the ones
+  // after it wait for the next send, at most one request at a time and one every SEND_MS.
+  const SEND_MS = 1000;
+  const MAX_BATCH = 30; // the most api/clicks.js takes in one request
+  let queued = 0; // presses not sent yet
+  let queuedPaying = 0; // how many of them pay (inFlight counts them too)
+  let sending = 0; // requests that haven't answered
+  let lastSent = -Infinity;
+  let sendTimer = null;
+
+  const send = async (keepalive = false) => {
+    clearTimeout(sendTimer);
+    sendTimer = null;
+    if (!queued || (sending && !keepalive)) return;
+    // Presses past MAX_BATCH are more than the server would count, so they're dropped with this batch.
+    const count = queued;
+    const paying = queuedPaying;
+    queued = 0;
+    queuedPaying = 0;
+    sending += 1;
+    lastSent = performance.now();
+    try {
+      const res = await fetch('/api/clicks', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ presses: Math.min(count, MAX_BATCH) }), keepalive
+      });
+      if (res.status === 401) {
+        sessionExpired();
+        return;
+      }
+      // A 429 means none of them counted (the server holds everyone to CLICK_LIMIT a second).
+      if (res.ok) {
+        const data = await res.json();
+        accept(data);
+        // Only the day's first click pays the bonus, so any other click means it's been paid (in another tab, say).
+        if (data && data.daily) gotDaily(data.daily);
+        else if (daily && daily.ready) daily = { ...daily, ready: false };
+        checkRank();
+        checkTired();
+      }
+    } catch { /* the presses didn't land; drop them from the optimistic count */ }
+    finally {
+      sending -= 1;
+      pressing -= count;
+      inFlight -= paying;
+      render();
+      schedule();
+    }
+  };
+
+  // Sends the queued presses as soon as the last request has answered and SEND_MS has gone by since it went.
+  const schedule = () => {
+    if (!queued || sending || sendTimer) return;
+    const wait = lastSent + SEND_MS - performance.now();
+    if (wait <= 0) send();
+    else sendTimer = setTimeout(send, wait);
+  };
+
+  // Presses still waiting when the page is closed or hidden go out with a request that outlives the page.
+  const sendNow = () => { if (queued) send(true); };
+  window.addEventListener('pagehide', sendNow);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sendNow(); });
+
+  button.addEventListener('click', () => {
     if (tooFast()) {
       if (!slowNote) {
         slowNote = floatUp('Slow down!', 'plus-one slow-down');
@@ -703,30 +767,11 @@ function setupClicker(button, news) {
     // Whether this press pays: always while Trusty's fresh, one in CLICKER.every once he's tired.
     const pays = pressPays(pressedToday() + pressing + 1);
     pressing += 1;
-    if (pays) inFlight += 1;
+    queued += 1;
+    if (pays) { inFlight += 1; queuedPaying += 1; }
     render();
     floatUp(pays ? '+1' : 'z', pays ? 'plus-one' : 'plus-one is-tired');
-    try {
-      const res = await fetch('/api/clicks', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
-      if (res.status === 401) {
-        sessionExpired();
-        return;
-      }
-      if (res.ok) {
-        const data = await res.json();
-        accept(data);
-        // Only the day's first click pays the bonus, so any other click means it's been paid (in another tab, say).
-        if (data && data.daily) gotDaily(data.daily);
-        else if (daily && daily.ready) daily = { ...daily, ready: false };
-        checkRank();
-        checkTired();
-      }
-    } catch { /* the click didn't land; drop it from the optimistic count */ }
-    finally {
-      pressing -= 1;
-      if (pays) inFlight -= 1;
-      render();
-    }
+    schedule();
   });
 
   // Clicks earned elsewhere on the page (watching Trusty TV, finishing a Trustle) float up as +N like a click does.
