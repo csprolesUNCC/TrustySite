@@ -514,6 +514,11 @@
 
         /* ---------- Usernames ---------- */
 
+        // Emails are private: they're only ever shown here, to admins, and set as text.
+        const emailLine = (email) => (email
+            ? h('a', { class: 'admin-user-email', href: `mailto:${email}`, title: `Email ${email}` }, email)
+            : h('span', { class: 'admin-user-email' }, '(no email)'));
+
         function renderUsers(users, total) {
             const flagged = users.filter((u) => u.flags.length);
             const rest = users.filter((u) => !u.flags.length);
@@ -528,13 +533,14 @@
                     h('h3', { class: 'admin-subhead', id: 'flagged-title' }, `Check these (${fmt(flagged.length)})`),
                     h('ul', { class: 'admin-flagged' }, flagged.map((u) => h('li', null,
                         nameLink(u.name, 'admin-user-name'),
+                        emailLine(u.email),
                         h('span', { class: 'admin-flags' }, 'Has ', u.flags.map((word, i) => [i ? ', ' : '', h('mark', null, word)])),
                         h('span', { class: 'admin-user-joined' }, formatDate(u.joined) && `Joined ${formatDate(u.joined)}`))))));
             }
             groups.push(h('section', { class: 'admin-users', 'aria-labelledby': 'everyone-title' },
                 h('h3', { class: 'admin-subhead', id: 'everyone-title' }, `${flagged.length ? 'Everyone else' : 'Everyone'} (${fmt(rest.length)})`),
-                h('p', { class: 'muted' }, 'Newest first. Names link to profiles.'),
-                h('ul', { class: 'admin-names' }, rest.map((u) => h('li', null, nameLink(u.name, null))))));
+                h('p', { class: 'muted' }, 'Newest first, each with its email. Names link to profiles.'),
+                h('ul', { class: 'admin-names' }, rest.map((u) => h('li', null, nameLink(u.name, null), emailLine(u.email))))));
             $('users').replaceChildren(...groups);
         }
 
@@ -545,7 +551,7 @@
                 const { res, data, denied } = await request('&view=users');
                 if (denied) return;
                 if (!res.ok || !Array.isArray(data.users)) throw new Error(`HTTP ${res.status}`);
-                const users = data.users.map((u) => ({ ...u, flags: Array.isArray(u.flags) ? u.flags : [] }));
+                const users = data.users.map((u) => ({ ...u, email: typeof u.email === 'string' ? u.email : '', flags: Array.isArray(u.flags) ? u.flags : [] }));
                 renderUsers(users, Math.max(Number(data.total) || 0, users.length));
             } catch {
                 loaded.delete('users');

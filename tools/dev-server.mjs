@@ -715,7 +715,7 @@ async function api(req, url, body) {
       if (view === 'transfers') {
         return [200, { payments: payments.filter((t) => t.amount >= TRANSFER.review).reverse().map(({ id, from, to, amount, note, at, status }) => ({ id, from, to, amount, note, at, status })) }];
       }
-      if (view === 'users') return [200, { users: NAMES.map((username, i) => ({ username, createdAt: new Date(Date.now() - i * 864e5).toISOString(), flags: [] })) }];
+      if (view === 'users') return [200, { total: NAMES.length, users: NAMES.map((name, i) => ({ name, email: `${name}@example.com`, joined: new Date(Date.now() - i * 864e5).toISOString(), flags: [] })) }];
       // The Email tab (utils/admin-email.js): nothing is really sent, it's just written down here.
       if (view === 'email') return [200, { recipients: NAMES.length, unsubscribed: 1, recent: adminEmails.slice(-10).reverse() }];
       if (view === 'announce') return [200, { max: ANNOUNCE_MAX, recent: adminLog.filter((e) => e.action.startsWith('announce.')).reverse().slice(0, 15) }];
