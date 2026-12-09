@@ -18,7 +18,7 @@ import { siteStats, siteHealth, shopOverview } from './admin-site.js';
 //   /api/leaderboard?action=admin, for admins only (ADMINS in utils/auth.js):
 //     GET &view=drawings: the drawings on the site, most reported first, without the images.
 //     GET &view=drawing&id=&at=: one drawing as a PNG, so the list doesn't have to carry every image.
-//     GET &view=users: every username, newest first, with any bad words in it (utils/bad-words.js).
+//     GET &view=users: every username and its email, newest first, with any bad words in the name (utils/bad-words.js).
 //     POST { do: 'remove' | 'dismiss', id, at }: delete a drawing along with its score, or clear its reports.
 //     GET &view=daily: Daily Games results that were flagged or reported (utils/daily.js).
 //     POST { kind: 'daily', do: 'remove' | 'dismiss', id }: take one down, or clear its flags and reports.
@@ -119,7 +119,7 @@ async function listUsers(res) {
     const { db } = await connectToUsersDatabase();
     const accounts = db.collection('users');
     const [list, total] = await Promise.all([
-        accounts.find({}, { projection: { username: 1, createdAt: 1 } }).sort({ _id: -1 }).limit(MAX_USERS).toArray(),
+        accounts.find({}, { projection: { username: 1, email: 1, createdAt: 1 } }).sort({ _id: -1 }).limit(MAX_USERS).toArray(),
         accounts.countDocuments({}),
     ]);
     res.setHeader('Cache-Control', 'no-store');
@@ -127,7 +127,8 @@ async function listUsers(res) {
         total,
         users: list.map((account) => {
             const name = typeof account.username === 'string' ? account.username : '';
-            return { name, joined: account.createdAt || account._id.getTimestamp(), flags: badWordsIn(name) };
+            const email = typeof account.email === 'string' ? account.email : '';
+            return { name, email, joined: account.createdAt || account._id.getTimestamp(), flags: badWordsIn(name) };
         }),
     });
 }

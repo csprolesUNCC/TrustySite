@@ -87,16 +87,15 @@ a.admin-user-name:hover { color: var(--blue); }
 
 .admin-names {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
   gap: 0 20px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+.admin-names li { min-width: 0; padding: 5px 0; border-bottom: 1.5px dashed var(--rule); }
 .admin-names a, .admin-names span {
   display: block;
-  padding: 5px 0;
-  border-bottom: 1.5px dashed var(--rule);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -105,6 +104,9 @@ a.admin-user-name:hover { color: var(--blue); }
   text-decoration: none;
 }
 .admin-names a:hover { color: var(--blue); text-decoration: underline; }
+/* Each account's email, under its name (admins only) */
+.admin-names .admin-user-email, .admin-user-email { font-size: .85rem; font-weight: 400; color: var(--pencil); text-decoration: none; overflow-wrap: anywhere; }
+a.admin-user-email:hover { color: var(--blue); text-decoration: underline; }
 .admin-daily .btn-row { margin-left: auto; gap: 8px; }
 
 /* Events tab (scripts/rewards/events.js) */
