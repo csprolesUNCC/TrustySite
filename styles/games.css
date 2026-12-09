@@ -867,13 +867,13 @@ kbd {
   border: 2px solid var(--ink);
   border-radius: 50%;
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
   font-family: var(--font-body);
   font-size: .72rem;
   font-weight: 800;
   text-transform: uppercase;
 }
-.puck.is-on { position: absolute; top: -14px; right: -10px; width: 30px; height: 30px; background: #fff; color: var(--ink); font-size: .62rem; }
+.puck.is-on { position: absolute; top: -14px; right: -10px; width: 30px; height: 30px; background: #fff; border-color: #1b1b1f; color: #1b1b1f; font-size: .62rem; }
 
 /* The bets */
 .craps-spots { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }

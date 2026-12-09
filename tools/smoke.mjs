@@ -96,6 +96,57 @@ for (const auth of ['out', 'in']) {
   }
 }
 
+// Every page again in a dark Item Shop theme (the dev server's mocktheme cookie), where the page turns dark and
+// surfaces drawn on white have to put dark ink back (the list in styles/stylesheet.css). axe-core skips a lot of
+// short text (Trustle's letters), so text is also checked against its own background directly.
+async function darkThemeContrast() {
+  const context = await browser.newContext({ viewport: { width: 375, height: 800 } });
+  await context.addCookies([{ name: 'mock', value: 'in', url: BASE }, { name: 'mocktheme', value: 'high-roller', url: BASE }]);
+  await context.addInitScript(() => { try { localStorage.setItem('isUserLoggedIn', 'true'); localStorage.setItem('username', 'carson'); localStorage.setItem('trusty:theme', 'high-roller'); } catch { /* */ } });
+  for (const path of PAGES) {
+    const page = await context.newPage();
+    const found = [];
+    try { await page.goto(BASE + path, { waitUntil: 'networkidle', timeout: 20000 }); } catch { /* the first pass reports it */ }
+    await page.waitForTimeout(400);
+    if (path.includes('trustle')) { // a guess, so tiles and keys in every color are on screen
+      await page.keyboard.type('starting'); await page.keyboard.press('Enter'); await page.waitForTimeout(2500);
+      await page.keyboard.type('ab');
+    }
+    if (axePath) {
+      if (!(await page.evaluate(() => Boolean(window.axe)))) await page.addScriptTag({ path: axePath });
+      found.push(...await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['color-contrast'], resultTypes: ['violations'] })).violations
+        .flatMap((v) => v.nodes.slice(0, 3).map((n) => `contrast: ${n.target.join(' ')}`))));
+    }
+    found.push(...await page.evaluate(() => {
+      const rgb = (c) => { const m = c.match(/^rgba?\(([^)]*)\)/); return m ? m[1].split(/[ ,/]+/).filter(Boolean).map(Number) : null; };
+      const lum = (c) => { const f = (x) => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+      const out = [];
+      for (const el of document.querySelectorAll('main *, header *')) {
+        if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+        if (el.closest('[aria-hidden="true"], .sr-only, svg') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        const box = el.getBoundingClientRect();
+        if (box.right <= 0 || box.bottom <= 0 || box.width < 1) continue;
+        const fg = rgb(getComputedStyle(el).color);
+        let bg = null;
+        for (let a = el; a; a = a.parentElement) {
+          const st = getComputedStyle(a);
+          if (st.backgroundImage !== 'none') break; // a gradient or picture: can't tell
+          const c = rgb(st.backgroundColor);
+          if (c && (c.length === 3 || c[3] > .85)) { bg = c; break; }
+        }
+        if (!fg || !bg || (fg.length > 3 && fg[3] < .3)) continue;
+        const [hi, lo] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+        if ((hi + .05) / (lo + .05) < 2) out.push(`unreadable text: ${el.tagName.toLowerCase()}.${[...el.classList].join('.')} "${el.textContent.trim().slice(0, 20)}"`);
+      }
+      return out.slice(0, 5);
+    }));
+    if (found.length) problems.push(`${path} (High Roller theme, 375px)\n    ${[...new Set(found)].join('\n    ')}`);
+    await page.close();
+  }
+  await context.close();
+}
+await darkThemeContrast();
+
 // Two logged-in people (the dev server's pretend accounts), for the online games.
 async function twoPeople(found) {
   const people = [];
@@ -453,7 +504,7 @@ for (const href of links) {
 
 await browser.close();
 server.close();
-console.log(`${PAGES.length} pages x 4 (phone/desktop, logged out/in), ${links.size} links, an online Trusty Fever game, hands of Blackjack for clicks (solo and at a table), Craps for clicks (solo and at a table), spins, a Golden Horse bonus and a Grand Jackpot on the Slots, Poker hands (against the bots and at a table)${axePath ? '' : ' (axe-core not installed: no accessibility checks)'}`);
+console.log(`${PAGES.length} pages x 4 (phone/desktop, logged out/in) and in a dark theme, ${links.size} links, an online Trusty Fever game, hands of Blackjack for clicks (solo and at a table), Craps for clicks (solo and at a table), spins, a Golden Horse bonus and a Grand Jackpot on the Slots, Poker hands (against the bots and at a table)${axePath ? '' : ' (axe-core not installed: no accessibility checks)'}`);
 if (problems.length) {
   console.log(`\n${problems.length} problem(s):\n\n${problems.join('\n\n')}`);
   process.exit(1);

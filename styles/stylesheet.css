@@ -2427,13 +2427,13 @@ dialog.reader::backdrop { background: #1e1f23; }
   .missing-media, .missing-poster, .reward-stamp, .wx-teaser-art, .input, .field input, .field select,
   .field textarea, .chip, .stage, .stat, kbd, .pad-btn, .segmented, .tetris-box, .board-thumb, .podium-thumb,
   .wx-board, .wx-bubble, .tv-body, .radio-body, .admin-drawing, .shop-card, .shop-wallet, .event-banner,
-  .mail-panel, .trustle-tile, .trustle-key
+  .mail-panel, .trustle-tile, .trustle-key, .admin-key li
 ) {
   color-scheme: light;
   --paper: var(--surface-paper); --paper-deep: var(--surface-paper-deep); --card: var(--surface-card);
   --ink: #1b1b1f; --ink-soft: #33343a; --pencil: #5a5d63; --pencil-light: #8b8e94;
   --rule: #c9d9ec; --rule-faint: #e2eaf4; --margin: #ee9aa4; --grid: #dbe6f3; --grid-strong: #c4d5ea;
-  --blue: #1f4fbf; --blue-dark: #173b90; --red: #d6334b; --green: #23824a; --gold: #f2c230;
+  --blue: #1f4fbf; --blue-dark: #173b90; --red: #d6334b; --green: #1f7a44; --gold: #f2c230;
   --on-ink: #fff;
   --squiggle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'%3E%3Cpath d='M0 5 Q 6 1 12 5 T 24 5' fill='none' stroke='%231b1b1f' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
   --name-red: #c62839; --name-blue: #1f4fbf; --name-green: #1f7a44;
@@ -2442,6 +2442,9 @@ dialog.reader::backdrop { background: #1e1f23; }
   --name-outline: #1b1b1f;
   color: var(--ink);
 }
+/* Surfaces that bring their own text color, which the rule above (as heavy as its heaviest selector, .field input) would
+   turn back to ink */
+:root:is([data-site-theme="chalkboard"], [data-site-theme="blueprint"], [data-site-theme="neon"], [data-site-theme="late-night-tv"], [data-site-theme="high-roller"]) .tag.tag-new { color: #fff; }
 :root:is([data-site-theme="chalkboard"], [data-site-theme="blueprint"], [data-site-theme="neon"], [data-site-theme="late-night-tv"], [data-site-theme="high-roller"]) :is(
   .sheet, .card, .panel, .sticky-note, .polaroid, .index-card, dialog.modal, .fact, .speech, .chat-card, .cta-band,
   .stage, .wx-board, .tv-body, .radio-body, .shop-card
