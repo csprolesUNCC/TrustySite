@@ -1066,6 +1066,35 @@ a.account-name:hover { color: var(--blue); text-decoration: underline; }
   .mail-toggle.has-new svg, .mail-panel { animation: none; }
 }
 
+/* Request a feature (players only, scripts/core/site.js): a 💡 button that looks like the mail button, just before it.
+   On phones it's only in the menu, so the header row stays narrow. */
+.idea-toggle { flex-shrink: 0; }
+@media (max-width: 600px) {
+  .header-actions > .idea-toggle { display: none; }
+}
+/* The dialog it opens (scripts/core/feature-request-dialog.js) */
+.feature-dialog .modal-body > p:first-child { margin-top: 0; }
+.feature-dialog textarea { resize: vertical; }
+.feature-list-title { margin: 22px 0 6px; font-size: 1.2rem; }
+.feature-list-note { margin: 0; }
+.feature-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.feature-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 0;
+  border-top: 1.5px dashed var(--rule);
+}
+.feature-item-title { flex: 1 1 12em; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.feature-item-when { flex-basis: 100%; color: var(--pencil); font-size: .82rem; }
+/* A request's status (STATUSES in scripts/core/feature-requests.js), here and in the admin panel */
+.feature-status[data-status="review"] { background: var(--note-blue); }
+.feature-status[data-status="approved"] { background: var(--note-green); }
+.feature-status[data-status="planned"] { background: var(--highlight); }
+.feature-status[data-status="not-planned"] { background: var(--note-pink); }
+.feature-status[data-status="done"] { background: var(--ink); color: var(--on-ink); }
+
 /* The Trusty clicker (logged-in only) */
 .clicker {
   position: relative;

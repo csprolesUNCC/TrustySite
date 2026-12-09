@@ -11,6 +11,7 @@ import { emailOverview, adminEmail } from './admin-email.js';
 import { announceOverview, announce } from './announce.js';
 import { logAdmin, listLog } from './admin-log.js';
 import { siteStats, siteHealth, shopOverview } from './admin-site.js';
+import { listRequests, tagRequest } from './feature-requests.js';
 
 // Reporting Draw Trusty drawings, and the admin panel (pages/admin.html). Both are served from existing
 // functions so they don't take up more Vercel functions:
@@ -27,6 +28,8 @@ import { siteStats, siteHealth, shopOverview } from './admin-site.js';
 //     POST { kind: 'email', do: 'test' | 'send', subject, message }: email yourself a test, or every account.
 //     GET &view=announce: the last notifications sent from the panel (utils/announce.js).
 //     POST { kind: 'announce', to: 'everyone' | <username>, text }: a notification under the mail button.
+//     GET &view=requests: every feature request, newest first (utils/feature-requests.js).
+//     POST { kind: 'request', id, status, payout }: tag one, which notifies its player (and pays them once it's built).
 //     GET &view=log: the audit log, every admin action newest first (utils/admin-log.js).
 //     GET &view=stats | health | shop: the overviews (utils/admin-site.js), read-only.
 // Every change an admin makes here (and in events, the weekly boards and the Latest Update) goes in the audit log.
@@ -204,6 +207,10 @@ export default async function adminApi(req, res) {
         }
         if (req.method === 'GET' && view === 'email') return await emailOverview(res);
         if (req.method === 'GET' && view === 'announce') return await announceOverview(res);
+        if (req.method === 'GET' && view === 'requests') {
+            res.setHeader('Cache-Control', 'no-store');
+            return res.status(200).json({ requests: await listRequests() });
+        }
         if (req.method === 'GET' && view === 'log') {
             res.setHeader('Cache-Control', 'no-store');
             return res.status(200).json({ log: await listLog() });
@@ -211,6 +218,7 @@ export default async function adminApi(req, res) {
         if (req.method === 'GET' && view === 'stats') return await siteStats(res);
         if (req.method === 'GET' && view === 'health') return await siteHealth(res);
         if (req.method === 'GET' && view === 'shop') return await shopOverview(res);
+        if (req.method === 'POST' && req.body?.kind === 'request') return await tagRequest(req, res, user);
         if (req.method === 'POST' && req.body?.kind === 'announce') return await announce(req, res, user);
         if (req.method === 'POST' && req.body?.kind === 'email') return await adminEmail(req, res, user);
         if (req.method === 'POST') return await moderate(req, res, user);
