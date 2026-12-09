@@ -1,7 +1,7 @@
 import { connectToDatabase } from './db.js';
 
 // The admin audit log: every change an admin makes (taking things down, clearing reports, events and banners,
-// weekly prizes, the Latest Update, emails, announcements and feature requests) is written to `admin_log` with who did it and when,
+// weekly prizes, the Latest Update, emails, announcements, feature requests and account deletions) is written to `admin_log` with who did it and when,
 // so two admins never have to ask "who removed that?". The admin panel's Audit log (?action=admin&view=log in
 // utils/moderation.js) lists the newest LOG.shown. Entries are { by, action, detail, at }: `action` is one of
 // ACTIONS' keys (sent with its wording as `label`), `detail` a short line of plain text about what it was done to.
@@ -25,6 +25,11 @@ export const ACTIONS = {
     'announce.everyone': 'Sent a notification to everyone',
     'announce.player': 'Sent a notification to a player',
     'request.tag': 'Tagged a feature request',
+    'account.request': 'Asked to delete an account',
+    'account.approve': 'Said yes to deleting an account',
+    'account.delete': 'Deleted an account',
+    'account.cancel': 'Turned down deleting an account',
+    'account.restore': 'Restored a deleted account',
 };
 
 /**

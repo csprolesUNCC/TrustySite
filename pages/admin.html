@@ -45,7 +45,7 @@
             <header class="page-head container">
                 <p class="eyebrow">Admins only</p>
                 <h1>Admin Panel</h1>
-                <p class="lead">Everything the admins look after, sorted into four drawers on the left: <strong>Moderation</strong> (drawings, usernames, Daily Games results), <strong>Communication</strong> (notifications, events and banners, emails), <strong>Economy</strong> (HayPay payments, weekly prizes, what the shop sells) and <strong>Site</strong> (sign-ups, a health check and a log of what every admin did).</p>
+                <p class="lead">Everything the admins look after, sorted into four drawers on the left: <strong>Moderation</strong> (drawings, usernames, Daily Games results, deleting accounts), <strong>Communication</strong> (notifications, events and banners, emails), <strong>Economy</strong> (HayPay payments, weekly prizes, what the shop sells) and <strong>Site</strong> (sign-ups, a health check and a log of what every admin did).</p>
             </header>
 
             <section class="section-tight container admin-layout" aria-label="Admin tools">
@@ -59,6 +59,7 @@
                             <li><a href="#drawings" data-tab="drawings">Drawings</a></li>
                             <li><a href="#users" data-tab="users">Usernames</a></li>
                             <li><a href="#daily" data-tab="daily">Daily Games</a></li>
+                            <li><a href="#deletions" data-tab="deletions">Account deletions</a></li>
                         </ul>
                     </div>
                     <div class="admin-group" data-group="communication">
@@ -122,6 +123,35 @@
                         <p class="admin-summary" id="daily-summary" role="status"></p>
                     </div>
                     <ul class="admin-flagged admin-daily" id="daily" aria-label="Daily Games results that were flagged or reported, newest first"></ul>
+                </section>
+
+                <section class="admin-panel" id="panel-deletions" aria-labelledby="title-deletions" data-tab="deletions" hidden>
+                    <h2 class="admin-panel-title" id="title-deletions">Account deletions</h2>
+                    <form class="panel admin-event-form" id="delete-form" novalidate>
+                        <p class="muted">Deleting an account takes <strong>both admins</strong>: one asks here, and it’s only deleted once the other says yes too. A deleted account can’t log in, and its clicks, scores, drawings, profile, Daily Games results and everything else come off the site. It stays under Recently deleted for <span data-restore-days>30</span> days, where either admin can restore it just as it was; after that it’s deleted for good. Admin accounts and Trusty’s can’t be deleted.</p>
+                        <div class="field">
+                            <label for="delete-name">Their username</label>
+                            <input type="text" id="delete-name" maxlength="32" autocomplete="off" spellcheck="false" required placeholder="hayhound">
+                        </div>
+                        <div class="field">
+                            <label for="delete-reason">Why (the other admin sees this)</label>
+                            <input type="text" id="delete-reason" maxlength="300" autocomplete="off" placeholder="Name breaks the rules, asked us to, spam account…">
+                        </div>
+                        <div class="btn-row">
+                            <button class="btn btn-danger" type="submit" id="delete-send">Ask to delete it</button>
+                        </div>
+                        <p class="form-status" id="delete-status" role="status"></p>
+                    </form>
+                    <section class="admin-users" aria-labelledby="deletions-pending-title">
+                        <h3 class="admin-subhead" id="deletions-pending-title">Waiting for an OK</h3>
+                        <p class="admin-summary" id="deletions-pending-summary" role="status"></p>
+                        <ul class="admin-flagged" id="deletions-pending" aria-label="Accounts an admin asked to delete"></ul>
+                    </section>
+                    <section class="admin-users" aria-labelledby="deletions-deleted-title">
+                        <h3 class="admin-subhead" id="deletions-deleted-title">Recently deleted</h3>
+                        <p class="admin-summary" id="deletions-deleted-summary" role="status"></p>
+                        <ul class="admin-flagged" id="deletions-deleted" aria-label="Deleted accounts that can still be restored, newest first"></ul>
+                    </section>
                 </section>
 
                 <section class="admin-panel" id="panel-events" aria-labelledby="title-events" data-tab="events" hidden>
@@ -358,6 +388,7 @@
         import { REQUEST, STATUSES, STATUS_KEYS, ADMIN_STATUSES, canTag } from '/scripts/core/feature-requests.js';
         import { KIND_NAMES, TIERS, ITEMS } from '/scripts/rewards/shop.js';
         import { onLobby } from '/scripts/core/presence.js';
+        import { DELETION } from '/scripts/core/account-deletion.js';
 
         // Everything here comes from utils/moderation.js (?action=admin on api/leaderboard.js), which checks
         // that you're an admin on every request. Names come from other users, so they're only ever set as text.
@@ -550,7 +581,9 @@
                         nameLink(u.name, 'admin-user-name'),
                         emailLine(u.email),
                         h('span', { class: 'admin-flags' }, 'Has ', u.flags.map((word, i) => [i ? ', ' : '', h('mark', null, word)])),
-                        h('span', { class: 'admin-user-joined' }, formatDate(u.joined) && `Joined ${formatDate(u.joined)}`))))));
+                        h('span', { class: 'admin-user-joined' }, formatDate(u.joined) && `Joined ${formatDate(u.joined)}`),
+                        h('span', { class: 'btn-row' },
+                            h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => askToDelete(u.name) }, 'Delete account…')))))));
             }
             groups.push(h('section', { class: 'admin-users', 'aria-labelledby': 'everyone-title' },
                 h('h3', { class: 'admin-subhead', id: 'everyone-title' }, `${flagged.length ? 'Everyone else' : 'Everyone'} (${fmt(rest.length)})`),
@@ -574,6 +607,135 @@
                 summary.replaceChildren('Couldn’t load the usernames. ', retryButton('users'));
             }
         }
+
+        /* ---------- Account deletions ---------- */
+
+        // Deleting an account takes every admin's yes (utils/account-deletion.js); a deleted one can be restored
+        // for DELETION.restoreDays. Names and reasons are only ever set as text.
+        $('delete-reason').maxLength = DELETION.reasonMax;
+        document.querySelectorAll('[data-restore-days]').forEach((el) => { el.textContent = DELETION.restoreDays; });
+
+        function askToDelete(name) {
+            select('deletions', { focus: false });
+            $('delete-name').value = name || '';
+            $('delete-status').textContent = '';
+            $('delete-reason').focus();
+        }
+
+        const listNames = (names) => names.join(' and ');
+
+        function pendingItem(d) {
+            const item = h('li', null,
+                nameLink(d.name, 'admin-user-name'),
+                emailLine(d.email),
+                d.reason ? h('span', { class: 'admin-log-detail' }, d.reason) : null,
+                h('span', { class: 'admin-flags' }, `Asked by ${d.requestedBy}${d.waitingFor.length ? ` · waiting for ${listNames(d.waitingFor)}` : ''}`),
+                h('span', { class: 'admin-user-joined' }, formatTime(d.at)),
+                h('span', { class: 'btn-row' },
+                    d.canApprove ? h('button', { type: 'button', class: 'btn btn-danger btn-sm', onclick: () => accountAction(d, item, 'approve') }, 'Yes, delete it') : null,
+                    h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => accountAction(d, item, 'cancel') }, d.canApprove ? 'No, keep it' : 'Cancel request')));
+            return item;
+        }
+
+        function deletedItem(d) {
+            const item = h('li', null,
+                h('span', { class: 'admin-user-name' }, d.name || '(no name)'),
+                emailLine(d.email),
+                d.reason ? h('span', { class: 'admin-log-detail' }, d.reason) : null,
+                h('span', { class: 'admin-flags' }, `Deleted ${formatDate(d.deletedAt)} by ${listNames(d.approvals)}`),
+                h('span', { class: 'admin-user-joined' }, d.daysLeft > 0 ? `${plural(d.daysLeft, 'day')} left to restore` : 'Deleted for good soon'),
+                h('span', { class: 'btn-row' },
+                    h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => accountAction(d, item, 'restore') }, 'Restore')));
+            return item;
+        }
+
+        async function accountAction(d, item, action) {
+            const asks = {
+                approve: `Delete ${d.name}’s account? They can’t log in any more and everything of theirs comes off the site. It can be restored for ${DELETION.restoreDays} days.`,
+                cancel: `Keep ${d.name}’s account? The request to delete it goes away.`,
+                restore: `Restore ${d.name}’s account? They can log in again and everything of theirs comes back.`,
+            };
+            if (!confirm(asks[action])) return;
+            const buttons = [...item.querySelectorAll('button')];
+            buttons.forEach((b) => { b.disabled = true; });
+            try {
+                const { res, data, denied } = await request('', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'account', do: action, id: d.id }),
+                });
+                if (denied) return;
+                if (!res.ok) throw new Error(data.error || 'Couldn’t do that. Try again?');
+                toast(action === 'restore' ? `${d.name}’s account is back.`
+                    : action === 'cancel' ? `${d.name}’s account stays.`
+                    : data.deleted ? `${d.name}’s account was deleted.` : 'Your yes is in. It still needs the other admin’s.', 'success');
+                loadDeletions();
+                loaded.delete('users');
+            } catch (error) {
+                buttons.forEach((b) => { b.disabled = false; });
+                toast(error.message, 'error');
+            }
+        }
+
+        async function loadDeletions() {
+            const pendingSummary = $('deletions-pending-summary');
+            const deletedSummary = $('deletions-deleted-summary');
+            pendingSummary.textContent = 'Loading…';
+            deletedSummary.textContent = '';
+            try {
+                const { res, data, denied } = await request('&view=deletions');
+                if (denied) return;
+                if (!res.ok || !Array.isArray(data.pending) || !Array.isArray(data.deleted)) throw new Error(`HTTP ${res.status}`);
+                const pending = data.pending.map((d) => ({ ...d, waitingFor: Array.isArray(d.waitingFor) ? d.waitingFor : [] }));
+                const deleted = data.deleted.map((d) => ({ ...d, approvals: Array.isArray(d.approvals) ? d.approvals : [], daysLeft: Number(d.daysLeft) || 0 }));
+                const mine = pending.filter((d) => d.canApprove).length;
+                pendingSummary.textContent = pending.length
+                    ? `${plural(pending.length, 'request')}${mine ? `, ${fmt(mine)} waiting for your OK` : ''}.`
+                    : 'Nobody’s asked to delete an account.';
+                deletedSummary.textContent = deleted.length
+                    ? `${plural(deleted.length, 'account')} that can still be restored.`
+                    : `No accounts deleted in the last ${DELETION.restoreDays} days.`;
+                $('deletions-pending').replaceChildren(...pending.map(pendingItem));
+                $('deletions-deleted').replaceChildren(...deleted.map(deletedItem));
+            } catch {
+                loaded.delete('deletions');
+                $('deletions-pending').replaceChildren();
+                $('deletions-deleted').replaceChildren();
+                pendingSummary.replaceChildren('Couldn’t load the deletions. ', retryButton('deletions'));
+            }
+        }
+
+        $('delete-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const status = $('delete-status');
+            const username = $('delete-name').value.trim();
+            const reason = $('delete-reason').value.trim();
+            status.dataset.tone = 'error';
+            if (!username) { status.textContent = 'Type the username of the account to delete.'; return; }
+            if (!confirm(`Ask to delete ${username}’s account? Nothing happens until the other admin says yes too.`)) return;
+            $('delete-send').disabled = true;
+            delete status.dataset.tone;
+            status.textContent = 'Asking…';
+            try {
+                const { res, data, denied } = await request('', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'account', do: 'request', username, reason }),
+                });
+                if (denied) return;
+                if (!res.ok) throw new Error(data.error || 'Couldn’t ask for that.');
+                status.dataset.tone = 'success';
+                status.textContent = data.deleted ? `${username}’s account was deleted.` : `Asked. ${username}’s account is deleted once the other admin says yes.`;
+                $('delete-name').value = '';
+                $('delete-reason').value = '';
+                loadDeletions();
+            } catch (error) {
+                status.dataset.tone = 'error';
+                status.textContent = error.message;
+            } finally {
+                $('delete-send').disabled = false;
+            }
+        });
 
         /* ---------- Daily Games ---------- */
 
@@ -1391,7 +1553,7 @@
         const links = [...document.querySelectorAll('.admin-nav a[data-tab]')];
         const panels = Object.fromEntries([...document.querySelectorAll('.admin-panel')].map((p) => [p.dataset.tab, p]));
         const loaders = {
-            drawings: loadDrawings, users: loadUsers, daily: loadDaily,
+            drawings: loadDrawings, users: loadUsers, daily: loadDaily, deletions: loadDeletions,
             announce: loadAnnounce, events: loadEvents, email: loadEmail, requests: loadRequests,
             payments: loadPayments, weekly: loadWeekly, shop: loadShop,
             stats: loadStats, health: loadHealth, log: loadLog,

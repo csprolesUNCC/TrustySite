@@ -72,11 +72,12 @@ export async function currentAccount(user) {
         const { db } = await connectToUsersDatabase();
         const account = await db.collection('users').findOne(
             { _id: new ObjectId(String(user.userId)) },
-            { projection: { username: 1, passwordChangedAt: 1 } }
+            { projection: { username: 1, passwordChangedAt: 1, deletedAt: 1 } }
         );
         return {
             username: account && typeof account.username === 'string' ? account.username : user.username,
-            revoked: tokenRevoked(user, account),
+            // A deleted account (utils/account-deletion.js) is logged out everywhere, and so is one deleted for good.
+            revoked: tokenRevoked(user, account) || !account || Boolean(account.deletedAt),
         };
     } catch (error) {
         console.error('Account lookup failed:', error);
@@ -100,8 +101,8 @@ export default async function rename(req, res) {
         const { db } = await connectToUsersDatabase();
         const accounts = db.collection('users');
         const _id = new ObjectId(String(user.userId));
-        const account = await accounts.findOne({ _id }, { projection: { username: 1, usernameChangedAt: 1, passwordChangedAt: 1 } });
-        if (!account || tokenRevoked(user, account)) return res.status(401).json({ error: 'Authentication required' });
+        const account = await accounts.findOne({ _id }, { projection: { username: 1, usernameChangedAt: 1, passwordChangedAt: 1, deletedAt: 1 } });
+        if (!account || account.deletedAt || tokenRevoked(user, account)) return res.status(401).json({ error: 'Authentication required' });
         if (isHouse(account.username)) return res.status(403).json({ error: 'Trusty keeps his name: his casino winnings go by it.' });
         if (account.username === username) return res.status(400).json({ error: 'That’s already your username.' });
         const next = nextRename(account);

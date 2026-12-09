@@ -97,6 +97,9 @@ export default async (req, res) => {
 
         const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) return await failed();
+        // An account the admins deleted (utils/account-deletion.js) can't log in while it waits to be restored or
+        // deleted for good. Only said after the right password, so it doesn't tell anyone else it exists.
+        if (user.deletedAt) return res.status(403).json({ message: 'This account was deleted. Email support@trustydahorse.com if you think that’s a mistake.' });
 
         const tokenPayload = { 
             userId: user._id, 

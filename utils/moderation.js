@@ -12,6 +12,7 @@ import { announceOverview, announce } from './announce.js';
 import { logAdmin, listLog } from './admin-log.js';
 import { siteStats, siteHealth, shopOverview } from './admin-site.js';
 import { listRequests, tagRequest } from './feature-requests.js';
+import { listDeletions, accountAction } from './account-deletion.js';
 
 // Reporting Draw Trusty drawings, and the admin panel (pages/admin.html). Both are served from existing
 // functions so they don't take up more Vercel functions:
@@ -30,6 +31,8 @@ import { listRequests, tagRequest } from './feature-requests.js';
 //     POST { kind: 'announce', to: 'everyone' | <username>, text }: a notification under the mail button.
 //     GET &view=requests: every feature request, newest first (utils/feature-requests.js).
 //     POST { kind: 'request', id, status, payout }: tag one, which notifies its player (and pays them once it's built).
+//     GET &view=deletions: account deletions waiting for an OK, and recently deleted accounts (utils/account-deletion.js).
+//     POST { kind: 'account', do: 'request' | 'approve' | 'cancel' | 'restore', ... }: deleting an account takes both admins.
 //     GET &view=log: the audit log, every admin action newest first (utils/admin-log.js).
 //     GET &view=stats | health | shop: the overviews (utils/admin-site.js), read-only.
 // Every change an admin makes here (and in events, the weekly boards and the Latest Update) goes in the audit log.
@@ -122,8 +125,9 @@ async function listUsers(res) {
     const { db } = await connectToUsersDatabase();
     const accounts = db.collection('users');
     const [list, total] = await Promise.all([
-        accounts.find({}, { projection: { username: 1, email: 1, createdAt: 1 } }).sort({ _id: -1 }).limit(MAX_USERS).toArray(),
-        accounts.countDocuments({}),
+        // Deleted accounts (utils/account-deletion.js) are listed in the Account deletions panel instead.
+        accounts.find({ deletedAt: { $exists: false } }, { projection: { username: 1, email: 1, createdAt: 1 } }).sort({ _id: -1 }).limit(MAX_USERS).toArray(),
+        accounts.countDocuments({ deletedAt: { $exists: false } }),
     ]);
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({
@@ -215,6 +219,8 @@ export default async function adminApi(req, res) {
             res.setHeader('Cache-Control', 'no-store');
             return res.status(200).json({ log: await listLog() });
         }
+        if (req.method === 'GET' && view === 'deletions') return await listDeletions(res, user);
+        if (req.method === 'POST' && req.body?.kind === 'account') return await accountAction(req, res, user);
         if (req.method === 'GET' && view === 'stats') return await siteStats(res);
         if (req.method === 'GET' && view === 'health') return await siteHealth(res);
         if (req.method === 'GET' && view === 'shop') return await shopOverview(res);

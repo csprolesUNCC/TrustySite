@@ -98,4 +98,4 @@ function isAdmin(user) {
     return Boolean(user && typeof user.username === 'string' && ADMINS.includes(user.username.toLowerCase()));
 }
 
-export { authenticateUser, isAdmin, setAuthCookie, clearAuthCookie, shouldRenew, tokenRevoked };
+export { authenticateUser, isAdmin, setAuthCookie, clearAuthCookie, shouldRenew, tokenRevoked, ADMINS };

@@ -29,6 +29,9 @@ const INDEXES = {
     admin_emails: [{ at: -1 }], // the admin panel's emails to everyone (utils/admin-email.js)
     admin_log: [{ at: -1 }, { action: 1, at: -1 }], // the admin panel's audit log (utils/admin-log.js)
     feature_requests: [{ userId: 1, at: -1 }, { at: -1 }], // feature requests (utils/feature-requests.js)
+    // Deleting accounts (utils/account-deletion.js): one open request per account, and the moved-out data.
+    account_deletions: [[{ open: 1 }, { unique: true, partialFilterExpression: { open: { $exists: true } } }], { status: 1, at: -1 }],
+    deleted_data: [{ deletion: 1, coll: 1 }, [{ purgeAt: 1 }, { expireAfterSeconds: 0 }]],
     notifications: [{ userId: 1, at: -1 }, { userId: 1, read: 1 }, [{ at: 1 }, { expireAfterSeconds: NOTES.keepDays * 24 * 60 * 60 }]],
 };
 
