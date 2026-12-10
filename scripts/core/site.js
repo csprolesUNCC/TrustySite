@@ -192,8 +192,8 @@ function readOwnStyle() {
 }
 readOwnStyle();
 
-// The founding members' badge (utils/founders.js), after the name and outside its highlight. Its star is drawn by
-// the stylesheet, so the name's text stays just the name; screen readers hear "Founder".
+// The founding members' badge (utils/founders.js), after the name and outside its highlight. Its seal (Trusty's
+// face on red wax) is drawn by the stylesheet, so the name's text stays just the name; screen readers hear "Founder".
 const founderBadge = () => h('span', { class: 'founder-badge', role: 'img', 'aria-label': 'Founder', title: 'Founding member of Trusty da Horse' });
 
 function paintName(el, name, style) {
