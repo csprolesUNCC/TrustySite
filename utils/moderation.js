@@ -135,7 +135,7 @@ async function listUsers(res) {
         users: list.map((account) => {
             const name = typeof account.username === 'string' ? account.username : '';
             const email = typeof account.email === 'string' ? account.email : '';
-            return { name, email, joined: account.createdAt || account._id.getTimestamp(), flags: badWordsIn(name) };
+            return { id: String(account._id), name, email, joined: account.createdAt || account._id.getTimestamp(), flags: badWordsIn(name) };
         }),
     });
 }

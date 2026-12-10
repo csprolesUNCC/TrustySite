@@ -4,6 +4,7 @@ import { CHANNELS } from '../scripts/media/tv-lineup.js';
 import { WATCH_REWARD } from '../scripts/media/tv-schedule.js';
 import { dayOf, dailyClaim, dailyStatus, CLICKER, pressesPaid, pressesToday, PRESSES, PRESS_MS, BURST_MS, cleanPresses } from '../scripts/rewards/milestones.js';
 import { equippedOf, nameStyleOf } from '../scripts/rewards/shop.js';
+import { isFounder } from '../utils/founders.js';
 import { boost } from '../utils/events.js';
 import golden from '../utils/golden.js';
 
@@ -172,8 +173,9 @@ export default async (req, res) => {
                 clicker: { day: today, n: pressesToday(userData && userData.clicker, today) },
                 // Whether today's bonus is still waiting for a click (the header clicker shows it).
                 daily,
-                // The Item Shop's theme and name style they have on (scripts/rewards/shop.js), which every page puts on.
-                shop: { theme: equippedOf(shop).theme, style: nameStyleOf(shop) }
+                // The Item Shop's theme and name style they have on (scripts/rewards/shop.js), which every page puts on,
+                // and whether they're a founding member (utils/founders.js), which puts the founder badge on their name.
+                shop: { theme: equippedOf(shop).theme, style: nameStyleOf(shop), founder: isFounder(user.userId) }
             });
         }
 

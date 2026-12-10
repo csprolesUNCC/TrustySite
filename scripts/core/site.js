@@ -192,6 +192,10 @@ function readOwnStyle() {
 }
 readOwnStyle();
 
+// The founding members' badge (utils/founders.js), after the name and outside its highlight. Its star is drawn by
+// the stylesheet, so the name's text stays just the name; screen readers hear "Founder".
+const founderBadge = () => h('span', { class: 'founder-badge', role: 'img', 'aria-label': 'Founder', title: 'Founding member of Trusty da Horse' });
+
 function paintName(el, name, style) {
   el.dataset.uname = name;
   const shown = el.dataset.unameText ?? name;
@@ -199,8 +203,14 @@ function paintName(el, name, style) {
     if (el.dataset.styled || !el.firstChild) { el.replaceChildren(shown); delete el.dataset.styled; }
     return;
   }
+  const badge = style.founder ? [founderBadge()] : [];
   const look = {};
   for (const kind of ['font', 'color', 'highlight']) if (style[kind]) look[kind] = style[kind];
+  if (!Object.keys(look).length) {
+    el.replaceChildren(shown, ...badge);
+    el.dataset.styled = '1';
+    return;
+  }
   // Blackletter, Double-Struck, Upside Down and Bingo Balls are drawn in Unicode letters, which screen readers would spell out,
   // and Wobbly and Ransom Note in a span per letter: screen readers get the real name.
   const swap = Object.hasOwn(LETTER_FONTS, style.font) ? LETTER_FONTS[style.font] : null;
@@ -208,7 +218,7 @@ function paintName(el, name, style) {
     : BY_LETTER.has(style.font) ? Array.from(shown, (ch, i) => h('span', { class: 'uname-ch', style: `--i: ${i}` }, ch))
       : null;
   const text = drawn ? [h('span', { 'aria-hidden': 'true' }, drawn), h('span', { class: 'sr-only' }, shown)] : [shown];
-  el.replaceChildren(h('span', { class: 'uname', dataset: look }, h('span', { class: 'uname-ink' }, text)));
+  el.replaceChildren(h('span', { class: 'uname', dataset: look }, h('span', { class: 'uname-ink' }, text)), ...badge);
   el.dataset.styled = '1';
 }
 
@@ -269,10 +279,12 @@ export function namePreview(name, style) {
 }
 
 // After the player's own name style changes (the shop, the profile page, or the API's word on it): every name of
-// theirs on the page changes with it.
-export function setOwnStyle(style) {
+// theirs on the page changes with it. `founder` is whether they're a founding member (GET /api/clicks says so); left
+// out (the shop and profile pages), their founder badge stays as it was.
+export function setOwnStyle(style, { founder } = {}) {
   if (!session.loggedIn || !session.username) return;
-  const clean = cleanStyle(style);
+  const was = knownStyles.get(session.username);
+  const clean = cleanStyle({ ...(style && typeof style === 'object' ? style : {}), founder: founder ?? Boolean(was && was.founder) });
   knownStyles.set(session.username, clean);
   lsSet(LS_STYLE, JSON.stringify({ name: session.username, style: clean }));
   document.querySelectorAll('[data-uname]').forEach((el) => {
@@ -666,7 +678,7 @@ function setupClicker(button, news) {
         // The Item Shop's theme and name style they have on, which may have changed on another device.
         if (data && data.shop && typeof data.shop === 'object') {
           applyTheme(data.shop.theme);
-          setOwnStyle(data.shop.style);
+          setOwnStyle(data.shop.style, { founder: data.shop.founder === true });
         }
       }
     } catch { /* leave the counter at its last value */ }
