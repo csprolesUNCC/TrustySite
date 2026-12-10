@@ -4,7 +4,7 @@ import { connectToDatabase } from './db.js';
 import connectToUsersDatabase from './connect.js';
 import { countHit } from './rate-limit.js';
 import { cleanText } from './text.js';
-import { resend, siteOrigin, escapeHtml } from './email.js';
+import { resend, siteOrigin, escapeHtml, notebookEmail, paragraphs, smallPrint, smallLink } from './email.js';
 import { logAdmin } from './admin-log.js';
 
 // Emails from the admins to every account (the admin panel's Email tab, pages/admin.html), sent through
@@ -59,16 +59,16 @@ function cleanEmail(body) {
     return { subject: s, message: m };
 }
 
-// Plain text in, a simple page out: a blank line starts a paragraph, a line break stays a line break.
+// A page of Trusty's notebook (utils/email.js): the subject as its heading, the message on the ruled lines.
 function htmlFor({ subject, message }, origin, unsubscribe) {
-    const paragraphs = message.split(/\n{2,}/).map((p) => `<p style="margin:0 0 16px">${escapeHtml(p).replace(/\n/g, '<br>')}</p>`).join('');
-    return `<div style="font-family:Georgia,'Times New Roman',serif;font-size:16px;line-height:1.5;color:#1f1f1f;max-width:560px;margin:0 auto;padding:24px">
-<h2 style="margin:0 0 16px;font-size:22px">${escapeHtml(subject)}</h2>
-${paragraphs}
-<p style="margin:24px 0 0">— Trusty da Horse</p>
-<hr style="border:none;border-top:1px solid #ddd;margin:24px 0 12px">
-<p style="font-size:12px;color:#666;margin:0">You’re getting this because you have an account on <a href="${origin}/" style="color:#666">Trusty da Horse</a>. <a href="${unsubscribe}" style="color:#666">Unsubscribe</a> from these emails (password resets you ask for still come through).</p>
-</div>`;
+    return notebookEmail({
+        origin,
+        title: subject,
+        preheader: message.replace(/\s+/g, ' ').slice(0, 120),
+        body: paragraphs(message),
+        footer: smallPrint(`You’re getting this because you have an account on ${smallLink(`${origin}/`, 'Trusty da Horse')}.`)
+            + smallPrint(`${smallLink(unsubscribe, 'Unsubscribe')} from these emails (password resets you ask for still come through).`),
+    });
 }
 
 function textFor({ subject, message }, origin, unsubscribe) {
@@ -228,6 +228,8 @@ export async function adminEmail(req, res, admin) {
 
 /* ---------- Unsubscribing (public) ---------- */
 
+// A small page on the site's own paper (styles/stylesheet.css, like every page): a notebook sheet with the
+// heading in marker, the words and the button.
 function page(res, status, title, text, form = '') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
@@ -240,20 +242,33 @@ function page(res, status, title, text, form = '') {
 <meta name="robots" content="noindex">
 <title>${escapeHtml(title)} — Trusty da Horse</title>
 <link rel="icon" type="image/png" sizes="96x96" href="/images/icons/icon-96x96.png">
+<link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles/stylesheet.css">
+<script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
 <style>
-body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #fbf8f0; color: #1f1f1f; font: 18px/1.5 Georgia, 'Times New Roman', serif; }
-main { max-width: 32rem; margin: 1.5rem; padding: 2rem; background: #fff; border: 2px solid #1f1f1f; border-radius: 6px; box-shadow: 4px 4px 0 #1f1f1f; }
-h1 { margin: 0 0 .75rem; font-size: 1.6rem; }
-button { font: inherit; padding: .5rem 1.25rem; border: 2px solid #1f1f1f; border-radius: 6px; background: #1f1f1f; color: #fff; cursor: pointer; }
-a { color: inherit; }
+.unsub { flex: 1; display: flex; align-items: center; justify-content: center; padding: 40px var(--gutter); }
+.unsub-box { width: min(100%, 34rem); }
+.unsub-brand { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-family: var(--font-marker); font-size: 1.5rem; color: var(--ink); text-decoration: none; }
+.unsub-brand img { border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
+.unsub h1 { font-family: var(--font-marker); font-weight: 400; font-size: clamp(1.7rem, 5vw, 2.2rem); }
+.unsub p { font-size: 1.05rem; }
+.unsub form { margin: 0 0 1.25rem; }
+.unsub .sign { font-family: var(--font-hand); font-weight: 700; font-size: 1.6rem; color: var(--blue); margin: 0; }
 </style>
 </head>
 <body>
-<main>
+<main class="unsub">
+<div class="unsub-box">
+<a class="unsub-brand" href="/"><img src="/images/icons/icon-96x96.png" width="44" height="44" alt="">Trusty da Horse</a>
+<div class="sheet">
 <h1>${escapeHtml(title)}</h1>
 <p>${escapeHtml(text)}</p>
 ${form}
 <p><a href="/">Back to Trusty da Horse</a></p>
+<p class="sign" aria-hidden="true">— Trusty</p>
+</div>
+</div>
 </main>
 </body>
 </html>`);
@@ -268,7 +283,7 @@ export async function unsubscribe(req, res) {
     if (req.method === 'GET') {
         const action = `/api/leaderboard?action=unsubscribe&u=${id}&s=${sig}`;
         return page(res, 200, 'Unsubscribe?', 'Stop getting emails from the Trusty da Horse admins? Password reset emails you ask for still come through.',
-            `<form method="post" action="${escapeHtml(action)}"><button type="submit">Unsubscribe</button></form>`);
+            `<form method="post" action="${escapeHtml(action)}"><button class="btn" type="submit">Unsubscribe</button></form>`);
     }
     if (req.method !== 'POST') return res.status(405).json({ message: 'Method Not Allowed' });
     try {

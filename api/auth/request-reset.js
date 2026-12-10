@@ -1,10 +1,8 @@
-import { Resend } from 'resend';
 import connectToDatabase from '../../utils/connect.js';
-import { siteOrigin } from '../../utils/email.js';
+import { resend, siteOrigin } from '../../utils/email.js';
+import { resetEmail } from '../../utils/reset-email.js';
 import { newResetToken, hashResetToken } from '../../utils/reset-token.js';
 import { countHit, clientIp } from '../../utils/rate-limit.js';
-
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 const TOKEN_MS = 60 * 60 * 1000; // a reset link works for an hour
 const RESEND_AFTER_MS = 60 * 1000; // at most one email a minute per account, so nobody can flood an inbox
@@ -52,18 +50,13 @@ export default async (req, res) => {
             return res.status(500).json({ message: 'Internal Server Error' });
         }
 
-        const resetLink = `${siteOrigin(req)}/pages/auth/reset-password.html?token=${resetToken}`;
+        const origin = siteOrigin(req);
+        const resetLink = `${origin}/pages/auth/reset-password.html?token=${resetToken}`;
 
-        const { data, error } = await resend.emails.send({
-            from: 'Support <support@trustydahorse.com>',
+        const { data, error } = await resend().emails.send({
+            from: 'Trusty da Horse <support@trustydahorse.com>',
             to: [user.email],
-            subject: 'Reset Your Password - Trusty da Horse',
-            html: `
-                <h3>Password Reset</h3>
-                <p>Click the link below to set a new password:</p>
-                <a href="${resetLink}">Reset Password</a>
-                <p>This link expires in 1 hour.</p>
-            `
+            ...resetEmail(origin, resetLink),
         });
 
         if (error) {
