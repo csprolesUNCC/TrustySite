@@ -33,8 +33,8 @@ export function cleanReason(value) {
 }
 
 /**
- * @param {string[]} approvals - The admins who said yes, by name.
- * @param {string[]} admins - Every admin's name.
+ * @param {string[]} approvals - The admins who said yes (by account id on the site; the pretend API uses names).
+ * @param {string[]} admins - Every admin, the same way.
  * @returns {string[]} The admins still to say yes (lowercase), so [] means it can be deleted.
  */
 export function waitingFor(approvals, admins) {

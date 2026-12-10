@@ -1,6 +1,6 @@
 import { connectToDatabase } from './db.js';
 import connectToUsersDatabase from './connect.js';
-import { authenticateUser, isAdmin } from './auth.js';
+import { authenticateUser } from './auth.js';
 import { cleanText } from './text.js';
 import { nextRename } from './rename.js';
 import { GRADER_VERSION } from '../scripts/games/draw-grader.js';
@@ -110,8 +110,8 @@ async function getProfile(req, res) {
         username: account.username,
         memberSince: account.createdAt || account._id.getTimestamp(),
         isMe,
-        // Admin accounts and Trusty's can't change their username; `next` is when everyone else can again (null: now).
-        rename: isMe ? { admin: isAdmin(account), house: isHouse(account.username), next: nextRename(account) } : null,
+        // Trusty's account can't change its username; `next` is when everyone else can again (null: now).
+        rename: isMe ? { house: isHouse(account.username), next: nextRename(account) } : null,
         bio: profileDoc && typeof profileDoc.bio === 'string' ? profileDoc.bio : '',
         // `streak`: days in a row they've collected the header clicker's daily bonus (api/clicks.js), 0 once one's missed.
         clicks: hasClicks ? { total: clickDoc.clicks, rank: clickRank, streak: dailyStatus(clickDoc.daily, dayOf(new Date())).streak } : null,

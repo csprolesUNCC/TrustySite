@@ -1,7 +1,7 @@
 import { ObjectId } from 'mongodb';
 import { connectToDatabase } from './db.js';
 import connectToUsersDatabase from './connect.js';
-import { ADMINS, isAdmin } from './auth.js';
+import { ADMINS, ADMIN_IDS, isAdmin, adminLabel } from './auth.js';
 import { isHouse } from './house.js';
 import { logAdmin } from './admin-log.js';
 import { DELETION, restoreUntil, daysLeft, cleanReason, waitingFor } from '../scripts/core/account-deletion.js';
@@ -12,7 +12,8 @@ import { DELETION, restoreUntil, daysLeft, cleanReason, waitingFor } from '../sc
 //     DELETION.restoreDays days (anything older is deleted for good first, purge()).
 //   POST { kind: 'account', do: 'request', username, reason }: ask for an account to be deleted. Your yes counts.
 //   POST { kind: 'account', do: 'approve', id }: say yes to someone else's request. Once every admin (ADMINS in
-//     utils/auth.js, so both) has, the account is deleted.
+//     utils/auth.js, so both) has, the account is deleted. `approvals` holds the admins' account ids (requests
+//     from before issue #142 hold their names, which approvalIds() turns into ids).
 //   POST { kind: 'account', do: 'cancel', id }: either admin turns a request down (it's never deleted).
 //   POST { kind: 'account', do: 'restore', id }: put a recently deleted account back as it was.
 // Requests are kept in `account_deletions` ({ userId, username, email, reason, requestedBy, at, approvals,
@@ -52,6 +53,19 @@ const ARCHIVE_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 const valueOf = (result) => (result && 'value' in result ? result.value : result);
 const lower = (name) => String(name || '').toLowerCase();
 
+// The admins who said yes, by account id. Requests from before ADMINS went by id stored names: those are
+// turned into the id ADMINS labels with that name.
+function approvalIds(approvals) {
+    return (approvals || []).map((a) => {
+        const value = lower(a);
+        if (ADMINS.has(value)) return value;
+        const byName = ADMIN_IDS.find((id) => ADMINS.get(id) === value);
+        return byName || value;
+    });
+}
+
+const waitingOn = (approvals) => waitingFor(approvalIds(approvals), ADMIN_IDS);
+
 function shown(d, me, now) {
     const base = {
         id: String(d._id),
@@ -60,11 +74,11 @@ function shown(d, me, now) {
         reason: d.reason || '',
         requestedBy: d.requestedBy,
         at: d.at,
-        approvals: d.approvals || [],
+        approvals: approvalIds(d.approvals).map(adminLabel),
     };
     if (d.status === 'pending') {
-        const waiting = waitingFor(d.approvals, ADMINS);
-        return { ...base, waitingFor: waiting, canApprove: waiting.includes(lower(me)) };
+        const waiting = waitingOn(d.approvals);
+        return { ...base, waitingFor: waiting.map(adminLabel), canApprove: waiting.includes(lower(me)) };
     }
     return { ...base, deletedAt: d.deletedAt, restoreUntil: d.restoreUntil, daysLeft: daysLeft(d.restoreUntil, now), archived: d.archived || null };
 }
@@ -151,8 +165,8 @@ export async function listDeletions(res, admin) {
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({
         restoreDays: DELETION.restoreDays,
-        pending: pending.map((d) => shown(d, admin.username, now)),
-        deleted: deleted.map((d) => shown(d, admin.username, now)),
+        pending: pending.map((d) => shown(d, admin.userId, now)),
+        deleted: deleted.map((d) => shown(d, admin.userId, now)),
     });
 }
 
@@ -166,7 +180,7 @@ async function requestDeletion(body, res, admin, db, usersDb) {
         { collation: CASE_INSENSITIVE, projection: { username: 1, email: 1 } }
     );
     if (!account) return res.status(404).json({ error: `Nobody is called ${username}.` });
-    if (isAdmin({ username: account.username })) return res.status(403).json({ error: 'Admin accounts can’t be deleted from here.' });
+    if (isAdmin(account)) return res.status(403).json({ error: 'Admin accounts can’t be deleted from here.' });
     if (isHouse(account.username)) return res.status(403).json({ error: 'Trusty’s account is the house: it can’t be deleted.' });
 
     const userId = String(account._id);
@@ -178,7 +192,7 @@ async function requestDeletion(body, res, admin, db, usersDb) {
         reason,
         requestedBy: admin.username,
         at: new Date(),
-        approvals: [lower(admin.username)],
+        approvals: [lower(admin.userId)],
         status: 'pending',
         open: userId,
     };
@@ -192,22 +206,22 @@ async function requestDeletion(body, res, admin, db, usersDb) {
     console.log(`Admin ${admin.username}: asked to delete the account ${account.username}`);
 
     // With only one admin there's nobody else to ask.
-    if (!waitingFor(d.approvals, ADMINS).length) await deleteNow(db, usersDb, d, admin);
-    return res.status(201).json({ ok: true, deleted: !waitingFor(d.approvals, ADMINS).length });
+    if (!waitingOn(d.approvals).length) await deleteNow(db, usersDb, d, admin);
+    return res.status(201).json({ ok: true, deleted: !waitingOn(d.approvals).length });
 }
 
 async function approveDeletion(d, res, admin, db, usersDb) {
-    const me = lower(admin.username);
+    const me = lower(admin.userId);
     if (d.status !== 'pending') return res.status(409).json({ error: 'That request was already decided.' });
-    if (d.approvals.map(lower).includes(me)) return res.status(409).json({ error: 'You already said yes. The other admin has to OK it too.' });
+    if (approvalIds(d.approvals).includes(me)) return res.status(409).json({ error: 'You already said yes. The other admin has to OK it too.' });
     const updated = valueOf(await db.collection('account_deletions').findOneAndUpdate(
-        { _id: d._id, status: 'pending', approvals: { $ne: me } },
+        { _id: d._id, status: 'pending', approvals: { $nin: [me, ADMINS.get(me)] } },
         { $addToSet: { approvals: me } },
         { returnDocument: 'after' }
     ));
     if (!updated) return res.status(409).json({ error: 'That request changed. Reload the panel.' });
     await logAdmin(admin, 'account.approve', d.username);
-    if (waitingFor(updated.approvals, ADMINS).length) return res.status(200).json({ ok: true, deleted: false });
+    if (waitingOn(updated.approvals).length) return res.status(200).json({ ok: true, deleted: false });
     const deleted = await deleteNow(db, usersDb, updated, admin);
     return res.status(200).json({ ok: true, deleted });
 }
