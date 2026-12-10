@@ -198,6 +198,8 @@ const SAMPLE_STYLES = {
   tractorfan: { font: 'ransom', highlight: 'circled' },
   mane_event: { font: 'upside-down', color: 'fire', highlight: 'pegasus-wings' },
 };
+// The pretend founding members (utils/founders.js goes by account id; these go by name), whose names get the badge.
+const MOCK_FOUNDERS = new Set(['carson', 'luke']);
 const shopOf = (account) => (account.shop ||= { owned: [], equipped: {}, spent: 0 });
 // The click_game document's lifetime counters (the Item Shop's earned items, goalsOf() in scripts/rewards/shop.js).
 const lifetimeOf = (account) => (account.lifetime ||= {});
@@ -216,8 +218,9 @@ function shopApi(req, url, body) {
   if (req.method === 'GET' && names.length) {
     const styles = {};
     for (const name of names) {
-      const style = SAMPLE_STYLES[name] || nameStyleOf(bank.account(`mock-${name}`).shop);
-      if (style) styles[name] = style;
+      const style = { ...(SAMPLE_STYLES[name] || nameStyleOf(bank.account(`mock-${name}`).shop)) };
+      if (MOCK_FOUNDERS.has(name)) style.founder = true;
+      if (Object.keys(style).length) styles[name] = style;
     }
     return [200, { styles }];
   }
@@ -663,7 +666,7 @@ async function api(req, url, body) {
     if (action === 'golden') return goldenApi(req, body);
     if (req.method !== 'POST') {
       const shop = shopOf(account);
-      return [200, { clicks: account.clicks, clicker: { day: dayOf(), n: pressesToday(account.clicker, dayOf()) }, daily: dailyStatus(account.daily, dayOf()), shop: { theme: themeCookie(req) || equippedOf(shop).theme, style: nameStyleOf(shop) } }];
+      return [200, { clicks: account.clicks, clicker: { day: dayOf(), n: pressesToday(account.clicker, dayOf()) }, daily: dailyStatus(account.daily, dayOf()), shop: { theme: themeCookie(req) || equippedOf(shop).theme, style: nameStyleOf(shop), founder: MOCK_FOUNDERS.has(mockUser(req)) } }];
     }
     if (action === 'tv' || action === 'radio') {
       // Trusty TV's and Trusty Radio's rewards, sharing one daily cap, as api/clicks.js pays them.
@@ -831,7 +834,7 @@ async function api(req, url, body) {
         return [200, { payments: payments.filter((t) => t.amount >= TRANSFER.review).reverse().map(({ id, from, to, amount, note, at, status }) => ({ id, from, to, amount, note, at, status })) }];
       }
       if (view === 'users') {
-        const users = NAMES.map((name, i) => ({ name, email: `${name}@example.com`, joined: new Date(Date.now() - i * 864e5).toISOString(), flags: [] }))
+        const users = NAMES.map((name, i) => ({ id: `64f0c0ffee${String(i).padStart(14, '0')}`, name, email: `${name}@example.com`, joined: new Date(Date.now() - i * 864e5).toISOString(), flags: [] }))
           .filter((u) => !deletedNames().has(u.name));
         return [200, { total: users.length, users }];
       }

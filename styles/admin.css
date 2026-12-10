@@ -107,6 +107,9 @@ a.admin-user-name:hover { color: var(--blue); }
 /* Each account's email, under its name (admins only) */
 .admin-names .admin-user-email, .admin-user-email { font-size: .85rem; font-weight: 400; color: var(--pencil); text-decoration: none; overflow-wrap: anywhere; }
 a.admin-user-email:hover { color: var(--blue); text-decoration: underline; }
+/* Each account's id, for utils/founders.js (admins only) */
+.admin-names .admin-user-id, .admin-user-id { font-size: .8rem; font-weight: 400; color: var(--pencil); overflow-wrap: anywhere; user-select: all; }
+.admin-user-id code { font-size: inherit; }
 .admin-daily .btn-row { margin-left: auto; gap: 8px; }
 
 /* Events tab (scripts/rewards/events.js) */

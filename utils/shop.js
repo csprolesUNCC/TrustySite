@@ -6,6 +6,7 @@ import { cachePublic } from './cache.js';
 import { dayOf } from './bank.js';
 import { isHouse } from './house.js';
 import { currentEvent } from './events.js';
+import { FOUNDERS, isFounder } from './founders.js';
 import { GRADER_VERSION } from '../scripts/games/draw-grader.js';
 import { priceOf, isOn } from '../scripts/rewards/events.js';
 import { ITEMS, EXTRA_GOALS, ownedSet, equippedOf, nameStyleOf, cleanOrder, isFree, goalsOf, unlocked, needText } from '../scripts/rewards/shop.js';
@@ -15,8 +16,9 @@ import { ITEMS, EXTRA_GOALS, ownedSet, equippedOf, nameStyleOf, cleanOrder, isFr
 // next to the clicks that pay for it: `shop: { owned: [id], equipped: { theme, font, color, highlight }, spent, day,
 // today }` (`spent` is every click spent there, `today` what was spent on `day`, Eastern, for the bank's limits).
 //   GET &n=<name>&n=<name>... (public): how those players' names look, { styles: { [name]: { font, color,
-//     highlight } } }, only for names that aren't all the defaults. Every page that shows names asks for them
-//     (nameStyles() in scripts/core/site.js); themes are never in it, since only their owner sees them.
+//     highlight, founder } } }, only for names that aren't all the defaults or are a founder's (`founder: true`,
+//     utils/founders.js, which shows the founder badge). Every page that shows names asks for them (styleName() in
+//     scripts/core/site.js); themes are never in it, since only their owner sees them.
 //   GET (logged in): { clicks, owned, equipped, spent, goals, house, sale }: your clicks, what you have, how far you
 //     are towards the items that have to be earned first (`goals`, goalsOf() in scripts/rewards/shop.js) and the
 //     event that's on if it's an Item Shop sale (`sale`, the event, or null).
@@ -84,16 +86,17 @@ function mine(doc, extra = {}) {
   };
 }
 
-// How these players' names look, by name.
+// How these players' names look, by name, with `founder: true` on the founding members' (utils/founders.js).
 async function styles(col, names) {
   const docs = await col.find(
-    { username: { $in: names }, 'shop.equipped': { $exists: true } },
-    { projection: { _id: 0, username: 1, 'shop.owned': 1, 'shop.equipped': 1 } }
+    { username: { $in: names }, $or: [{ 'shop.equipped': { $exists: true } }, { userId: { $in: [...FOUNDERS] } }] },
+    { projection: { _id: 0, userId: 1, username: 1, 'shop.owned': 1, 'shop.equipped': 1 } }
   ).toArray();
   const out = {};
   for (const doc of docs) {
-    const style = nameStyleOf(doc.shop);
-    if (style && typeof doc.username === 'string') out[doc.username] = style;
+    const style = { ...nameStyleOf(doc.shop) };
+    if (isFounder(doc.userId)) style.founder = true;
+    if (Object.keys(style).length && typeof doc.username === 'string') out[doc.username] = style;
   }
   return out;
 }

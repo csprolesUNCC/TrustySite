@@ -2548,6 +2548,29 @@ dialog.reader::backdrop { background: #1e1f23; }
 }
 .uname { position: relative; color: inherit; }
 
+/* The founding members' badge (utils/founders.js; styleName() puts it after the name, outside its highlight): a
+   red wax seal with a star. It keeps its own colors on every theme, and it's red so it's never mistaken for the
+   clicks board's gold $ or the Gilded ink. */
+[data-uname] > .founder-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 1.05em;
+  height: 1.05em;
+  margin-left: .3em;
+  overflow: visible;
+  vertical-align: -.14em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #d8473c, #a11d17 68%, #861510);
+  box-shadow: 0 0 0 1.5px #6f110d, inset 0 0 0 2px rgb(255 255 255 / .16);
+  color: #fff6df;
+  text-decoration: none;
+  cursor: help;
+}
+[data-uname] > .founder-badge::before {
+  content: "\2726";
+  font: 400 .68em/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
 /* Fonts */
 .uname[data-font="typewriter"] .uname-ink { font-family: "American Typewriter", "Courier New", Courier, ui-monospace, monospace; font-weight: 700; letter-spacing: .02em; }
 .uname[data-font="bubble"] .uname-ink {

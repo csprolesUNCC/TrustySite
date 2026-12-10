@@ -252,7 +252,8 @@ export function nameStyleOf(shop) {
   return Object.keys(style).length ? style : null;
 }
 
-// A name style from anywhere (the API, localStorage), keeping only real items of the right kind.
+// A name style from anywhere (the API, localStorage), keeping only real items of the right kind, plus `founder: true`
+// for a founding member's name (utils/founders.js), which gets the founder badge.
 export function cleanStyle(style) {
   if (!style || typeof style !== 'object') return null;
   const out = {};
@@ -260,6 +261,7 @@ export function cleanStyle(style) {
     const item = itemById(style[kind]);
     if (item && item.kind === kind && item.id !== DEFAULTS[kind]) out[kind] = item.id;
   }
+  if (style.founder === true) out.founder = true;
   return Object.keys(out).length ? out : null;
 }
 

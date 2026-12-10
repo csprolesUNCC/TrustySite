@@ -564,6 +564,8 @@
         const emailLine = (email) => (email
             ? h('a', { class: 'admin-user-email', href: `mailto:${email}`, title: `Email ${email}` }, email)
             : h('span', { class: 'admin-user-email' }, '(no email)'));
+        // The account's id (the users db's _id): what utils/founders.js lists the founding members by.
+        const idLine = (id) => (typeof id === 'string' && id ? h('span', { class: 'admin-user-id' }, 'ID ', h('code', null, id)) : null);
 
         function renderUsers(users, total) {
             const flagged = users.filter((u) => u.flags.length);
@@ -580,6 +582,7 @@
                     h('ul', { class: 'admin-flagged' }, flagged.map((u) => h('li', null,
                         nameLink(u.name, 'admin-user-name'),
                         emailLine(u.email),
+                        idLine(u.id),
                         h('span', { class: 'admin-flags' }, 'Has ', u.flags.map((word, i) => [i ? ', ' : '', h('mark', null, word)])),
                         h('span', { class: 'admin-user-joined' }, formatDate(u.joined) && `Joined ${formatDate(u.joined)}`),
                         h('span', { class: 'btn-row' },
@@ -587,8 +590,8 @@
             }
             groups.push(h('section', { class: 'admin-users', 'aria-labelledby': 'everyone-title' },
                 h('h3', { class: 'admin-subhead', id: 'everyone-title' }, `${flagged.length ? 'Everyone else' : 'Everyone'} (${fmt(rest.length)})`),
-                h('p', { class: 'muted' }, 'Newest first, each with its email. Names link to profiles.'),
-                h('ul', { class: 'admin-names' }, rest.map((u) => h('li', null, nameLink(u.name, null), emailLine(u.email))))));
+                h('p', { class: 'muted' }, 'Newest first, each with its email and account ID. Names link to profiles.'),
+                h('ul', { class: 'admin-names' }, rest.map((u) => h('li', null, nameLink(u.name, null), emailLine(u.email), idLine(u.id))))));
             $('users').replaceChildren(...groups);
         }
 
