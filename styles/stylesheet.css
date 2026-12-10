@@ -2549,26 +2549,32 @@ dialog.reader::backdrop { background: #1e1f23; }
 .uname { position: relative; color: inherit; }
 
 /* The founding members' badge (utils/founders.js; styleName() puts it after the name, outside its highlight): a
-   red wax seal with a star. It keeps its own colors on every theme, and it's red so it's never mistaken for the
-   clicks board's gold $ or the Gilded ink. */
+   red wax seal stamped with Trusty's face (issue #143). The face is traced from images/icons/mobile-icon.png into
+   the SVG mask below (his wobbly head, the stroke crossing itself at the top right, two eyes and the smile), with
+   thicker lines than the icon's so it still reads at the size of a name; the wax shows through the mask's cream.
+   It keeps its own colors on every theme, and it's red so it's never mistaken for the clicks board's gold $ or the
+   Gilded ink. */
 [data-uname] > .founder-badge {
   display: inline-grid;
   place-items: center;
-  width: 1.05em;
-  height: 1.05em;
+  width: 1.15em;
+  height: 1.15em;
   margin-left: .3em;
   overflow: visible;
-  vertical-align: -.14em;
+  vertical-align: -.18em;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #d8473c, #a11d17 68%, #861510);
   box-shadow: 0 0 0 1.5px #6f110d, inset 0 0 0 2px rgb(255 255 255 / .16);
-  color: #fff6df;
   text-decoration: none;
   cursor: help;
 }
 [data-uname] > .founder-badge::before {
-  content: "\2726";
-  font: 400 .68em/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  content: "";
+  width: 80%;
+  height: 80%;
+  background: #fff6df;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='13' d='M150 22C132 10 118 8 100 8C52 8 18 42 18 94c0 46 32 78 74 78 44 0 74-36 74-84 0-34-14-58-38-74'/%3E%3Cpath stroke-width='17' d='M64 48v48M99 56v44M50 120c6 20 20 26 36 26 18 0 28-12 28-26'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='13' d='M150 22C132 10 118 8 100 8C52 8 18 42 18 94c0 46 32 78 74 78 44 0 74-36 74-84 0-34-14-58-38-74'/%3E%3Cpath stroke-width='17' d='M64 48v48M99 56v44M50 120c6 20 20 26 36 26 18 0 28-12 28-26'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 /* Fonts */
