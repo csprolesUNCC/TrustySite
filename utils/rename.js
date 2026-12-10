@@ -2,7 +2,7 @@ import { ObjectId } from 'mongodb';
 import { isHouse } from './house.js';
 import { connectToDatabase } from './db.js';
 import connectToUsersDatabase from './connect.js';
-import { authenticateUser, isAdmin, setAuthCookie, tokenRevoked } from './auth.js';
+import { authenticateUser, setAuthCookie, tokenRevoked } from './auth.js';
 import { usernameProblem, RENAME_DAYS } from '../scripts/core/username.js';
 
 // Changing your username (the Change username button on your own profile, pages/profile.html), served from
@@ -10,8 +10,8 @@ import { usernameProblem, RENAME_DAYS } from '../scripts/core/username.js';
 //   POST { username }: renames the logged-in account, at most once every RENAME_DAYS days. Answers
 //     { username, nextRename } and sets a login cookie with the new name.
 // The new name has to follow the sign-up rules (scripts/core/username.js) and can't be anyone else's, capitals
-// aside. ADMINS (utils/auth.js) go by name, so admin accounts can't be renamed and nobody can take an admin's
-// name. The account keeps its old names in `pastUsernames`.
+// aside. ADMINS (utils/auth.js) go by account id, so admins can rename like anyone else. The account keeps its
+// old names in `pastUsernames`.
 // The game collections keep a copy of each player's name (NAME_COPIES) for the boards, so a rename copies the
 // new name into them. Login tokens carry the name too: GET /api/auth/login notices a token with an old one
 // (from before a rename on another device), copies the name again and swaps the token.
@@ -89,7 +89,6 @@ export default async function rename(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ message: 'Method Not Allowed' });
     const user = authenticateUser(req);
     if (!user) return res.status(401).json({ error: 'Authentication required' });
-    if (isAdmin(user)) return res.status(403).json({ error: 'Admin accounts keep their username: the admin panel goes by it.' });
     if (isHouse(user.username)) return res.status(403).json({ error: 'Trusty keeps his name: his casino winnings go by it.' });
 
     const sent = req.body && req.body.username;
@@ -110,7 +109,7 @@ export default async function rename(req, res) {
             return res.status(429).json({ error: `You can only change your username once every ${RENAME_DAYS} days.`, nextRename: next });
         }
 
-        const taken = isAdmin({ username }) || isHouse(username) || await accounts.findOne(
+        const taken = isHouse(username) || await accounts.findOne(
             { username, _id: { $ne: _id } },
             { collation: CASE_INSENSITIVE, projection: { _id: 1 } }
         );

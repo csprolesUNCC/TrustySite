@@ -678,11 +678,9 @@
             if (!rename) return;
             const next = rename.next ? new Date(rename.next) : null;
             const waiting = Boolean(next) && !Number.isNaN(next.getTime());
-            $('rename-open').hidden = Boolean(rename.admin || rename.house) || waiting;
+            $('rename-open').hidden = Boolean(rename.house) || waiting;
             $('rename-note').textContent = rename.house
                 ? 'Trusty keeps his name, since his casino winnings go by it.'
-                : rename.admin
-                ? 'Admin accounts keep their username, since the admin panel goes by it.'
                 : waiting ? `You can change your username again on ${joinedFormat.format(next)}.` : '';
         }
 

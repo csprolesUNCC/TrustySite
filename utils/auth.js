@@ -84,18 +84,32 @@ function shouldRenew(user) {
     return user.exp - Date.now() / 1000 < SESSION_SECONDS - RENEW_AFTER_SECONDS;
 }
 
-// The accounts that can use the admin panel (pages/admin.html, utils/moderation.js). Sign-up refuses a name
-// that only differs from an existing one in capitals, so matching these case-insensitively can't let
-// anyone else in, as long as both accounts exist. Changing your username (utils/rename.js) refuses these
-// names, and admin accounts can't change theirs, since that would hand the name to whoever took it next.
-const ADMINS = ['carson', 'luke'];
+// The accounts that can use the admin panel (pages/admin.html, utils/moderation.js), by account id (the users
+// db's `_id`, the `userId` in login tokens and on `click_game`), never by name (issue #142): names can change,
+// and anyone could then sign up with an admin's old one. Each id's label is only for showing who an admin is
+// where no name is at hand (who still has to OK an account deletion). The admin panel's Usernames list shows
+// each account's id.
+const ADMINS = new Map([
+    ['69267ce3f31197aac53db102', 'carson'],
+    ['69290a509da637fa9ac313c3', 'luke'],
+]);
+
+// Every admin's account id.
+const ADMIN_IDS = [...ADMINS.keys()];
 
 /**
- * @param {object|null} user - The payload from authenticateUser.
- * @returns {boolean} Whether that user is an admin.
+ * @param {object|null} user - The payload from authenticateUser ({ userId }) or an account from the users db ({ _id }).
+ * @returns {boolean} Whether that account is an admin.
  */
 function isAdmin(user) {
-    return Boolean(user && typeof user.username === 'string' && ADMINS.includes(user.username.toLowerCase()));
+    if (!user) return false;
+    const id = user.userId != null ? user.userId : user._id;
+    return id != null && ADMINS.has(String(id));
 }
 
-export { authenticateUser, isAdmin, setAuthCookie, clearAuthCookie, shouldRenew, tokenRevoked, ADMINS };
+/** @returns {string} The label ADMINS gives an admin's id (or the id itself if it isn't one). */
+function adminLabel(id) {
+    return ADMINS.get(String(id)) || String(id);
+}
+
+export { authenticateUser, isAdmin, adminLabel, setAuthCookie, clearAuthCookie, shouldRenew, tokenRevoked, ADMINS, ADMIN_IDS };
