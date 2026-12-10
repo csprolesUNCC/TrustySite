@@ -5,10 +5,10 @@
 // names can change, and anyone could then sign up with a founder's old one. The admin panel's Usernames list shows
 // each account's id.
 export const FOUNDERS = new Set([
-  // '<24-character account id>', // carson
-  // '<24-character account id>', // luke
-  // '<24-character account id>', // Matthew
-  // '<24-character account id>', // Flint Nogood
+  '<69267ce3f31197aac53db102>', // carson
+  '<69290a509da637fa9ac313c3>', // luke
+  '<69268e2ba0991e59d6d2a9ac>', // Matthew
+  '<6927338db5c33fbf0d7d0d71>', // Flint Nogood
 ]);
 
 export const isFounder = (userId) => userId != null && FOUNDERS.has(String(userId));
