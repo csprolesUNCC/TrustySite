@@ -11,6 +11,7 @@ import { emailOverview, adminEmail } from './admin-email.js';
 import { announceOverview, announce } from './announce.js';
 import { logAdmin, listLog } from './admin-log.js';
 import { siteStats, siteHealth, shopOverview } from './admin-site.js';
+import { analyticsOverview } from './analytics.js';
 import { listRequests, tagRequest } from './feature-requests.js';
 import { listDeletions, accountAction } from './account-deletion.js';
 
@@ -35,6 +36,7 @@ import { listDeletions, accountAction } from './account-deletion.js';
 //     POST { kind: 'account', do: 'request' | 'approve' | 'cancel' | 'restore', ... }: deleting an account takes both admins.
 //     GET &view=log: the audit log, every admin action newest first (utils/admin-log.js).
 //     GET &view=stats | health | shop: the overviews (utils/admin-site.js), read-only.
+//     GET &view=analytics&range=&path=...: web analytics, visitors and page views (utils/analytics.js), read-only.
 // Every change an admin makes here (and in events, the weekly boards and the Latest Update) goes in the audit log.
 // Reports live on the drawing's document in `draw_scores`: `reportedBy` lists everyone who reported it (so
 // nobody can report it twice) and `reports` counts the ones an admin hasn't cleared yet. A new high score
@@ -224,6 +226,7 @@ export default async function adminApi(req, res) {
         if (req.method === 'GET' && view === 'stats') return await siteStats(res);
         if (req.method === 'GET' && view === 'health') return await siteHealth(res);
         if (req.method === 'GET' && view === 'shop') return await shopOverview(res);
+        if (req.method === 'GET' && view === 'analytics') return await analyticsOverview(req, res);
         if (req.method === 'POST' && req.body?.kind === 'request') return await tagRequest(req, res, user);
         if (req.method === 'POST' && req.body?.kind === 'announce') return await announce(req, res, user);
         if (req.method === 'POST' && req.body?.kind === 'email') return await adminEmail(req, res, user);

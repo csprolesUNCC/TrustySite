@@ -1032,6 +1032,26 @@ function loadGolden() {
   later(() => import('../rewards/golden-trusty.js').then(({ startGolden }) => startGolden()).catch(() => {}));
 }
 
+/* ---------- Web analytics (utils/analytics.js) ---------- */
+
+// One page view for the admins' web analytics, counted like Vercel Web Analytics: no cookies and nothing kept on
+// this device, just the page, where the visitor came from and (on the server) their browser and country. Automated
+// browsers (the smoke test, crawlers) aren't counted. It never holds the page up and a failure is ignored.
+function countView() {
+  if (navigator.webdriver || !/^https?:$/.test(location.protocol)) return;
+  const path = document.querySelector('main.notfound') ? '/404.html' : location.pathname;
+  const body = JSON.stringify({
+    path,
+    ref: document.referrer || '',
+    utm: new URLSearchParams(location.search).get('utm_source') || '',
+  });
+  const send = () => fetch('/api/leaderboard?action=view', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true, credentials: 'same-origin',
+  }).catch(() => {});
+  if (window.requestIdleCallback) requestIdleCallback(send, { timeout: 2000 });
+  else setTimeout(send, 500);
+}
+
 customElements.define('trusty-header', TrustyHeader);
 customElements.define('trusty-footer', TrustyFooter);
 document.documentElement.dataset.auth = session.loggedIn ? 'in' : 'out';
@@ -1040,5 +1060,6 @@ if (session.loggedIn) applyTheme(lsGet(LS_THEME));
 else applyTheme(null);
 setupEvent();
 startSketch();
+countView();
 sessionReady.then(({ loggedIn }) => { if (loggedIn) loadGolden(); });
 document.addEventListener('trusty:session', (e) => { if (e.detail.loggedIn) loadGolden(); });
