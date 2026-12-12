@@ -285,6 +285,20 @@
 
         function draw() {
             ctx.drawImage(paper, 0, 0, SIZE, SIZE);
+            // The score sits under the food and Trusty, faded, so it never hides a snack in the top-right corner.
+            if (state === 'playing' || state === 'paused') {
+                ctx.save();
+                ctx.globalAlpha = 0.45;
+                ctx.font = '44px "Permanent Marker", "Comic Sans MS", cursive';
+                ctx.lineJoin = 'round';
+                ctx.lineWidth = 8;
+                ctx.strokeStyle = '#ffffff';
+                ctx.fillStyle = '#1b1b1f';
+                ctx.textAlign = 'right';
+                ctx.strokeText(String(score), SIZE - 18, 52);
+                ctx.fillText(String(score), SIZE - 18, 52);
+                ctx.restore();
+            }
             if (foodImg && food) {
                 const cx = food.x * CELL + CELL / 2;
                 const cy = food.y * CELL + CELL / 2;
@@ -296,18 +310,6 @@
                 ctx.restore();
             }
             drawSnake();
-            if (state === 'playing' || state === 'paused') {
-                ctx.save();
-                ctx.font = '44px "Permanent Marker", "Comic Sans MS", cursive';
-                ctx.lineJoin = 'round';
-                ctx.lineWidth = 8;
-                ctx.strokeStyle = '#ffffff';
-                ctx.fillStyle = '#1b1b1f';
-                ctx.textAlign = 'right';
-                ctx.strokeText(String(score), SIZE - 18, 52);
-                ctx.fillText(String(score), SIZE - 18, 52);
-                ctx.restore();
-            }
         }
 
         /* ---------- State ---------- */
