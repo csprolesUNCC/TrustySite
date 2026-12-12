@@ -43,6 +43,7 @@ import { NOTES, ANNOUNCE_MAX } from '../scripts/core/notifications.js';
 import { REQUEST, STATUSES, cleanRequest, cleanPayout, canTag } from '../scripts/core/feature-requests.js';
 import { DELETION, restoreUntil, daysLeft, cleanReason, waitingFor } from '../scripts/core/account-deletion.js';
 import { randomBytes } from 'node:crypto';
+import { RANGES, DIMENSION_KEYS, KEEP_DAYS, cleanQuery, bucketsFor, bounceRate } from '../scripts/core/analytics.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The headers vercel.json sends with every file.
@@ -599,7 +600,40 @@ function adminStats() {
     today: dayOf(),
     accounts: { total: NAMES.length + 40, players: NAMES.length, today: sum(1), week: sum(7), month: sum(30) },
     days,
-    active: { clickers: 7, bonus: 6, watchers: 3, gamers: 4, golden: 2, posts: dailyScores.length },
+    active: { clickers: 7, bonus: 6, watchers: 3, gamers: 4, golden: 2, quests: 3, bettors: 5, shoppers: 1, senders: 1, posts: dailyScores.length },
+  };
+}
+// The admin panel's Web analytics (utils/analytics.js), made up: the same sample every time for a range, smaller
+// with each filter on. Page views from site.js are answered and forgotten.
+const SAMPLE_TOP = {
+  path: ['/', '/pages/games/trustle.html', '/pages/casino.html', '/pages/games/slots.html', '/pages/leaderboard.html', '/pages/daily.html', '/pages/tv.html', '/pages/profile.html'],
+  ref: [null, 'google.com', 'discord.com', 'reddit.com', 'bing.com', 't.co'],
+  country: ['US', 'CA', 'GB', null, 'DE', 'AU'],
+  device: ['Mobile', 'Desktop', 'Tablet'],
+  browser: ['Chrome', 'Safari', 'Edge', 'Firefox', 'Samsung Internet'],
+  os: ['iOS', 'Windows', 'Android', 'macOS', 'ChromeOS'],
+};
+function adminAnalytics(url) {
+  const { range, filters } = cleanQuery(Object.fromEntries(url.searchParams));
+  const scale = 0.4 ** Object.keys(filters).length;
+  const series = bucketsFor(range).map((t, i) => {
+    const visitors = Math.round(((i * 37) % 23 + 8 + (RANGES[range].bucket === 'hour' ? 0 : 30)) * scale);
+    return { t, visitors, views: Math.round(visitors * (2 + (i % 3) * 0.4)) };
+  });
+  const visitors = series.reduce((all, s) => all + s.visitors, 0);
+  const views = series.reduce((all, s) => all + s.views, 0);
+  const top = Object.fromEntries(DIMENSION_KEYS.map((key) => [key, SAMPLE_TOP[key].map((k, i) => {
+    const n = Math.max(1, Math.round(visitors / (i + 1.6)));
+    return { key: k, visitors: n, views: n * 2 + i };
+  }).filter((row) => !filters[key] || String(row.key ?? '(none)') === filters[key])]));
+  return {
+    range, bucket: RANGES[range].bucket, filters,
+    totals: { visitors, views, bounce: bounceRate(Math.round(visitors * 0.42), visitors) },
+    previous: { visitors: Math.round(visitors * 0.86), views: Math.round(views * 1.05), bounce: 45 },
+    series, top,
+    members: { in: Math.round(visitors * 0.3), out: visitors - Math.round(visitors * 0.3) },
+    since: new Date(Date.now() - 20 * 864e5).toISOString(),
+    keepDays: KEEP_DAYS,
   };
 }
 function adminHealth() {
@@ -773,6 +807,7 @@ async function api(req, url, body) {
       }
       return [200, game];
     }
+    if (action === 'view') return [200, {}]; // a page view for the web analytics, forgotten here
     if (action === 'roulette') {
       if (!me) return [401, { error: 'Authentication required' }];
       const move = req.method === 'POST' ? rouletteMove(body) : null;
@@ -849,6 +884,7 @@ async function api(req, url, body) {
       if (view === 'stats') return [200, adminStats()];
       if (view === 'health') return [200, adminHealth()];
       if (view === 'shop') return [200, adminShop()];
+      if (view === 'analytics') return [200, adminAnalytics(url)];
       if (req.method === 'POST' && body?.kind === 'announce') return adminAnnounce(body);
       if (req.method === 'POST' && body?.kind === 'email') {
         if (typeof body.subject !== 'string' || !body.subject.trim() || typeof body.message !== 'string' || !body.message.trim()) {

@@ -30,7 +30,7 @@ export async function siteStats(res) {
     const clicks = db.collection('click_game');
     const onToday = (field) => clicks.countDocuments({ [field]: today });
 
-    const [total, byDay, clickers, bonus, watchers, gamers, golden, posts, players] = await Promise.all([
+    const [total, byDay, clickers, bonus, watchers, gamers, golden, posts, players, questers, bettors, shoppers, senders] = await Promise.all([
         users.estimatedDocumentCount(),
         users.aggregate([
             { $match: { _id: { $gte: ObjectId.createFromTime(Math.floor(since / 1000)) } } },
@@ -46,6 +46,10 @@ export async function siteStats(res) {
         clicks.countDocuments({ 'golden.day': today, 'golden.n': { $gt: 0 } }),
         db.collection('daily_scores').countDocuments({ savedAt: { $gte: new Date(Date.now() - 864e5) }, removed: { $ne: true } }),
         clicks.estimatedDocumentCount(),
+        onToday('quests.day'), // set when a quest is claimed (utils/quests.js)
+        onToday('bank.day'), // set by the day's first bet or payout (utils/bank.js)
+        clicks.countDocuments({ 'shop.day': today, 'shop.today': { $gt: 0 } }),
+        clicks.countDocuments({ 'transfer.day': today, 'transfer.sent': { $gt: 0 } }),
     ]);
 
     // Every day of the last STATS_DAYS, newest first, with the days nobody signed up on as 0.
@@ -62,7 +66,7 @@ export async function siteStats(res) {
         today,
         accounts: { total, players, today: sum(1), week: sum(7), month: sum(STATS_DAYS) },
         days,
-        active: { clickers, bonus, watchers, gamers, golden, posts },
+        active: { clickers, bonus, watchers, gamers, golden, quests: questers, bettors, shoppers, senders, posts },
     });
 }
 

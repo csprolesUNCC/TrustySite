@@ -45,7 +45,7 @@
             <header class="page-head container">
                 <p class="eyebrow">Admins only</p>
                 <h1>Admin Panel</h1>
-                <p class="lead">Everything the admins look after, sorted into four drawers on the left: <strong>Moderation</strong> (drawings, usernames, Daily Games results, deleting accounts), <strong>Communication</strong> (notifications, events and banners, emails), <strong>Economy</strong> (HayPay payments, weekly prizes, what the shop sells) and <strong>Site</strong> (sign-ups, a health check and a log of what every admin did).</p>
+                <p class="lead">Everything the admins look after, sorted into four drawers on the left: <strong>Moderation</strong> (drawings, usernames, Daily Games results, deleting accounts), <strong>Communication</strong> (notifications, events and banners, emails), <strong>Economy</strong> (HayPay payments, weekly prizes, what the shop sells) and <strong>Site</strong> (web analytics, sign-ups, a health check and a log of what every admin did).</p>
             </header>
 
             <section class="section-tight container admin-layout" aria-label="Admin tools">
@@ -88,6 +88,7 @@
                             <span><span aria-hidden="true">🔧 </span>Site</span><span class="admin-caret" aria-hidden="true"></span>
                         </button>
                         <ul class="admin-group-list" id="group-site" hidden>
+                            <li><a href="#analytics" data-tab="analytics">Web analytics</a></li>
                             <li><a href="#stats" data-tab="stats">Sign-ups and activity</a></li>
                             <li><a href="#health" data-tab="health">Health check</a></li>
                             <li><a href="#log" data-tab="log">Audit log</a></li>
@@ -340,6 +341,22 @@
                     <div id="shop-overview"></div>
                 </section>
 
+                <section class="admin-panel" id="panel-analytics" aria-labelledby="title-analytics" data-tab="analytics" hidden>
+                    <h2 class="admin-panel-title" id="title-analytics">Web analytics</h2>
+                    <div class="admin-head">
+                        <p class="admin-summary" id="analytics-summary" role="status"></p>
+                        <div class="an-controls">
+                            <div class="field admin-log-filter">
+                                <label for="analytics-range">Range</label>
+                                <select id="analytics-range"></select>
+                            </div>
+                            <button class="btn btn-outline btn-sm" type="button" id="analytics-refresh">Refresh</button>
+                        </div>
+                    </div>
+                    <div class="an-filters" id="analytics-filters" role="group" aria-label="Filters" hidden></div>
+                    <div id="analytics"></div>
+                </section>
+
                 <section class="admin-panel" id="panel-stats" aria-labelledby="title-stats" data-tab="stats" hidden>
                     <h2 class="admin-panel-title" id="title-stats">Sign-ups and activity</h2>
                     <div class="admin-head">
@@ -389,6 +406,7 @@
         import { KIND_NAMES, TIERS, ITEMS } from '/scripts/rewards/shop.js';
         import { onLobby } from '/scripts/core/presence.js';
         import { DELETION } from '/scripts/core/account-deletion.js';
+        import { RANGES, DEFAULT_RANGE, DIMENSIONS, NONE, KEEP_DAYS, change } from '/scripts/core/analytics.js';
 
         // Everything here comes from utils/moderation.js (?action=admin on api/leaderboard.js), which checks
         // that you're an admin on every request. Names come from other users, so they're only ever set as text.
@@ -1416,6 +1434,187 @@
             }
         }
 
+        /* ---------- Web analytics ---------- */
+
+        // Visitors and page views, counted like Vercel Web Analytics (utils/analytics.js): no cookies, and a visitor is
+        // a hash that changes every midnight, so the same person on two days counts twice. Clicking a row in any list
+        // filters everything by it; the chart shows visitors or page views, whichever tile is picked.
+        const an = { range: DEFAULT_RANGE, filters: {}, metric: 'visitors', data: null };
+        const regionNames = (() => { try { return new Intl.DisplayNames(undefined, { type: 'region' }); } catch { return null; } })();
+        const flagOf = (cc) => String.fromCodePoint(...[...cc].map((c) => 0x1F1E6 + c.charCodeAt(0) - 65));
+        const DIMENSION_NAMES = Object.fromEntries(DIMENSIONS);
+        const METRICS = { visitors: 'Visitors', views: 'Page views' };
+
+        $('analytics-range').replaceChildren(...Object.entries(RANGES).map(([key, r]) => h('option', { value: key }, r.label)));
+        $('analytics-range').value = an.range;
+
+        // What a row says: the page, referrer, country and so on, or what a missing one means.
+        function keyText(dim, key) {
+            if (key === null || key === NONE) return dim === 'ref' ? 'Direct / none' : 'Unknown';
+            if (dim === 'country') return regionNames?.of(key) || key;
+            return String(key);
+        }
+        function keyLabel(dim, key) {
+            if (dim === 'country' && key && key !== NONE) return [h('span', { 'aria-hidden': 'true' }, `${flagOf(key)} `), keyText(dim, key)];
+            return keyText(dim, key);
+        }
+
+        // An Eastern 'YYYY-MM-DD' day or 'YYYY-MM-DDTHH' hour, for people.
+        function bucketText(t, bucket) {
+            const [day, hour] = t.split('T');
+            const date = formatDate(`${day}T12:00:00`);
+            if (bucket !== 'hour') return date;
+            const n = Number(hour);
+            return `${date}, ${n % 12 || 12} ${n < 12 ? 'AM' : 'PM'} ET`;
+        }
+
+        // The change from the previous period: arrows and words, never color alone.
+        function delta(now, before, { points = false, lowerIsBetter = false } = {}) {
+            const c = points ? (before || now ? now - before : null) : change(now, before);
+            if (c === null) return h('span', { class: 'an-delta', dataset: { trend: 'flat' } }, before === 0 && now > 0 ? 'New' : '–');
+            const trend = c === 0 ? 'flat' : (c > 0) !== lowerIsBetter ? 'good' : 'bad';
+            return h('span', { class: 'an-delta', dataset: { trend } },
+                h('span', { 'aria-hidden': 'true' }, c > 0 ? '▲ ' : c < 0 ? '▼ ' : ''),
+                `${c > 0 ? '+' : c < 0 ? '−' : ''}${Math.abs(c)}${points ? ' pts' : '%'}`,
+                h('span', { class: 'sr-only' }, ' from the period before'));
+        }
+
+        function tile(label, value, extra, { metric, id } = {}) {
+            const inner = [h('span', { class: 'an-tile-label' }, label), h('span', { class: 'an-tile-value', id }, value), extra || null];
+            return metric
+                ? h('button', { type: 'button', class: 'an-tile', 'aria-pressed': String(an.metric === metric), onclick: () => { an.metric = metric; showAnalytics(); } }, inner)
+                : h('div', { class: 'an-tile' }, inner);
+        }
+
+        // One series (visitors or page views) as bars, with a tooltip for the bar under the pointer and a table view.
+        function anChart(series, bucket) {
+            const metric = an.metric;
+            const most = Math.max(1, ...series.map((s) => s[metric]));
+            const tip = h('div', { class: 'an-tip', 'aria-hidden': 'true', hidden: true });
+            const cols = series.map((s, i) => h('div', { class: 'an-col', dataset: { i } },
+                h('span', { class: 'an-bar', style: `--h: ${(s[metric] / most).toFixed(4)}` })));
+            const total = series.reduce((all, s) => all + s[metric], 0);
+            const plot = h('div', { class: 'an-plot', role: 'img', 'aria-label': `${METRICS[metric]} by ${bucket}: ${fmt(total)} in all, at most ${fmt(most)} in one ${bucket}. The table view lists every ${bucket}.` }, cols, tip);
+            const showTip = (col) => {
+                cols.forEach((c) => c.classList.toggle('is-on', c === col));
+                if (!col) { tip.hidden = true; return; }
+                const s = series[Number(col.dataset.i)];
+                tip.replaceChildren(h('strong', null, bucketText(s.t, bucket)), h('br'), `${plural(s.visitors, 'visitor')} · ${plural(s.views, 'page view')}`);
+                tip.hidden = false;
+                const x = col.offsetLeft + col.offsetWidth / 2;
+                tip.style.left = `${Math.min(Math.max(x, 70), plot.clientWidth - 70)}px`;
+            };
+            plot.addEventListener('pointermove', (e) => showTip(e.target.closest('.an-col')));
+            plot.addEventListener('pointerleave', () => showTip(null));
+            const mid = series[Math.floor(series.length / 2)];
+            const short = (t) => (bucket === 'hour' ? bucketText(t, bucket).split(', ').pop() : bucketText(t, bucket));
+            return h('div', { class: 'an-chart' },
+                h('div', { class: 'an-chart-frame' },
+                    h('div', { class: 'an-axis-y', 'aria-hidden': 'true' }, h('span', null, fmt(most)), h('span', null, fmt(Math.round(most / 2))), h('span', null, '0')),
+                    plot),
+                h('div', { class: 'an-axis-x', 'aria-hidden': 'true' },
+                    h('span', null, series[0] ? short(series[0].t) : ''),
+                    h('span', null, mid ? short(mid.t) : ''),
+                    h('span', null, series.length ? short(series[series.length - 1].t) : '')),
+                h('details', { class: 'an-table' },
+                    h('summary', null, 'Table view'),
+                    h('div', { class: 'admin-table-wrap' }, h('table', { class: 'admin-table' },
+                        h('caption', { class: 'sr-only' }, `Visitors and page views each ${bucket}, newest first`),
+                        h('thead', null, h('tr', null,
+                            h('th', { scope: 'col' }, bucket === 'hour' ? 'Hour' : 'Day'),
+                            h('th', { scope: 'col', class: 'num' }, 'Visitors'),
+                            h('th', { scope: 'col', class: 'num' }, 'Page views'))),
+                        h('tbody', null, [...series].reverse().map((s) => h('tr', null,
+                            h('th', { scope: 'row' }, bucketText(s.t, bucket)),
+                            h('td', { class: 'num' }, fmt(s.visitors)),
+                            h('td', { class: 'num' }, fmt(s.views)))))))));
+        }
+
+        function toggleFilter(dim, key) {
+            const value = key === null ? NONE : String(key);
+            if (an.filters[dim] === value) delete an.filters[dim];
+            else an.filters[dim] = value;
+            loadAnalytics();
+        }
+
+        function anList(dim, title, rows) {
+            const most = Math.max(1, ...rows.map((r) => r.visitors));
+            const active = an.filters[dim];
+            return h('section', { class: 'an-card', 'aria-labelledby': `an-${dim}-title` },
+                h('div', { class: 'an-card-head' },
+                    h('h3', { class: 'an-card-title', id: `an-${dim}-title` }, title),
+                    h('span', { class: 'an-card-col' }, 'Visitors')),
+                rows.length
+                    ? h('ol', { class: 'an-list' }, rows.map((r) => {
+                        const value = r.key === null ? NONE : String(r.key);
+                        return h('li', { style: `--w: ${(r.visitors / most).toFixed(4)}` },
+                            h('button', {
+                                type: 'button', class: 'an-row', 'aria-pressed': String(active === value),
+                                title: active === value ? 'Take this filter off' : `Show only ${keyText(dim, r.key)}`,
+                                onclick: () => toggleFilter(dim, r.key),
+                            },
+                            h('span', { class: 'an-row-label' }, keyLabel(dim, r.key)),
+                            h('span', { class: 'an-row-n' }, fmt(r.visitors), h('span', { class: 'sr-only' }, ` visitors, ${fmt(r.views)} page views`))));
+                    }))
+                    : h('p', { class: 'muted an-empty' }, 'Nothing yet.'));
+        }
+
+        function showFilters() {
+            const box = $('analytics-filters');
+            const entries = Object.entries(an.filters);
+            box.hidden = !entries.length;
+            const clear = entries.length > 1 ? [h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => { an.filters = {}; loadAnalytics(); } }, 'Clear all')] : [];
+            box.replaceChildren(...entries.map(([dim, value]) => h('button', {
+                type: 'button', class: 'chip an-chip', onclick: () => { delete an.filters[dim]; loadAnalytics(); },
+            }, `${DIMENSION_NAMES[dim]}: `, keyText(dim, value), h('span', { 'aria-hidden': 'true' }, ' ✕'), h('span', { class: 'sr-only' }, ' (take this filter off)'))),
+            ...clear);
+        }
+
+        function showAnalytics() {
+            const d = an.data;
+            if (!d) return;
+            const t = d.totals;
+            const p = d.previous;
+            const members = d.members.in + d.members.out;
+            $('analytics').replaceChildren(
+                h('div', { class: 'an-tiles' },
+                    tile('Online now', live ? fmt(live.here) : '–', h('span', { class: 'an-delta', id: 'an-online-casino', dataset: { trend: 'flat' } }, live ? `${fmt(live.casino)} at the Casino` : 'Live once online play is set up'), { id: 'an-online' }),
+                    tile('Visitors', fmt(t.visitors), delta(t.visitors, p.visitors), { metric: 'visitors' }),
+                    tile('Page views', fmt(t.views), delta(t.views, p.views), { metric: 'views' }),
+                    tile('Bounce rate', `${t.bounce}%`, delta(t.bounce, p.bounce, { points: true, lowerIsBetter: true })),
+                    tile('Views per visitor', t.visitors ? (t.views / t.visitors).toFixed(1) : '0', null),
+                    tile('Logged in', members ? `${Math.round((d.members.in / members) * 100)}%` : '–', h('span', { class: 'an-delta', dataset: { trend: 'flat' } }, `${plural(d.members.in, 'visitor')} with an account`))),
+                h('h3', { class: 'admin-subhead an-chart-title' }, `${METRICS[an.metric]}, ${RANGES[d.range].label.toLowerCase()}`),
+                anChart(d.series, d.bucket),
+                h('div', { class: 'an-grid' }, DIMENSIONS.map(([dim, title]) => anList(dim, title, d.top[dim] || []))));
+        }
+
+        async function loadAnalytics() {
+            const summary = $('analytics-summary');
+            summary.textContent = 'Counting…';
+            showFilters();
+            $('analytics-refresh').disabled = true;
+            try {
+                const query = new URLSearchParams({ view: 'analytics', range: an.range, ...an.filters });
+                const { res, data, denied } = await request(`&${query}`);
+                if (denied) return;
+                if (!res.ok || !data.totals || !Array.isArray(data.series)) throw new Error(`HTTP ${res.status}`);
+                an.data = data;
+                const since = data.since ? ` Counting since ${formatDate(data.since)}; page views are kept ${KEEP_DAYS} days.` : ` Nothing counted yet; page views are kept ${KEEP_DAYS} days.`;
+                summary.textContent = `${plural(data.totals.visitors, 'visitor')} and ${plural(data.totals.views, 'page view')}, ${RANGES[data.range].label.toLowerCase()}${Object.keys(an.filters).length ? ' (filtered)' : ''}.${since}`;
+                showAnalytics();
+            } catch {
+                loaded.delete('analytics');
+                $('analytics').replaceChildren();
+                summary.replaceChildren('Couldn’t count. ', retryButton('analytics'));
+            } finally {
+                $('analytics-refresh').disabled = false;
+            }
+        }
+
+        $('analytics-range').addEventListener('change', () => { an.range = $('analytics-range').value; load('analytics'); });
+        $('analytics-refresh').addEventListener('click', () => load('analytics'));
+
         /* ---------- Sign-ups and activity ---------- */
 
         // Accounts and sign-ups from the users db, today's activity from click_game (utils/admin-site.js), and who's
@@ -1426,6 +1625,10 @@
             ['watchers', 'watched Trusty TV or listened to the radio'],
             ['gamers', 'scored in Flappy, Trustis or Snake'],
             ['golden', 'caught a Golden Trusty'],
+            ['quests', 'claimed a Daily Quest'],
+            ['bettors', 'bet clicks at the Casino'],
+            ['shoppers', 'bought something in the Item Shop'],
+            ['senders', 'sent clicks on HayPay'],
             ['posts', 'Daily Games posts in the last 24 hours'],
         ];
         let live = null;
@@ -1481,6 +1684,10 @@
             live = { here: Number(state.here) || 0, casino: Number(state.casino) || 0 };
             const line = $('stats-live');
             if (line) line.textContent = liveLine();
+            const online = $('an-online');
+            if (online) online.textContent = fmt(live.here);
+            const casino = $('an-online-casino');
+            if (casino) casino.textContent = `${fmt(live.casino)} at the Casino`;
         });
         $('stats-refresh').addEventListener('click', () => load('stats'));
 
@@ -1559,7 +1766,7 @@
             drawings: loadDrawings, users: loadUsers, daily: loadDaily, deletions: loadDeletions,
             announce: loadAnnounce, events: loadEvents, email: loadEmail, requests: loadRequests,
             payments: loadPayments, weekly: loadWeekly, shop: loadShop,
-            stats: loadStats, health: loadHealth, log: loadLog,
+            analytics: loadAnalytics, stats: loadStats, health: loadHealth, log: loadLog,
         };
         const loaded = new Set();
 
