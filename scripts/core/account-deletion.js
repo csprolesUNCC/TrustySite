@@ -1,8 +1,8 @@
 // Deleting accounts from the admin panel (pages/admin.html's Account deletions panel): the rules shared by the
 // panel, the API (utils/account-deletion.js) and the pretend API (tools/dev-server.mjs). Pure, no DOM.
 //
-// One admin asks to delete an account; it's only deleted once every admin (ADMINS in utils/auth.js, so both of
-// them) has said yes. A deleted account can't log in and its game data is moved out of the site's collections into
+// One admin asks to delete an account; it's only deleted once every admin (ADMINS in utils/auth.js, so all
+// three of them) has said yes. A deleted account can't log in and its game data is moved out of the site's collections into
 // an archive, so nothing on the site shows it, but for DELETION.restoreDays any admin can restore it as it was.
 // After that it's deleted for good.
 

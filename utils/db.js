@@ -1,5 +1,6 @@
 import { MongoClient } from 'mongodb';
 import { NOTES } from '../scripts/core/notifications.js';
+import { KEEP_DAYS as ANALYTICS_KEEP_DAYS } from '../scripts/core/analytics.js';
 
 const uri = process.env.MONGODB_URI; 
 const client = new MongoClient(uri);
@@ -32,6 +33,8 @@ const INDEXES = {
     // Deleting accounts (utils/account-deletion.js): one open request per account, and the moved-out data.
     account_deletions: [[{ open: 1 }, { unique: true, partialFilterExpression: { open: { $exists: true } } }], { status: 1, at: -1 }],
     deleted_data: [{ deletion: 1, coll: 1 }, [{ purgeAt: 1 }, { expireAfterSeconds: 0 }]],
+    // The admins' web analytics (utils/analytics.js): page views, deleted KEEP_DAYS after they were counted.
+    analytics_views: [[{ at: 1 }, { expireAfterSeconds: ANALYTICS_KEEP_DAYS * 24 * 60 * 60 }]],
     notifications: [{ userId: 1, at: -1 }, { userId: 1, read: 1 }, [{ at: 1 }, { expireAfterSeconds: NOTES.keepDays * 24 * 60 * 60 }]],
 };
 

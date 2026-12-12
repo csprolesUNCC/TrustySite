@@ -23,6 +23,7 @@ import transfer from '../utils/transfer.js';
 import notifications from '../utils/notifications.js';
 import featureRequests from '../utils/feature-requests.js';
 import { unsubscribe } from '../utils/admin-email.js';
+import { recordView } from '../utils/analytics.js';
 
 export default async (req, res) => {
     // Profile pages (?action=profile, see utils/profile.js), changing your username (?action=rename, see
@@ -39,7 +40,11 @@ export default async (req, res) => {
     // sending clicks to another player (?action=transfer, see utils/transfer.js) and the header's notifications
     // (?action=notifications, see utils/notifications.js), feature requests (?action=requests, see
     // utils/feature-requests.js) and the unsubscribe link in the admins' emails
-    // (?action=unsubscribe, see utils/admin-email.js) live here too to save Vercel functions.
+    // (?action=unsubscribe, see utils/admin-email.js) and counting page views for the admins' web analytics
+    // (?action=view, see utils/analytics.js) live here too to save Vercel functions.
+    if (req.query.action === 'view') {
+        return recordView(req, res);
+    }
     if (req.query.action === 'profile') {
         return profile(req, res);
     }

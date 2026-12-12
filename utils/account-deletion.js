@@ -12,9 +12,9 @@ import { DELETION, restoreUntil, daysLeft, cleanReason, waitingFor } from '../sc
 //     DELETION.restoreDays days (anything older is deleted for good first, purge()).
 //   POST { kind: 'account', do: 'request', username, reason }: ask for an account to be deleted. Your yes counts.
 //   POST { kind: 'account', do: 'approve', id }: say yes to someone else's request. Once every admin (ADMINS in
-//     utils/auth.js, so both) has, the account is deleted. `approvals` holds the admins' account ids (requests
+//     utils/auth.js, all three) has, the account is deleted. `approvals` holds the admins' account ids (requests
 //     from before issue #142 hold their names, which approvalIds() turns into ids).
-//   POST { kind: 'account', do: 'cancel', id }: either admin turns a request down (it's never deleted).
+//   POST { kind: 'account', do: 'cancel', id }: any admin turns a request down (it's never deleted).
 //   POST { kind: 'account', do: 'restore', id }: put a recently deleted account back as it was.
 // Requests are kept in `account_deletions` ({ userId, username, email, reason, requestedBy, at, approvals,
 // status, deletedAt, restoreUntil, open }). `status` goes pending → deleted → restored or purged, or pending →
