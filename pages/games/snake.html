@@ -453,8 +453,10 @@
             if (!nd) return;
             if (state === 'playing') queueMove(nd);
             else if (state === 'intro') begin(nd);
-            else if (state === 'paused') resume();
-            else if (state === 'over' && performance.now() - overAt > 400) begin(nd);
+            else if (state === 'paused') {
+                resume();
+                queueMove(nd);
+            } else if (state === 'over' && performance.now() - overAt > 400) begin(nd);
         }
 
         /* ---------- Input ---------- */
