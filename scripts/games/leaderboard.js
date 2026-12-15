@@ -1,6 +1,6 @@
 // Fetch + render the leaderboards. Names and drawings come from other users, so everything
 // is built with DOM APIs (never innerHTML) and drawings must be PNG data URLs.
-import { h, fmt, session, sessionExpired, loginHref, profileHref, styleName } from '/scripts/core/site.js';
+import { h, fmt, session, sessionExpired, loginHref, profileHref, styleName, avatarFor } from '/scripts/core/site.js';
 import { referenceCanvas } from '/scripts/games/draw-reference.js';
 import { rankFor, rankLevel } from '/scripts/rewards/milestones.js';
 
@@ -131,17 +131,18 @@ function drawingThumb(entry, className) {
   }, h('img', { src: entry.drawing, alt: '', loading: 'lazy' }));
 }
 
-// `thumbs`: show Draw Trusty's drawings (the weekly boards have none).
+// `thumbs`: show Draw Trusty's drawings (the weekly boards have none); every other row shows the player's profile
+// picture (avatarFor() in scripts/core/site.js) instead.
 export function renderList(list, entries, { key, startRank = 1, thumbs = key === 'draw' }) {
   const board = BOARDS[key];
   list.replaceChildren(...entries.map((entry, i) => {
     const rank = startRank + i;
     return h('li', {
-      class: `board-row${thumbs ? ' has-thumb' : ''}${isMe(entry) ? ' is-me' : ''}`,
+      class: `board-row${thumbs ? ' has-thumb' : ' has-avatar'}${isMe(entry) ? ' is-me' : ''}`,
       dataset: { rank },
     },
     h('span', { class: 'board-rank' }, rank),
-    thumbs ? drawingThumb(entry, 'board-thumb') : null,
+    thumbs ? drawingThumb(entry, 'board-thumb') : avatarFor(entry.profile ? entry.name : '', { className: 'board-avatar' }),
     key === 'clicks' ? h('span', { class: 'board-who' }, nameWithIcon(entry, 'board-name', key, rank), rankBadge(entry.score)) : nameTag(entry, 'board-name'),
     h('span', { class: 'board-score' }, board.format(entry.score)));
   }));
@@ -155,7 +156,7 @@ export function renderPodium(container, entries, { key }) {
   }
   container.replaceChildren(h('ol', { class: 'podium', 'aria-label': `${board.label} top three` },
     entries.slice(0, 3).map((entry, i) => h('li', { class: `podium-spot place-${i + 1}${isMe(entry) ? ' is-me' : ''}` },
-      key === 'draw' ? drawingThumb(entry, 'podium-thumb') : null,
+      key === 'draw' ? drawingThumb(entry, 'podium-thumb') : avatarFor(entry.profile ? entry.name : '', { className: 'podium-avatar' }),
       nameWithIcon(entry, 'podium-name', key, i + 1),
       key === 'clicks' ? rankBadge(entry.score) : null,
       h('span', { class: 'podium-score' }, board.format(entry.score)),

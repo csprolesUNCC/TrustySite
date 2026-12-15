@@ -12,6 +12,10 @@ export const LOG = { shown: 150, detailMax: 300 };
 export const ACTIONS = {
     'drawing.remove': 'Removed a drawing',
     'drawing.dismiss': 'Cleared a drawing’s reports',
+    'avatar.remove': 'Removed a profile picture',
+    'avatar.block': 'Removed a profile picture and blocked new ones',
+    'avatar.dismiss': 'Cleared a profile picture’s reports',
+    'avatar.unblock': 'Let an account put up profile pictures again',
     'daily.remove': 'Took down a Daily Games result',
     'daily.dismiss': 'Cleared a Daily Games result',
     'event.start': 'Started an event',

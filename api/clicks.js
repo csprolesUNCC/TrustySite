@@ -5,6 +5,7 @@ import { WATCH_REWARD } from '../scripts/media/tv-schedule.js';
 import { dayOf, dailyClaim, dailyStatus, CLICKER, pressesPaid, pressesToday, PRESSES, PRESS_MS, BURST_MS, cleanPresses } from '../scripts/rewards/milestones.js';
 import { equippedOf, nameStyleOf } from '../scripts/rewards/shop.js';
 import { isFounder } from '../utils/founders.js';
+import { cleanAvatarId } from '../scripts/core/avatars.js';
 import { boost } from '../utils/events.js';
 import golden from '../utils/golden.js';
 
@@ -161,7 +162,7 @@ export default async (req, res) => {
         }
 
         if (req.method === 'GET') {
-            const userData = await collection.findOne({ userId: user.userId }, { projection: { clicks: 1, daily: 1, clicker: 1, 'shop.owned': 1, 'shop.equipped': 1 } });
+            const userData = await collection.findOne({ userId: user.userId }, { projection: { clicks: 1, daily: 1, clicker: 1, 'shop.owned': 1, 'shop.equipped': 1, avatar: 1 } });
             const shop = userData && userData.shop;
             const today = dayOf(new Date());
             const daily = dailyStatus(userData && userData.daily, today);
@@ -174,8 +175,9 @@ export default async (req, res) => {
                 // Whether today's bonus is still waiting for a click (the header clicker shows it).
                 daily,
                 // The Item Shop's theme and name style they have on (scripts/rewards/shop.js), which every page puts on,
-                // and whether they're a founding member (utils/founders.js), which puts the founder badge on their name.
-                shop: { theme: equippedOf(shop).theme, style: nameStyleOf(shop), founder: isFounder(user.userId) }
+                // and whether they're a founding member (utils/founders.js), which puts the founder badge on their name,
+                // and their profile picture (utils/avatars.js), which the header shows next to their name.
+                shop: { theme: equippedOf(shop).theme, style: nameStyleOf(shop), founder: isFounder(user.userId), avatar: cleanAvatarId(userData && userData.avatar) }
             });
         }
 

@@ -5,6 +5,7 @@ import { cleanEvent, isOn, perksLine, whenLine, isBannerOnly } from '/scripts/re
 import { NOTES, BOARD_LABELS, BOARD_TOP, cleanNote, noteHref, agoLine, ordinal } from '/scripts/core/notifications.js';
 import { statusLine } from '/scripts/core/feature-requests.js';
 import { startSketch } from '/scripts/core/sketch.js';
+import { avatarSrc, cleanAvatarId, defaultColors } from '/scripts/core/avatars.js';
 
 const LS_FLAG = 'isUserLoggedIn';
 const LS_USER = 'username';
@@ -13,6 +14,8 @@ const LS_ADMIN = 'trusty:admin';
 // name looks, so neither waits for the API.
 const LS_THEME = 'trusty:theme';
 const LS_STYLE = 'trusty:name-style';
+// Your own profile picture's id (scripts/core/avatars.js), so the header shows it without waiting for the API.
+const LS_AVATAR = 'trusty:avatar';
 const SHOP_PAGE = '/pages/shop.html';
 // The highest click rank the header clicker has shown on this device (its `at`), and whose it is.
 const LS_RANK = 'trusty:rank';
@@ -75,7 +78,7 @@ export const session = {
     if (admin) lsSet(LS_ADMIN, 'true'); else lsDel(LS_ADMIN);
   },
   // Logged out, the site is back to its own look: themes and name styles belong to the account.
-  clear() { lsDel(LS_FLAG); lsDel(LS_USER); lsDel(LS_ADMIN); applyTheme(null); lsDel(LS_STYLE); },
+  clear() { lsDel(LS_FLAG); lsDel(LS_USER); lsDel(LS_ADMIN); applyTheme(null); lsDel(LS_STYLE); lsDel(LS_AVATAR); },
 };
 
 function sessionState() { return { loggedIn: session.loggedIn, username: session.username, isAdmin: session.isAdmin }; }
@@ -174,20 +177,27 @@ export function applyTheme(id) {
   }
 }
 
-// How names look, by name: { font, color, highlight } or null for the plain look. Names with no answer yet are
-// asked for together, a moment after the page last asked to style one (GET ?action=shop&n=..., utils/shop.js).
+// How names look, by name: { font, color, highlight } or null for the plain look, and their profile pictures (the
+// id, or null for the default; scripts/core/avatars.js). Names with no answer yet are asked for together, a moment
+// after the page last asked to style one or show their picture (GET ?action=shop&n=..., utils/shop.js).
 const STYLE_BATCH = 60; // utils/shop.js answers for at most this many at once
 const knownStyles = new Map();
-const waitingNames = new Map(); // name -> elements to style once it's known
+const knownAvatars = new Map();
+const waitingNames = new Map(); // name -> elements to style (or pictures to show) once it's known
 const askingNames = new Map(); // the same, for names already asked for
 let styleTimer = null;
 
-// Your own name's style, saved as { name, style } so another account on this device doesn't get it.
+// Your own name's style and picture, saved as { name, style } and { name, id } so another account on this device
+// doesn't get them.
 function readOwnStyle() {
   if (!session.loggedIn || !session.username) return;
   try {
     const saved = JSON.parse(lsGet(LS_STYLE));
     if (saved && saved.name === session.username) knownStyles.set(session.username, cleanStyle(saved.style));
+  } catch { /* ask the API */ }
+  try {
+    const saved = JSON.parse(lsGet(LS_AVATAR));
+    if (saved && saved.name === session.username) knownAvatars.set(session.username, cleanAvatarId(saved.id));
   } catch { /* ask the API */ }
 }
 readOwnStyle();
@@ -241,11 +251,28 @@ async function fetchStyles() {
       askingNames.delete(name);
       // No answer: they stay plain, and the next page to show them asks again.
       if (!styles || typeof styles !== 'object') continue;
-      const style = Object.hasOwn(styles, name) ? cleanStyle(styles[name]) : null;
-      if (!knownStyles.has(name)) knownStyles.set(name, style);
-      els.forEach((el) => paintName(el, name, knownStyles.get(name)));
+      const raw = Object.hasOwn(styles, name) ? styles[name] : null;
+      if (!knownStyles.has(name)) knownStyles.set(name, cleanStyle(raw));
+      if (!knownAvatars.has(name)) knownAvatars.set(name, cleanAvatarId(raw && raw.avatar));
+      els.forEach((el) => paintKnown(el, name));
     }
   }
+}
+
+// A name or a picture waiting on the batch above.
+function paintKnown(el, name) {
+  if (el.classList.contains('avatar')) paintAvatar(el, name, knownAvatars.get(name) ?? null);
+  else paintName(el, name, knownStyles.get(name));
+}
+
+function askAbout(el, name) {
+  if (askingNames.has(name)) {
+    askingNames.get(name).push(el);
+    return;
+  }
+  if (!waitingNames.has(name)) waitingNames.set(name, []);
+  waitingNames.get(name).push(el);
+  styleTimer ??= setTimeout(fetchStyles, 30);
 }
 
 // Shows `name` in `el` (which holds just the name) the way its owner styled it in the Item Shop. Use it wherever a
@@ -259,14 +286,65 @@ export function styleName(el, name, { text } = {}) {
     paintName(el, name, knownStyles.get(name));
     return el;
   }
-  if (askingNames.has(name)) {
-    askingNames.get(name).push(el);
-    return el;
-  }
-  if (!waitingNames.has(name)) waitingNames.set(name, []);
-  waitingNames.get(name).push(el);
-  styleTimer ??= setTimeout(fetchStyles, 30);
+  askAbout(el, name);
   return el;
+}
+
+/* ---------- Profile pictures (scripts/core/avatars.js, utils/avatars.js) ---------- */
+
+// Shows a picture in `el`: the player's photo, or the default (Trusty's face in the colors their name picks) for
+// everyone without one, and while it loads. A photo that won't load goes back to the default.
+function paintAvatar(el, name, id) {
+  el.dataset.avatarFor = name;
+  const colors = defaultColors(name);
+  el.style.setProperty('--av-bg', colors.bg);
+  el.style.setProperty('--av-ink', colors.ink);
+  const src = id ? avatarSrc(id, { small: el.dataset.size !== 'big' }) : null;
+  const img = el.querySelector('img');
+  if (!src) {
+    img?.remove();
+    el.classList.remove('has-photo');
+    return;
+  }
+  if (img && img.getAttribute('src') === src) return;
+  const size = el.dataset.size === 'big' ? 256 : 96;
+  const photo = h('img', { src, alt: '', width: size, height: size, decoding: 'async', loading: el.dataset.eager ? null : 'lazy' });
+  photo.addEventListener('error', () => {
+    photo.remove();
+    if (!el.querySelector('img')) el.classList.remove('has-photo');
+  });
+  if (img) img.replaceWith(photo);
+  else el.append(photo);
+  el.classList.add('has-photo');
+}
+
+/**
+ * A player's profile picture, round, next to their name. It's decoration (their name is always beside it), so
+ * screen readers skip it. Use it wherever a picture belongs next to a username; it fills itself in from the same
+ * batch of requests as styleName().
+ * @param {string} name
+ * @param {{ size?: 'small' | 'big', className?: string, eager?: boolean, id?: string|null }} [options] - `big` for
+ *   the profile page (the full-size picture); `eager` for one that's on screen as the page opens; `id` when the page
+ *   already knows which picture they have (the profile API says), which then goes for every copy of it on the page.
+ */
+export function avatarFor(name, { size = 'small', className = '', eager = false, id } = {}) {
+  const el = h('span', { class: `avatar${className ? ` ${className}` : ''}`, 'aria-hidden': 'true', dataset: { size, ...(eager ? { eager: '1' } : {}) } });
+  if (typeof name !== 'string' || !name) return el;
+  if (id !== undefined) knownAvatars.set(name, cleanAvatarId(id));
+  paintAvatar(el, name, knownAvatars.get(name) ?? null);
+  if (!knownAvatars.has(name)) askAbout(el, name);
+  return el;
+}
+
+/** After the player's own picture changes (the profile page, or the API's word on it): every copy on the page changes. */
+export function setOwnAvatar(id) {
+  if (!session.loggedIn || !session.username) return;
+  const clean = cleanAvatarId(id);
+  knownAvatars.set(session.username, clean);
+  lsSet(LS_AVATAR, JSON.stringify({ name: session.username, id: clean }));
+  document.querySelectorAll('.avatar[data-avatar-for]').forEach((el) => {
+    if (el.dataset.avatarFor === session.username) paintAvatar(el, session.username, clean);
+  });
 }
 
 // A name drawn with a given style, for previews (the Item Shop's cards): not a real player's name on the page, so
@@ -371,8 +449,11 @@ function openFeatureRequest() {
 // in its place, so the row is no wider than the name; the menu has both next to Log out.
 function accountContent({ menu = false } = {}) {
   if (session.loggedIn) {
+    // Their profile picture goes in front of their name. In the header it takes the place of "Hi," (the row has
+    // no room for both); the menu has room for both.
     const name = session.username
-      ? h('a', { class: 'account-name', href: profileHref(session.username), title: 'Your profile' }, 'Hi, ', styleName(h('span', null, session.username), session.username))
+      ? h('a', { class: 'account-name', href: profileHref(session.username), title: 'Your profile' },
+        avatarFor(session.username, { eager: true, className: 'account-avatar' }), menu ? 'Hi, ' : null, styleName(h('span', null, session.username), session.username))
       : h('span', { class: 'account-name' }, 'Hi, friend');
     const logOut = h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: logout }, 'Log out');
     const here = (href) => (normPath(location.pathname) === normPath(href) ? 'page' : null);
@@ -679,6 +760,7 @@ function setupClicker(button, news) {
         if (data && data.shop && typeof data.shop === 'object') {
           applyTheme(data.shop.theme);
           setOwnStyle(data.shop.style, { founder: data.shop.founder === true });
+          if (Object.hasOwn(data.shop, 'avatar')) setOwnAvatar(data.shop.avatar);
         }
       }
     } catch { /* leave the counter at its last value */ }

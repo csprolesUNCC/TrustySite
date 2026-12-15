@@ -28,6 +28,7 @@ const NAME_COPIES = [
     ['snake_scores', 'name'],
     ['trustle', 'username'],
     ['profiles', 'username'],
+    ['avatars', 'username'], // profile pictures (utils/avatars.js)
     ['daily_scores', 'name'],
     ['weekly_scores', 'name'],
     ['feature_requests', 'name'],

@@ -626,6 +626,35 @@ img[src$="/trusty.png"] { clip-path: inset(0 2%); }
   box-shadow: inset 0 -4px 0 var(--card);
 }
 
+/* ---------- Profile pictures (scripts/core/avatars.js; avatarFor() in scripts/core/site.js) ---------- */
+/* A round picture, --av-size across: the player's photo, or Trusty's face in the colors their name picks
+   (--av-bg and --av-ink, set by the script) for everyone without one. Its own colors on every theme. */
+.avatar {
+  --av-size: 32px;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--av-size);
+  height: var(--av-size);
+  overflow: hidden;
+  vertical-align: middle;
+  border: 1.5px solid #1b1b1f;
+  border-radius: 50%;
+  background: var(--av-bg, #ecebe6);
+}
+.avatar::before {
+  content: "";
+  position: absolute;
+  inset: 16%;
+  background: var(--av-ink, #4a4a52);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='13' d='M150 22C132 10 118 8 100 8C52 8 18 42 18 94c0 46 32 78 74 78 44 0 74-36 74-84 0-34-14-58-38-74'/%3E%3Cpath stroke-width='17' d='M64 48v48M99 56v44M50 120c6 20 20 26 36 26 18 0 28-12 28-26'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='13' d='M150 22C132 10 118 8 100 8C52 8 18 42 18 94c0 46 32 78 74 78 44 0 74-36 74-84 0-34-14-58-38-74'/%3E%3Cpath stroke-width='17' d='M64 48v48M99 56v44M50 120c6 20 20 26 36 26 18 0 28-12 28-26'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.avatar.has-photo::before { display: none; }
+.avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* On dark themes the outline is the theme's ink, so it still shows against the page. */
+[data-site-theme] .avatar { border-color: var(--ink); }
+
 /* ---------- Leaderboards ---------- */
 .board {
   list-style: none;
@@ -644,6 +673,8 @@ img[src$="/trusty.png"] { clip-path: inset(0 2%); }
 }
 .board-row:last-child { border-bottom: 0; }
 .board-row.has-thumb { grid-template-columns: 2.6em 48px minmax(0, 1fr) auto; }
+.board-row.has-avatar { grid-template-columns: 2.6em 34px minmax(0, 1fr) auto; }
+.board-avatar { --av-size: 34px; }
 .board-rank { font-family: var(--font-marker); font-size: 1.1rem; color: var(--pencil); text-align: center; }
 .board-row[data-rank="1"] .board-rank { color: #b58900; }
 .board-row[data-rank="2"] .board-rank { color: #7c8591; }
@@ -949,6 +980,9 @@ trusty-footer { display: block; }
 }
 a.account-name { color: var(--ink); text-decoration: none; }
 a.account-name:hover { color: var(--blue); text-decoration: underline; }
+/* Their profile picture, in front of their name (in place of "Hi,", which the menu keeps) */
+.account-name .account-avatar { --av-size: 1.1em; margin: -.1em .22em 0 0; }
+a.account-name:hover .account-avatar { box-shadow: 0 0 0 2px var(--blue); }
 /* Admins: a small Admin button under their name, narrower than the name so the header row doesn't grow */
 .account-who { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
 .admin-link {
@@ -1267,7 +1301,8 @@ a.account-name:hover { color: var(--blue); text-decoration: underline; }
 .mobile-menu .mobile-sub { margin-top: var(--line); padding-left: 1.4rem; }
 .mobile-menu .mobile-sub a { font-size: 1.1rem; color: var(--ink-soft); }
 .mobile-account { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
-.mobile-account .account-name { flex: 1 0 100%; font-size: 1.5rem; }
+.mobile-account .account-name { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; font-size: 1.5rem; }
+.mobile-account .account-name .account-avatar { --av-size: 40px; margin: 0; }
 
 /* The full nav needs about 1,100px, more with the logged-in clicker and name, so below that it moves into the menu. */
 @media (max-width: 1119.98px) {
@@ -1772,8 +1807,8 @@ dialog.reader::backdrop { background: #1e1f23; }
 .lb-side { display: flex; flex-direction: column; gap: 20px; }
 /* The podium fills in once the board loads: hold its height (taller with drawings, or click ranks) so the note
    under it stays put. */
-.lb-side [data-podium]:empty { min-height: 187px; }
-.lb-panel[data-board="clicks"] [data-podium]:empty { min-height: 209px; }
+.lb-side [data-podium]:empty { min-height: 249px; }
+.lb-panel[data-board="clicks"] [data-podium]:empty { min-height: 271px; }
 .lb-panel[data-board="draw"] [data-podium]:empty { min-height: 291px; }
 .lb-note { font-size: .98rem; }
 .lb-note p { margin: 0 0 10px; }
@@ -1797,6 +1832,8 @@ dialog.reader::backdrop { background: #1e1f23; }
 .podium-spot.place-1 { order: 2; }
 .podium-spot.place-2 { order: 1; }
 .podium-spot.place-3 { order: 3; }
+.podium-avatar { --av-size: 56px; margin-bottom: 6px; }
+.place-1 .podium-avatar { box-shadow: 0 0 0 3px var(--highlight); }
 .podium-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 750; }
 .podium-spot .rank-badge { flex: none; margin-top: 2px; }
 .podium-score { font-family: var(--font-marker); font-size: 1.3rem; line-height: 1.2; }

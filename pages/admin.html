@@ -45,7 +45,7 @@
             <header class="page-head container">
                 <p class="eyebrow">Admins only</p>
                 <h1>Admin Panel</h1>
-                <p class="lead">Everything the admins look after, sorted into four drawers on the left: <strong>Moderation</strong> (drawings, usernames, Daily Games results, deleting accounts), <strong>Communication</strong> (notifications, events and banners, emails), <strong>Economy</strong> (HayPay payments, weekly prizes, what the shop sells) and <strong>Site</strong> (web analytics, sign-ups, a health check and a log of what every admin did).</p>
+                <p class="lead">Everything the admins look after, sorted into four drawers on the left: <strong>Moderation</strong> (drawings, profile pictures, usernames, Daily Games results, deleting accounts), <strong>Communication</strong> (notifications, events and banners, emails), <strong>Economy</strong> (HayPay payments, weekly prizes, what the shop sells) and <strong>Site</strong> (web analytics, sign-ups, a health check and a log of what every admin did).</p>
             </header>
 
             <section class="section-tight container admin-layout" aria-label="Admin tools">
@@ -57,6 +57,7 @@
                         </button>
                         <ul class="admin-group-list" id="group-moderation" hidden>
                             <li><a href="#drawings" data-tab="drawings">Drawings</a></li>
+                            <li><a href="#pictures" data-tab="pictures">Profile pictures</a></li>
                             <li><a href="#users" data-tab="users">Usernames</a></li>
                             <li><a href="#daily" data-tab="daily">Daily Games</a></li>
                             <li><a href="#deletions" data-tab="deletions">Account deletions</a></li>
@@ -108,6 +109,24 @@
                         </ul>
                     </div>
                     <ul class="admin-drawings" id="drawings" aria-label="Draw Trusty drawings, most reported first"></ul>
+                </section>
+
+                <section class="admin-panel" id="panel-pictures" aria-labelledby="title-pictures" data-tab="pictures" hidden>
+                    <h2 class="admin-panel-title" id="title-pictures">Profile pictures</h2>
+                    <p class="muted" id="pictures-rule"></p>
+                    <div class="admin-head">
+                        <p class="admin-summary" id="pictures-summary" role="status"></p>
+                        <ul class="admin-key" aria-label="Card colors">
+                            <li data-level="1">1 report</li>
+                            <li data-level="2">2 reports</li>
+                            <li data-level="3">Taken down</li>
+                        </ul>
+                    </div>
+                    <ul class="admin-drawings admin-pictures" id="pictures" aria-label="Profile pictures, most reported first"></ul>
+                    <div id="pictures-blocked-wrap" hidden>
+                        <h3 class="admin-subtitle">Blocked from putting up pictures</h3>
+                        <ul class="admin-blocked" id="pictures-blocked" aria-label="Accounts blocked from putting up profile pictures"></ul>
+                    </div>
                 </section>
 
                 <section class="admin-panel" id="panel-users" aria-labelledby="title-users" data-tab="users" hidden>
@@ -407,6 +426,7 @@
         import { onLobby } from '/scripts/core/presence.js';
         import { DELETION } from '/scripts/core/account-deletion.js';
         import { RANGES, DEFAULT_RANGE, DIMENSIONS, NONE, KEEP_DAYS, change } from '/scripts/core/analytics.js';
+        import { AVATAR } from '/scripts/core/avatars.js';
 
         // Everything here comes from utils/moderation.js (?action=admin on api/leaderboard.js), which checks
         // that you're an admin on every request. Names come from other users, so they're only ever set as text.
@@ -574,6 +594,127 @@
             summarizeDrawings();
             toast('Reports cleared.', 'success');
             fresh.querySelector('.btn')?.focus();
+        }
+
+        /* ---------- Profile pictures (utils/avatars.js) ---------- */
+
+        let pictures = [];
+        let pictureTotal = 0;
+        $('pictures-rule').textContent = `Every profile picture on the site, most reported first. ${AVATAR.hideAt} reports from different players take one down until an admin looks; Looks fine puts it back and stops reports taking it down again. Remove takes it down for good (the player can put up another), and Remove and block also stops that account putting up any more.`;
+
+        function summarizePictures() {
+            const down = pictures.filter((p) => p.hidden).length;
+            const reported = pictures.filter((p) => p.reports > 0 && !p.hidden).length;
+            const some = pictures.length < pictureTotal ? ` Showing the ${fmt(pictures.length)} most reported and newest.` : '';
+            const parts = [down ? `${fmt(down)} taken down by reports` : null, reported ? `${fmt(reported)} with reports to check` : null].filter(Boolean);
+            $('pictures-summary').textContent = pictureTotal
+                ? `${plural(pictureTotal, 'picture')}, ${parts.length ? parts.join(' and ') : 'none reported'}.${some}`
+                : 'Nobody has put up a profile picture yet.';
+        }
+
+        function pictureStatus(p) {
+            if (p.hidden) return 'Taken down by reports';
+            if (!p.showing) return 'Not showing (replaced)';
+            return p.cleared ? 'Showing (an admin said it’s fine)' : 'Showing';
+        }
+
+        function pictureCard(p) {
+            const level = p.hidden ? 3 : Math.min(p.reports, 2);
+            const card = h('li', { class: 'admin-drawing admin-picture', dataset: { level } },
+                h('div', { class: 'admin-drawing-art' },
+                    h('img', { src: `${API}&view=avatar&id=${encodeURIComponent(p.id)}`, alt: p.name ? `${p.name}’s profile picture` : 'A profile picture', width: 256, height: 256, loading: 'lazy' })),
+                h('div', { class: 'admin-drawing-info' },
+                    nameLink(p.name, 'admin-drawing-name'),
+                    h('span', { class: 'admin-drawing-meta' }, [pictureStatus(p), formatDate(p.at)].filter(Boolean).join(' · ')),
+                    h('span', { class: 'admin-reports' }, p.reports > 0 ? plural(p.reports, 'report') : 'No reports')),
+                h('div', { class: 'admin-drawing-actions' },
+                    p.reports > 0 || p.hidden ? h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => pictureAction(p, card, 'dismiss') }, 'Looks fine') : null,
+                    h('button', { type: 'button', class: 'btn btn-danger btn-sm', onclick: () => pictureAction(p, card, 'remove') }, 'Remove'),
+                    h('button', { type: 'button', class: 'btn btn-danger btn-sm', onclick: () => pictureAction(p, card, 'block') }, 'Remove and block')));
+            return card;
+        }
+
+        function blockedRow(b) {
+            const row = h('li', null,
+                nameLink(b.name, 'admin-drawing-name'),
+                h('span', { class: 'admin-drawing-meta' }, [b.by ? `by ${b.by}` : null, formatDate(b.at)].filter(Boolean).join(' · ')),
+                h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => unblock(b, row) }, 'Unblock'));
+            return row;
+        }
+
+        async function loadPictures() {
+            const list = $('pictures');
+            const summary = $('pictures-summary');
+            summary.textContent = 'Loading profile pictures…';
+            try {
+                const { res, data, denied } = await request('&view=avatars');
+                if (denied) return;
+                if (!res.ok || !Array.isArray(data.pictures)) throw new Error(`HTTP ${res.status}`);
+                pictures = data.pictures.map((p) => ({ ...p, reports: Number(p.reports) || 0 }));
+                pictureTotal = Math.max(Number(data.total) || 0, pictures.length);
+                list.replaceChildren(...pictures.map(pictureCard));
+                const blocked = Array.isArray(data.blocked) ? data.blocked : [];
+                $('pictures-blocked-wrap').hidden = !blocked.length;
+                $('pictures-blocked').replaceChildren(...blocked.map(blockedRow));
+                summarizePictures();
+            } catch {
+                loaded.delete('pictures');
+                list.replaceChildren();
+                summary.replaceChildren('Couldn’t load the profile pictures. ', retryButton('pictures'));
+            }
+        }
+
+        const PICTURE_CONFIRM = {
+            remove: (who) => `Remove ${who} profile picture? It comes off the site for good; they can put up another.`,
+            block: (who) => `Remove ${who} profile picture and stop that account putting up any more? You can unblock it later at the bottom of this panel.`,
+        };
+        const PICTURE_DONE = { remove: 'Picture removed.', block: 'Picture removed, and that account is blocked.', dismiss: 'Reports cleared.' };
+
+        async function pictureAction(p, card, action) {
+            const who = p.name ? `${p.name}’s` : 'this';
+            if (PICTURE_CONFIRM[action] && !confirm(PICTURE_CONFIRM[action](who))) return;
+            const buttons = [...card.querySelectorAll('button')];
+            buttons.forEach((b) => { b.disabled = true; });
+            try {
+                const { res, data, denied } = await request('', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'avatar', do: action, id: p.id }),
+                });
+                if (denied) return;
+                if (res.status === 409) {
+                    toast(data.error || 'That picture changed since the page loaded.', 'error');
+                    loadPictures();
+                    return;
+                }
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                toast(PICTURE_DONE[action], 'success');
+                // Dismissing can put it back up or delete it (if they've put up another since), and blocking adds a
+                // row at the bottom: the list is loaded again either way.
+                await loadPictures();
+            } catch {
+                toast('Couldn’t do that. Try again?', 'error');
+                buttons.forEach((b) => { b.disabled = false; });
+            }
+        }
+
+        async function unblock(b, row) {
+            const button = row.querySelector('button');
+            button.disabled = true;
+            try {
+                const { res, data, denied } = await request('', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'avatar', do: 'unblock', userId: b.userId }),
+                });
+                if (denied) return;
+                if (!res.ok && res.status !== 409) throw new Error(data.error || `HTTP ${res.status}`);
+                toast(`${b.name || 'That account'} can put up pictures again.`, 'success');
+                await loadPictures();
+            } catch {
+                toast('Couldn’t unblock that account. Try again?', 'error');
+                button.disabled = false;
+            }
         }
 
         /* ---------- Usernames ---------- */
@@ -1763,7 +1904,7 @@
         const links = [...document.querySelectorAll('.admin-nav a[data-tab]')];
         const panels = Object.fromEntries([...document.querySelectorAll('.admin-panel')].map((p) => [p.dataset.tab, p]));
         const loaders = {
-            drawings: loadDrawings, users: loadUsers, daily: loadDaily, deletions: loadDeletions,
+            drawings: loadDrawings, pictures: loadPictures, users: loadUsers, daily: loadDaily, deletions: loadDeletions,
             announce: loadAnnounce, events: loadEvents, email: loadEmail, requests: loadRequests,
             payments: loadPayments, weekly: loadWeekly, shop: loadShop,
             analytics: loadAnalytics, stats: loadStats, health: loadHealth, log: loadLog,

@@ -11,13 +11,16 @@ import { monthOf } from './bank.js';
 import { isHouse, houseWinnings } from './house.js';
 import { dailyStats } from './daily.js';
 import { earnedOf } from '../scripts/rewards/shop.js';
+import { cleanAvatarId } from '../scripts/core/avatars.js';
+import { pictureStatus } from './avatars.js';
 
 // Profile pages (pages/profile.html), served from api/leaderboard.js as ?action=profile so they don't
 // take up another Vercel function.
 //   GET ?u=<username>: anyone can see a profile. The stats come from the game data the site already
 //     keeps; only the bio is written by the user. Never returns an email. Trusty's own account (utils/house.js)
 //     also gets `house: { total, games }`, what he's won from everyone at the casino. Your own profile also says
-//     whether you can change your username yet (`rename`, see utils/rename.js).
+//     whether you can change your username yet (`rename`, see utils/rename.js). `avatar` is their profile picture's
+//     id (utils/avatars.js), and your own profile says whether you can put one up (`picture`).
 //   POST { bio }: saves the logged-in user's own bio (in the `profiles` collection of the game db).
 
 const BIO_MAX = 300; // pages/profile.html allows the same
@@ -54,7 +57,7 @@ async function getProfile(req, res) {
     const snakeCol = db.collection('snake_scores');
     const best = { sort: { score: -1, timestamp: 1 } };
     const [clickDoc, flappyDoc, drawDoc, trustisDoc, snakeDoc, trustleDoc, profileDoc, daily] = await Promise.all([
-        clicksCol.findOne({ userId }, { projection: { clicks: 1, tvSeconds: 1, 'bank.stats': 1, daily: 1, 'shop.owned': 1 } }),
+        clicksCol.findOne({ userId }, { projection: { clicks: 1, tvSeconds: 1, 'bank.stats': 1, daily: 1, 'shop.owned': 1, avatar: 1, avatarBan: 1 } }),
         flappyCol.findOne({ userId }, { ...best, projection: { score: 1, timestamp: 1 } }),
         drawCol.findOne({ userId, grader: GRADER_VERSION }, { ...best, projection: { score: 1, timestamp: 1, drawing: 1 } }),
         trustisCol.findOne({ userId }, { ...best, projection: { score: 1, lines: 1, level: 1, timestamp: 1 } }),
@@ -106,10 +109,14 @@ async function getProfile(req, res) {
 
     const me = authenticateUser(req);
     const isMe = Boolean(me && String(me.userId) === userId);
+    const memberSince = account.createdAt || account._id.getTimestamp();
     return res.status(200).json({
         username: account.username,
-        memberSince: account.createdAt || account._id.getTimestamp(),
+        memberSince,
         isMe,
+        // Their profile picture's id (utils/avatars.js), and on your own profile whether you can put one up.
+        avatar: cleanAvatarId(clickDoc && clickDoc.avatar),
+        picture: isMe ? await pictureStatus(db, userId, memberSince, clickDoc) : null,
         // Trusty's account can't change its username; `next` is when everyone else can again (null: now).
         rename: isMe ? { house: isHouse(account.username), next: nextRename(account) } : null,
         bio: profileDoc && typeof profileDoc.bio === 'string' ? profileDoc.bio : '',

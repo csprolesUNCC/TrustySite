@@ -395,3 +395,12 @@ button.an-tile[aria-pressed="true"] { box-shadow: inset 0 -5px 0 var(--blue); }
 .an-row-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .an-row-n { flex: none; font-variant-numeric: tabular-nums; font-weight: 700; }
 .an-empty { margin: 4px 0 0; }
+
+/* Profile pictures (utils/avatars.js): the drawing cards' layout, with the photo filling its square */
+.admin-picture .admin-drawing-art { cursor: default; }
+.admin-picture .admin-drawing-art img { object-fit: cover; }
+.admin-subtitle { margin: 24px 0 8px; font-size: 1.1rem; }
+.admin-blocked { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.admin-blocked li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border: 1.5px dashed var(--rule); border-radius: 8px; background: var(--card); }
+.admin-blocked .btn { margin-left: auto; }
+.admin-picture .admin-drawing-actions .btn { flex-basis: 100%; white-space: normal; }

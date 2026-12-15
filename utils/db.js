@@ -17,6 +17,8 @@ const INDEXES = {
     snake_scores: [{ userId: 1 }, { score: -1, timestamp: 1 }],
     trustle: [{ userId: 1 }],
     profiles: [{ userId: 1 }],
+    // Profile pictures (utils/avatars.js): each player's, and the admin panel's list, most reported first.
+    avatars: [{ userId: 1 }, { reports: -1, at: -1 }],
     // The Daily Games board (utils/daily.js): one result per player per game per day.
     daily_scores: [[{ userId: 1, game: 1, day: 1 }, { unique: true }], { day: 1, rank: 1, savedAt: 1 }, { savedAt: -1 }],
     updates: [{ savedAt: -1 }],

@@ -1,9 +1,55 @@
 /* Profile pages (pages/profile.html) */
 
+/* The top: their profile picture (utils/avatars.js) beside the name */
+.profile-head { display: flex; align-items: flex-start; gap: clamp(18px, 4vw, 40px); }
+.profile-head-text { flex: 1 1 auto; min-width: 0; }
+.profile-photo { display: flex; flex: none; flex-direction: column; align-items: center; gap: 10px; width: clamp(112px, 22vw, 176px); }
+.profile-photo-frame { width: 100%; padding: 8px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--card); box-shadow: 3px 3px 0 var(--ink); transform: rotate(-2deg); }
+.profile-avatar { --av-size: 100%; display: block; aspect-ratio: 1; height: auto; border-width: 2px; }
+.profile-photo-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.profile-photo-note { margin: 0; color: var(--pencil); font-size: .88rem; font-weight: 600; text-align: center; }
+.profile-photo-note:empty { display: none; }
+@media (max-width: 560px) {
+  .profile-head { flex-direction: column; align-items: center; text-align: center; }
+  .profile-head .profile-rename { justify-content: center; }
+  .profile-photo { width: 148px; }
+}
+
+/* Putting up a picture: the photo under a circle that shows what everyone will see */
+.profile-crop-dialog .modal-body { display: flex; flex-direction: column; gap: 12px; }
+.profile-crop {
+  position: relative;
+  width: min(288px, 100%);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+  cursor: grab;
+  touch-action: none;
+}
+.profile-crop:active { cursor: grabbing; }
+.profile-crop:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.profile-crop canvas { display: block; width: 100%; height: 100%; }
+/* Everything outside the circle is dimmed: boards and the header show it round. */
+.profile-crop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 999px rgb(27 27 31 / .55), inset 0 0 0 2px #fff;
+  pointer-events: none;
+}
+.profile-crop-hint { margin: 0; text-align: center; }
+.profile-crop-zoom { margin: 0; }
+.profile-crop-zoom input { width: 100%; }
+.profile-crop-rules { margin: 0; color: var(--pencil); font-size: .92rem; }
+
 /* Usernames have no spaces to wrap at, so a long one breaks anywhere rather than running off a phone screen. */
 .profile-name { overflow-wrap: anywhere; }
 /* A top-three clicker's gold, silver or bronze $ after their name */
-.profile-name .board-icon { height: .95em; margin-left: .25em; vertical-align: -.1em; }
+.profile-name .board-icon { display: inline-block; height: .95em; margin-left: .25em; vertical-align: -.1em; }
 
 /* Your own profile: changing your username, under the name */
 .profile-rename { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 16px; }

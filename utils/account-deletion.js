@@ -39,6 +39,7 @@ export const ARCHIVED = [
     'snake_scores',
     'trustle',
     'profiles',
+    'avatars', // profile pictures (utils/avatars.js)
     'daily_scores',
     'weekly_scores',
     'feature_requests',

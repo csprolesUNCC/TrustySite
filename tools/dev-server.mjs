@@ -44,6 +44,7 @@ import { REQUEST, STATUSES, cleanRequest, cleanPayout, canTag } from '../scripts
 import { DELETION, restoreUntil, daysLeft, cleanReason, waitingFor } from '../scripts/core/account-deletion.js';
 import { randomBytes } from 'node:crypto';
 import { RANGES, DIMENSION_KEYS, KEEP_DAYS, cleanQuery, bucketsFor, bounceRate } from '../scripts/core/analytics.js';
+import { mockAvatars } from './mock-avatars.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The headers vercel.json sends with every file.
@@ -221,6 +222,7 @@ function shopApi(req, url, body) {
     for (const name of names) {
       const style = { ...(SAMPLE_STYLES[name] || nameStyleOf(bank.account(`mock-${name}`).shop)) };
       if (MOCK_FOUNDERS.has(name)) style.founder = true;
+      if (avatars.avatarOf(name)) style.avatar = avatars.avatarOf(name);
       if (Object.keys(style).length) styles[name] = style;
     }
     return [200, { styles }];
@@ -529,6 +531,9 @@ function logAdmin(action, label, detail = '') {
   adminLog.push({ by: 'carson', action, label, detail, at: new Date().toISOString() });
 }
 
+// Profile pictures (utils/avatars.js), in memory (tools/mock-avatars.mjs).
+const avatars = mockAvatars({ logAdmin });
+
 // The admin panel's Account deletions (utils/account-deletion.js), forgotten on restart. It starts with a request
 // from luke waiting for your OK and an account deleted a few days ago; mockuser=luke plays the other admin.
 // Deleting only takes the name off the Usernames list here.
@@ -700,7 +705,7 @@ async function api(req, url, body) {
     if (action === 'golden') return goldenApi(req, body);
     if (req.method !== 'POST') {
       const shop = shopOf(account);
-      return [200, { clicks: account.clicks, clicker: { day: dayOf(), n: pressesToday(account.clicker, dayOf()) }, daily: dailyStatus(account.daily, dayOf()), shop: { theme: themeCookie(req) || equippedOf(shop).theme, style: nameStyleOf(shop), founder: MOCK_FOUNDERS.has(mockUser(req)) } }];
+      return [200, { clicks: account.clicks, clicker: { day: dayOf(), n: pressesToday(account.clicker, dayOf()) }, daily: dailyStatus(account.daily, dayOf()), shop: { theme: themeCookie(req) || equippedOf(shop).theme, style: nameStyleOf(shop), founder: MOCK_FOUNDERS.has(mockUser(req)), avatar: avatars.avatarOf(mockUser(req)) } }];
     }
     if (action === 'tv' || action === 'radio') {
       // Trusty TV's and Trusty Radio's rewards, sharing one daily cap, as api/clicks.js pays them.
@@ -808,6 +813,7 @@ async function api(req, url, body) {
       return [200, game];
     }
     if (action === 'view') return [200, {}]; // a page view for the web analytics, forgotten here
+    if (action === 'avatar') return avatars.api(req, url, body, me ? mockUser(req) : null);
     if (action === 'roulette') {
       if (!me) return [401, { error: 'Authentication required' }];
       const move = req.method === 'POST' ? rouletteMove(body) : null;
@@ -851,6 +857,7 @@ async function api(req, url, body) {
       const u = url.searchParams.get('u') || 'carson';
       return [200, {
         username: u, memberSince: '2025-11-20T00:00:00Z', isMe: me && u === 'carson', rename: me && u === 'carson' ? { next: null } : null,
+        avatar: avatars.avatarOf(u), picture: me && u === 'carson' ? avatars.status(u) : null,
         bio: 'Professional Trusty enjoyer.', clicks: isHouse(u) ? null : { total: 12345, rank: 3, streak: 4 }, flappy: { score: 42, rank: 2 }, draw: null,
         trustis: { score: 90000, rank: 1, lines: 120, level: 13 }, snake: { score: 40, rank: 4 },
         trustle: { played: 20, won: 18, streak: 4, best: 9, dist: [0, 2, 5, 6, 4, 1] }, tv: { trusty: 3600, snn: 600 },
@@ -874,6 +881,9 @@ async function api(req, url, body) {
         return [200, { total: users.length, users }];
       }
       if (view === 'deletions') return [200, adminDeletions(mockUser(req))];
+      if (view === 'avatars') return [200, avatars.list()];
+      if (view === 'avatar') return avatars.adminPicture(url);
+      if (req.method === 'POST' && body?.kind === 'avatar') return avatars.moderate(body, mockUser(req));
       if (req.method === 'POST' && body?.kind === 'account') return adminAccount(body, mockUser(req));
       // The Email tab (utils/admin-email.js): nothing is really sent, it's just written down here.
       if (view === 'email') return [200, { recipients: NAMES.length, unsubscribed: 1, recent: adminEmails.slice(-10).reverse() }];
@@ -925,7 +935,13 @@ export function startServer(port = 8787) {
       req.on('end', async () => {
         let parsed = null;
         try { parsed = raw ? JSON.parse(raw) : null; } catch { /* not JSON */ }
-        const [status, body] = await api(req, url, parsed);
+        const [status, body, headers] = await api(req, url, parsed);
+        // A picture (profile pictures, tools/mock-avatars.mjs) goes out as it is, with its own headers.
+        if (Buffer.isBuffer(body)) {
+          res.writeHead(status, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers });
+          res.end(body);
+          return;
+        }
         res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         res.end(JSON.stringify(body));
       });

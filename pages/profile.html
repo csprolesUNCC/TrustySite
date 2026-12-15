@@ -46,7 +46,19 @@
         </div>
 
         <div id="state-profile" hidden>
-            <header class="page-head container">
+            <header class="page-head container profile-head">
+                <!-- Their profile picture (utils/avatars.js). Your own has the buttons to change it; someone else's, Report. -->
+                <div class="profile-photo">
+                    <div class="profile-photo-frame" id="photo"></div>
+                    <div class="profile-photo-actions" id="photo-actions" hidden>
+                        <button class="btn btn-outline btn-sm" type="button" id="photo-pick">Add a picture</button>
+                        <button class="btn btn-ghost btn-sm" type="button" id="photo-remove" hidden>Remove</button>
+                        <input type="file" id="photo-file" accept="image/*" hidden>
+                    </div>
+                    <button class="btn btn-ghost btn-sm" type="button" id="photo-report" hidden>Report picture</button>
+                    <p class="profile-photo-note" id="photo-note"></p>
+                </div>
+                <div class="profile-head-text">
                 <p class="eyebrow">Trusty fan profile</p>
                 <h1 class="profile-name" id="profile-name"></h1>
                 <p class="lead" id="profile-since"></p>
@@ -58,6 +70,7 @@
                 <!-- Someone else's profile, logged in: HayPay, sending them clicks (utils/transfer.js) -->
                 <div class="profile-rename" id="send" hidden>
                     <button class="btn btn-sm" type="button" id="send-open">Send clicks</button>
+                </div>
                 </div>
             </header>
 
@@ -144,6 +157,32 @@
             </section>
         </div>
 
+        <!-- Putting up a profile picture (utils/avatars.js): move and zoom the photo in the circle, then save. The rules
+             are AVATAR in scripts/core/avatars.js. -->
+        <dialog class="modal profile-crop-dialog" id="crop-dialog" aria-labelledby="crop-title">
+            <div class="modal-head">
+                <h2 id="crop-title">Your profile picture</h2>
+                <button class="btn btn-ghost btn-icon" type="button" id="crop-close" aria-label="Close">✕</button>
+            </div>
+            <form class="modal-body" id="crop-form">
+                <div class="profile-crop" id="crop-stage" tabindex="0" role="group" aria-label="Your picture. Drag it, or use the arrow keys, to move it in the circle" aria-describedby="crop-hint">
+                    <canvas id="crop-canvas" width="576" height="576"></canvas>
+                </div>
+                <p class="hint profile-crop-hint" id="crop-hint">Drag to move it, and zoom in with the slider (or pinch, or + and −).</p>
+                <div class="field profile-crop-zoom">
+                    <label for="crop-zoom">Zoom</label>
+                    <input type="range" id="crop-zoom" min="1" max="4" step="0.01" value="1">
+                </div>
+                <p class="profile-crop-rules">Everyone on the site sees it next to your name, so keep it friendly. Players can report pictures, and the admins take down anything that doesn’t belong. Only the picture is kept: nothing else in the file (like where a photo was taken) ever leaves your device.</p>
+                <p class="form-status" id="crop-status" role="status"></p>
+                <div class="btn-row">
+                    <button class="btn" type="submit" id="crop-save">Save picture</button>
+                    <button class="btn btn-outline" type="button" id="crop-other">Pick another</button>
+                    <button class="btn btn-ghost" type="button" id="crop-cancel">Cancel</button>
+                </div>
+            </form>
+        </dialog>
+
         <!-- Changing your username (utils/rename.js). The limits are RENAME_DAYS and USERNAME_MAX in scripts/core/username.js. -->
         <dialog class="modal profile-rename-dialog" id="rename-dialog" aria-labelledby="rename-title">
             <div class="modal-head">
@@ -202,7 +241,8 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { h, fmt, toast, session, sessionReady, sessionExpired, sessionRenamed, onSession, loginHref, profileHref, styleName, applyTheme, namePreview, setOwnStyle, announceBalance } from '/scripts/core/site.js';
+        import { h, fmt, toast, session, sessionReady, sessionExpired, sessionRenamed, onSession, loginHref, profileHref, styleName, applyTheme, namePreview, setOwnStyle, announceBalance, avatarFor, setOwnAvatar } from '/scripts/core/site.js';
+        import { AVATAR } from '/scripts/core/avatars.js';
         import { TRANSFER, amountProblem } from '/scripts/rewards/transfer.js';
         import { DEFAULTS as SHOP_DEFAULTS, GOALS as SHOP_GOALS, itemsOf, itemById, isEarned, nameStyleOf } from '/scripts/rewards/shop.js';
         import { safeDrawing, openDrawing, rankBadge, clickIcon } from '/scripts/games/leaderboard.js';
@@ -420,6 +460,7 @@
             $('profile-name').replaceChildren(...[styleName(h('span', null, profile.username), profile.username), clickIcon(clickPlace)].filter(Boolean));
             const since = new Date(profile.memberSince);
             $('profile-since').textContent = Number.isNaN(since.getTime()) ? '' : `Trusty fan since ${joinedFormat.format(since)}.`;
+            renderPhoto();
             renderRename();
             renderBio();
             renderTv();
@@ -430,6 +471,284 @@
             $('card-btn').hidden = Boolean(profile.house);
             show('profile');
         }
+
+        /* ---------- Profile picture (utils/avatars.js, rules in scripts/core/avatars.js) ---------- */
+
+        const AVATAR_API = '/api/leaderboard?action=avatar';
+        const mineToEdit = () => Boolean(profile && profile.isMe && session.loggedIn);
+        // Pictures reported from this page, so the button says so.
+        const reportedPhotos = new Set();
+
+        function renderPhoto() {
+            $('photo').replaceChildren(avatarFor(profile.username, { size: 'big', className: 'profile-avatar', eager: true, id: profile.avatar ?? null }));
+            const mine = mineToEdit();
+            const picture = profile.picture || {};
+            const waitUntil = picture.uploadableAt ? new Date(picture.uploadableAt) : null;
+            $('photo-actions').hidden = !mine || picture.blocked;
+            $('photo-pick').textContent = profile.avatar ? 'Change picture' : 'Add a picture';
+            $('photo-pick').disabled = mine && picture.canUpload === false;
+            $('photo-remove').hidden = !profile.avatar;
+            $('photo-note').textContent = !mine ? ''
+                : picture.blocked ? 'An admin has stopped this account from putting up profile pictures.'
+                    : picture.canUpload === false && waitUntil && !Number.isNaN(waitUntil.getTime())
+                        ? `You can put up a profile picture on ${joinedFormat.format(waitUntil)}: accounts have to be ${AVATAR.minAgeDays} days old.`
+                        : picture.hidden && !profile.avatar ? 'Your last picture was taken down after players reported it. An admin will take a look.' : '';
+            const report = $('photo-report');
+            report.hidden = mine || !profile.avatar || !session.loggedIn || profile.username === session.username;
+            report.disabled = reportedPhotos.has(profile.avatar);
+            report.textContent = reportedPhotos.has(profile.avatar) ? 'Reported' : 'Report picture';
+        }
+
+        function photoSaved(id) {
+            profile.avatar = id;
+            setOwnAvatar(id);
+            renderPhoto();
+        }
+
+        async function postAvatar(body) {
+            const res = await fetch(AVATAR_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            const data = await res.json().catch(() => ({}));
+            if (res.status === 401) sessionExpired();
+            return { res, data };
+        }
+
+        $('photo-remove').addEventListener('click', async () => {
+            if (!confirm('Take down your profile picture? Everyone goes back to seeing the default one.')) return;
+            const button = $('photo-remove');
+            button.disabled = true;
+            try {
+                const { res, data } = await postAvatar({ do: 'remove' });
+                if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+                photoSaved(null);
+                toast('Picture taken down.', 'success');
+                $('photo-pick').focus();
+            } catch {
+                toast('Couldn’t take it down. Try again?', 'error');
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        $('photo-report').addEventListener('click', async () => {
+            const id = profile.avatar;
+            if (!id || reportedPhotos.has(id)) return;
+            if (!confirm(`Report ${profile.username}’s profile picture to the admins? Only report pictures that don’t belong on the site.`)) return;
+            const button = $('photo-report');
+            button.disabled = true;
+            try {
+                const { res, data } = await postAvatar({ do: 'report', id });
+                if (res.status === 401) throw new Error('Log in again to report pictures.');
+                if (!res.ok) throw new Error(data.error || 'Couldn’t send your report. Try again?');
+                reportedPhotos.add(id);
+                toast(res.status === 201 ? 'Thanks! The admins will take a look.' : 'You already reported this picture.', 'success');
+            } catch (error) {
+                toast(error.message, 'error');
+            }
+            renderPhoto();
+        });
+
+        // The crop: the photo drawn in a square canvas, under a circle that shows what everyone will see. `view` is
+        // the middle of the square in the photo's own pixels and how far it's zoomed in (1: its short side fits).
+        const cropDialog = $('crop-dialog');
+        const cropCanvas = $('crop-canvas');
+        const cropZoom = $('crop-zoom');
+        let photo = null; // the picked photo, decoded (an ImageBitmap or an <img>)
+        let view = { x: 0, y: 0, zoom: 1 };
+        const sizeOf = (img) => ({ w: img.naturalWidth || img.width, h: img.naturalHeight || img.height });
+        const span = () => { const { w, h: ht } = sizeOf(photo); return Math.min(w, ht) / view.zoom; };
+
+        function clampView() {
+            const { w, h: ht } = sizeOf(photo);
+            view.zoom = Math.min(4, Math.max(1, view.zoom));
+            const half = span() / 2;
+            view.x = Math.min(w - half, Math.max(half, view.x));
+            view.y = Math.min(ht - half, Math.max(half, view.y));
+        }
+
+        // Draws the square into `canvas` at its own size, on white (a see-through photo gets a white background).
+        function drawCrop(canvas) {
+            const ctx = canvas.getContext('2d');
+            const s = span();
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(photo, view.x - s / 2, view.y - s / 2, s, s, 0, 0, canvas.width, canvas.height);
+        }
+
+        function redraw() {
+            clampView();
+            cropZoom.value = String(view.zoom);
+            drawCrop(cropCanvas);
+        }
+
+        // Decodes the picked file. createImageBitmap turns a phone photo the right way up (its EXIF orientation);
+        // an <img> does too in today's browsers, and is the fallback.
+        async function decode(file) {
+            if (window.createImageBitmap) {
+                try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { /* try an <img> */ }
+            }
+            const url = URL.createObjectURL(file);
+            try {
+                const img = new Image();
+                img.src = url;
+                await img.decode();
+                return img;
+            } finally {
+                setTimeout(() => URL.revokeObjectURL(url), 0);
+            }
+        }
+
+        $('photo-pick').addEventListener('click', () => { $('photo-file').value = ''; $('photo-file').click(); });
+        $('crop-other').addEventListener('click', () => { $('photo-file').value = ''; $('photo-file').click(); });
+        $('photo-file').addEventListener('change', async () => {
+            const file = $('photo-file').files && $('photo-file').files[0];
+            if (!file) return;
+            if (!/^image\//.test(file.type)) {
+                toast('That isn’t a picture. Pick a photo or an image.', 'error');
+                return;
+            }
+            let decoded;
+            try {
+                decoded = await decode(file);
+            } catch {
+                toast('Couldn’t open that picture. Try a different one?', 'error');
+                return;
+            }
+            const { w, h: ht } = sizeOf(decoded);
+            if (!w || !ht) {
+                toast('Couldn’t open that picture. Try a different one?', 'error');
+                return;
+            }
+            if (photo && photo.close) photo.close();
+            photo = decoded;
+            view = { x: w / 2, y: ht / 2, zoom: 1 };
+            $('crop-status').textContent = '';
+            redraw();
+            if (!cropDialog.open) cropDialog.showModal();
+            $('crop-stage').focus();
+        });
+
+        function closeCrop() {
+            cropDialog.close();
+        }
+        cropDialog.addEventListener('close', () => {
+            if (photo && photo.close) photo.close();
+            photo = null;
+            $('photo-pick').focus();
+        });
+        $('crop-close').addEventListener('click', closeCrop);
+        $('crop-cancel').addEventListener('click', closeCrop);
+        cropDialog.addEventListener('click', (e) => { if (e.target === cropDialog) closeCrop(); });
+
+        cropZoom.addEventListener('input', () => {
+            view.zoom = Number(cropZoom.value) || 1;
+            redraw();
+        });
+
+        // Dragging with a mouse or a finger moves the photo; two fingers pinch to zoom.
+        const pointers = new Map();
+        let pinch = null;
+        const stage = $('crop-stage');
+        stage.addEventListener('pointerdown', (e) => {
+            if (!photo) return;
+            stage.setPointerCapture(e.pointerId);
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (pointers.size === 2) {
+                const [a, b] = [...pointers.values()];
+                pinch = { distance: Math.hypot(a.x - b.x, a.y - b.y), zoom: view.zoom };
+            }
+        });
+        stage.addEventListener('pointermove', (e) => {
+            const was = pointers.get(e.pointerId);
+            if (!was || !photo) return;
+            const now = { x: e.clientX, y: e.clientY };
+            pointers.set(e.pointerId, now);
+            if (pointers.size === 2 && pinch) {
+                const [a, b] = [...pointers.values()];
+                view.zoom = pinch.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / (pinch.distance || 1));
+            } else if (pointers.size === 1) {
+                const perPixel = span() / stage.getBoundingClientRect().width;
+                view.x -= (now.x - was.x) * perPixel;
+                view.y -= (now.y - was.y) * perPixel;
+            }
+            redraw();
+        });
+        const lift = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; };
+        stage.addEventListener('pointerup', lift);
+        stage.addEventListener('pointercancel', lift);
+        stage.addEventListener('wheel', (e) => {
+            if (!photo) return;
+            e.preventDefault();
+            view.zoom *= Math.exp(-e.deltaY / 500);
+            redraw();
+        }, { passive: false });
+        stage.addEventListener('keydown', (e) => {
+            if (!photo) return;
+            const step = span() / 20;
+            const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+            if (moves[e.key]) {
+                view.x += moves[e.key][0];
+                view.y += moves[e.key][1];
+            } else if (e.key === '+' || e.key === '=') {
+                view.zoom *= 1.1;
+            } else if (e.key === '-' || e.key === '_') {
+                view.zoom /= 1.1;
+            } else {
+                return;
+            }
+            e.preventDefault();
+            redraw();
+        });
+
+        // The square as a JPEG of AVATAR.size, at the best quality that fits under AVATAR.maxBytes.
+        function cropped() {
+            const canvas = document.createElement('canvas');
+            canvas.width = AVATAR.size;
+            canvas.height = AVATAR.size;
+            drawCrop(canvas);
+            for (const quality of [0.9, 0.8, 0.65, 0.5]) {
+                const url = canvas.toDataURL('image/jpeg', quality);
+                if (url.startsWith('data:image/jpeg') && (url.length - url.indexOf(',') - 1) * 0.75 <= AVATAR.maxBytes) return url;
+            }
+            return null;
+        }
+
+        $('crop-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!photo) return;
+            const status = $('crop-status');
+            const image = cropped();
+            if (!image) {
+                status.dataset.tone = 'error';
+                status.textContent = 'This browser couldn’t make a JPEG of that. Try a different browser?';
+                return;
+            }
+            const save = $('crop-save');
+            save.disabled = true;
+            status.dataset.tone = 'info';
+            status.textContent = 'Saving…';
+            try {
+                const { res, data } = await postAvatar({ do: 'upload', image });
+                if (res.status === 401) {
+                    status.dataset.tone = 'error';
+                    status.replaceChildren('Your login expired. ', h('a', { href: loginHref() }, 'Log in again'), ' to put up a picture.');
+                    return;
+                }
+                if (!res.ok || typeof data.avatar !== 'string') {
+                    status.dataset.tone = 'error';
+                    status.textContent = data.error || 'Couldn’t save it. Try again?';
+                    return;
+                }
+                photoSaved(data.avatar);
+                closeCrop();
+                toast('Looking good! Your picture is up.', 'success');
+            } catch {
+                status.dataset.tone = 'error';
+                status.textContent = 'Couldn’t reach the server. Check your connection and try again.';
+            } finally {
+                save.disabled = false;
+            }
+        });
 
         /* ---------- Trophy shelf: the Item Shop's earned items (scripts/rewards/shop.js) ---------- */
 
@@ -942,6 +1261,7 @@
         // Logging out elsewhere on the page hides the edit and rename buttons.
         onSession(() => {
             if (!profile) return;
+            renderPhoto();
             renderRename();
             renderLook();
             loadWallet();
