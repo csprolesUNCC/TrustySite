@@ -84,16 +84,18 @@ test('bets: spots on the layout, in tens, 10 to 500 a spin together', () => {
 });
 
 test('settling a spin: each spot on its own, all of it as one payout', () => {
-  const bets = { n17: 10, red: 20, odd: 10, dozen2: 10, col2: 10, black: 10 };
+  // 17 is black on a real wheel (REDS).
+  const bets = { n17: 10, black: 20, odd: 10, dozen2: 10, col2: 10, red: 10 };
   const on17 = settle(bets, 17);
   assert.equal(on17.payout, 360 + 40 + 20 + 30 + 30);
-  assert.deepEqual(on17.results.find((r) => r.spot === 'black'), { spot: 'black', amount: 10, won: false, payout: 0 });
+  assert.deepEqual(on17.results.find((r) => r.spot === 'red'), { spot: 'red', amount: 10, won: false, payout: 0 });
   assert.equal(settle(bets, 0).payout, 0);
-  assert.equal(settle(bets, 2).payout, 30 + 20, 'column 2 and black');
+  assert.equal(settle(bets, 2).payout, 30 + 40, 'column 2 and black');
   assert.equal(spin(() => 0), 0);
   assert.equal(spin(() => 0.999999), 36);
   assert.equal(callOut(0), 'Zero, green!');
-  assert.equal(callOut(17), '17, red, odd, low.');
+  assert.equal(callOut(17), '17, black, odd, low.');
+  assert.equal(callOut(19), '19, red, odd, high.');
   assert.equal(callOut(26), '26, black, even, high.');
 });
 
@@ -130,10 +132,10 @@ function game({ clicks = 1000 } = {}) {
 test('a spin: one bet at the bank, paid what the layout won', async () => {
   const g = game();
   assert.deepEqual(await g.look(), { last: null, history: [], spins: 0, bets: BETS, bank: null });
-  let shown = await g.spin({ n17: 10, red: 20 }, 17);
+  let shown = await g.spin({ n17: 10, black: 20 }, 17);
   assert.deepEqual(shown.bank, { clicks: 1370, net: 370 });
   assert.equal(shown.last.number, 17);
-  assert.equal(shown.last.color, 'red');
+  assert.equal(shown.last.color, 'black');
   assert.equal(shown.last.amount, 30);
   assert.equal(shown.last.payout, 400);
   assert.equal(shown.last.results.length, 2);

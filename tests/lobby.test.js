@@ -37,7 +37,7 @@ test('the lobby only keeps wins that make sense', () => {
   const ok = { name: 'luke', game: 'poker', won: 900, jackpot: false, at: NOW };
   assert.deepEqual(cleanWin(ok), ok);
   for (const bad of [
-    null, 'win', { ...ok, game: 'roulette' }, { ...ok, game: '__proto__' }, { ...ok, name: '' }, { ...ok, name: 'a\u0000b' },
+    null, 'win', { ...ok, game: 'baccarat' }, { ...ok, game: '__proto__' }, { ...ok, name: '' }, { ...ok, name: 'a\u0000b' },
     { ...ok, name: 'x'.repeat(41) }, { ...ok, won: 0 }, { ...ok, won: 1.5 }, { ...ok, won: 1e9 }, { ...ok, jackpot: 'yes' },
     { ...ok, at: -1 }, { ...ok, name: { $ne: null } },
   ]) assert.equal(cleanWin(bad), null, JSON.stringify(bad));
