@@ -409,6 +409,14 @@
                 profile.isMe ? h('a', { class: 'text-link', href: '/pages/games/snake.html' }, 'Play Trusty Snake') : null);
         }
 
+        function runCard() {
+            const s = profile.run;
+            return statCard('Trusty Run best', 'is-run',
+                s ? [value(fmt(s.score)), rankLine(s.rank, '/pages/leaderboard.html#run')]
+                  : emptyLine('Hasn’t taken Trusty for a run yet.'),
+                profile.isMe ? h('a', { class: 'text-link', href: '/pages/games/run.html' }, 'Play Trusty Run') : null);
+        }
+
         function trustleCard() {
             const t = profile.trustle;
             if (!t) {
@@ -468,7 +476,7 @@
             renderTrophies();
             loadLook();
             loadWallet();
-            $('stats').replaceChildren(clicksCard(), flappyCard(), drawCard(), trustisCard(), snakeCard(), trustleCard(), dailyCard());
+            $('stats').replaceChildren(clicksCard(), flappyCard(), drawCard(), trustisCard(), snakeCard(), runCard(), trustleCard(), dailyCard());
             $('card-btn').hidden = Boolean(profile.house);
             show('profile');
         }
@@ -777,6 +785,7 @@
                 t && t.played && `Trustle: ${Math.round((t.won / t.played) * 100)}% won${t.streak > 1 ? `, ${fmt(t.streak)}-day streak` : ''}`,
                 p.trustis && `Trustis best: ${fmt(p.trustis.score)} (#${fmt(p.trustis.rank)})`,
                 p.snake && `Trusty Snake best: ${fmt(p.snake.score)} (#${fmt(p.snake.rank)})`,
+                p.run && `Trusty Run best: ${fmt(p.run.score)} (#${fmt(p.run.rank)})`,
                 p.draw && `Draw Trusty best: ${fmt(p.draw.score)}% (#${fmt(p.draw.rank)})`,
             ];
             return lines.filter(Boolean).slice(0, 4);

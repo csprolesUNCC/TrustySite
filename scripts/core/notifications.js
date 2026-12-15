@@ -28,6 +28,7 @@ export const BOARD_LABELS = Object.freeze({
   draw: 'Draw Trusty',
   trustis: 'Trustis',
   snake: 'Trusty Snake',
+  run: 'Trusty Run',
 });
 
 // The longest message an admin can send as a notification (utils/announce.js and the admin panel).

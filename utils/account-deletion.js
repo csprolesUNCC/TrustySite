@@ -37,6 +37,7 @@ export const ARCHIVED = [
     'draw_scores',
     'trustis_scores',
     'snake_scores',
+    'run_scores', // Trusty Run
     'trustle',
     'profiles',
     'avatars', // profile pictures (utils/avatars.js)

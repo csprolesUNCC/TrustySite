@@ -324,6 +324,23 @@ kbd {
 .segmented button:disabled { opacity: .35; cursor: not-allowed; }
 
 /* =========================================================================
+   Trusty Run
+   ========================================================================= */
+/* A wide page, so on phones the board is short: the overlays drop their kicker and use a smaller score there. */
+.run-stage { --ar: 2; --stage-room: 24px; max-width: 980px; cursor: pointer; }
+.run-stage .overlay-score { font-size: clamp(2rem, 10cqi, 4.5rem); }
+@container (max-width: 560px) {
+  .run-stage .overlay-kicker { display: none; }
+  .run-stage .stage-overlay { gap: 4px; padding: 10px; }
+}
+.run-pad { gap: 14px; }
+.run-pad .pad-btn { width: auto; min-width: 128px; padding: 0 22px; gap: 8px; grid-auto-flow: column; font-size: 1.05rem; }
+/* On touch screens the board leaves room for the Jump and Duck buttons under it. */
+@media (pointer: coarse) {
+  .run-stage { --stage-room: 120px; }
+}
+
+/* =========================================================================
    Trusty Fever
    ========================================================================= */
 .fever-stage { --ar: 1.4533; --stage-room: 24px; }
