@@ -169,7 +169,7 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { h, fmt, toast, session, sessionReady, onSession, sessionExpired, loginHref, announceBalance, styleName } from '/scripts/core/site.js';
+        import { h, fmt, toast, session, sessionReady, onSession, sessionExpired, loginHref, announceBalance, nameLink } from '/scripts/core/site.js';
         import { isForeignKey, isActivationKey } from '/scripts/games/game-kit.js';
         import { cardValue, isNatural, describe, MAX_HANDS, BETS, REVEAL, TABLE_PROTOCOL } from '/scripts/casino/blackjack.js';
         import { roomsOpen, connect, newCode, roomLink, roomFromHash, bankStatus, ROOM_CODE } from '/scripts/games/rooms.js';
@@ -506,7 +506,7 @@
             $('table-label').textContent = net.code;
             if (!table) return;
             $('table-people').replaceChildren(...table.people.map((p) => h('li', null,
-                h('strong', null, styleName(h('span', null, short(p.name)), p.name, { text: short(p.name) }), p.name === table.you ? ' (you)' : ''),
+                h('strong', null, nameLink(p.name, { newTab: true, text: short(p.name) }), p.name === table.you ? ' (you)' : ''),
                 h('span', null, p.busy ? 'betting…' : p.bet ? `bet ${fmt(p.bet)}` : ''))));
         }
 

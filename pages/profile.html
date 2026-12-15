@@ -59,6 +59,7 @@
                     <p class="profile-photo-note" id="photo-note"></p>
                 </div>
                 <div class="profile-head-text">
+                <a class="back-link" href="/pages/players.html">All players</a>
                 <p class="eyebrow">Trusty fan profile</p>
                 <h1 class="profile-name" id="profile-name"></h1>
                 <p class="lead" id="profile-since"></p>
@@ -1299,7 +1300,10 @@
                         eyebrow: 'Profile not found',
                         title: 'No one here by that name.',
                         text: `Trusty checked every page of the notebook and couldn’t find “${name}”.`,
-                        actions: [h('a', { class: 'btn btn-lg', href: '/pages/leaderboard.html' }, 'See the leaderboards')],
+                        actions: [
+                            h('a', { class: 'btn btn-lg', href: `/pages/players.html?q=${encodeURIComponent(name.slice(0, 3))}` }, 'Find a player'),
+                            h('a', { class: 'btn btn-lg btn-outline', href: '/pages/leaderboard.html' }, 'See the leaderboards'),
+                        ],
                     });
                     return;
                 }

@@ -190,7 +190,7 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { h, fmt, toast, session, sessionReady, onSession, sessionExpired, loginHref, announceBalance, styleName } from '/scripts/core/site.js';
+        import { h, fmt, toast, session, sessionReady, onSession, sessionExpired, loginHref, announceBalance, nameLink } from '/scripts/core/site.js';
         import { isForeignKey, isActivationKey } from '/scripts/games/game-kit.js';
         import { SEATS, POKER_PROTOCOL, evaluate, describeScore } from '/scripts/casino/poker.js';
         import { roomsOpen, connect, newCode, roomLink, roomFromHash, bankStatus, ROOM_CODE } from '/scripts/games/rooms.js';
@@ -519,7 +519,7 @@
             const msg = net.msg;
             if (!msg) return;
             $('table-people').replaceChildren(...msg.people.map((p) => h('li', null,
-                h('strong', null, styleName(h('span', null, short(p.name)), p.name, { text: short(p.name) }), p.name === msg.you ? ' (you)' : ''),
+                h('strong', null, nameLink(p.name, { newTab: true, text: short(p.name) }), p.name === msg.you ? ' (you)' : ''),
                 h('span', null, p.busy ? 'buying in…' : p.waiting ? 'sitting down next hand' : p.seat >= 0 ? `${fmt(msg.table.seats[p.seat].stack)} chips` : 'watching'))));
         }
 

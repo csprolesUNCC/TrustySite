@@ -290,6 +290,24 @@ export function styleName(el, name, { text } = {}) {
   return el;
 }
 
+/**
+ * A player's name, styled, as a link to their profile. Use it wherever a username is shown and isn't already inside
+ * a link. `newTab` for names at a game table or in a room, so looking someone up doesn't leave the game; `text`
+ * as for styleName().
+ * @param {string} name
+ * @param {{ newTab?: boolean, text?: string, className?: string }} [options]
+ */
+export function nameLink(name, { newTab = false, text, className } = {}) {
+  const link = h('a', {
+    class: className || null,
+    href: profileHref(name),
+    title: newTab ? `${name}’s profile (opens in a new tab)` : `${name}’s profile`,
+    target: newTab ? '_blank' : null,
+    rel: newTab ? 'noopener' : null,
+  }, typeof text === 'string' ? text : name);
+  return styleName(link, name, { text });
+}
+
 /* ---------- Profile pictures (scripts/core/avatars.js, utils/avatars.js) ---------- */
 
 // Shows a picture in `el`: the player's photo, or the default (Trusty's face in the colors their name picks) for
@@ -398,7 +416,10 @@ const NAV = [
     { href: '/pages/tv.html', label: 'Trusty TV' },
     { href: '/pages/radio.html', label: 'Trusty Radio' },
   ] },
-  { href: '/pages/leaderboard.html', label: 'Leaderboards' },
+  { href: '/pages/leaderboard.html', label: 'Leaderboards', items: [
+    { href: '/pages/players.html', label: 'Players' },
+    { href: '/pages/leaderboard.html#weekly', label: 'This Week’s Prizes' },
+  ] },
   { href: '/pages/about.html', label: 'About' },
 ];
 
@@ -1048,7 +1069,7 @@ class TrustyFooter extends HTMLElement {
             h('span', { class: 'brand-name' }, 'Trusty ', h('small', null, 'da'), ' Horse')),
           h('p', null, 'Comics, games, and a state of the art AI horse. Drawn in the margins since 8th grade math.')),
         col('Explore', [['Comics', '/pages/comics.html'], ['Games', '/pages/games.html'], ['Daily Games', '/pages/daily.html'], ['The Casino', '/pages/casino.html'], ['Trusty Media', '/pages/media.html'], ['Trusty Tools', '/pages/tools.html']]),
-        col('More', [['Leaderboards', '/pages/leaderboard.html'], ['Item Shop', SHOP_PAGE], ['About Trusty', '/pages/about.html'], ['Credits', '/pages/credits.html']])),
+        col('More', [['Leaderboards', '/pages/leaderboard.html'], ['Players', '/pages/players.html'], ['Item Shop', SHOP_PAGE], ['About Trusty', '/pages/about.html'], ['Credits', '/pages/credits.html']])),
       h('div', { class: 'container footer-bottom' },
         h('p', null, `© ${new Date().getFullYear()} Trusty Comics`, here),
         h('img', { class: 'footer-trusty ink', src: '/images/trusty/trusty-v2-176.webp', alt: '', width: 88, height: 67, loading: 'lazy' }))));

@@ -1,0 +1,55 @@
+/* The Players page (pages/players.html): a search, the newest accounts and everyone, as small index cards with
+   each player's picture. */
+
+.players-find { max-width: 760px; }
+.players-search .field { margin-bottom: 0; }
+.players-search input { font-size: 1.1rem; }
+.player-results { margin-top: 18px; }
+
+.player-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Held open while the cards load, so the page doesn't jump (about one row). */
+#newest:empty, #everyone:empty { min-height: 168px; }
+
+.player-card {
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px 10px 14px;
+  text-align: center;
+}
+.player-avatar { --av-size: 64px; }
+.player-card:nth-child(4n + 1) .player-avatar { rotate: -3deg; }
+.player-card:nth-child(4n + 3) .player-avatar { rotate: 2deg; }
+
+.player-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player-name a { color: inherit; text-decoration: none; }
+/* The whole card is the link. */
+.player-name a::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.player-name a:focus-visible { outline: none; }
+.player-card:has(.player-name a:focus-visible) { outline: 3px solid var(--blue); outline-offset: 4px; }
+.player-you { font-weight: 400; color: var(--pencil); }
+.player-card[data-you] { background: var(--note-yellow); }
+
+.player-meta { font-size: .85rem; color: var(--pencil); }
+.player-card .rank-badge { font-size: .78rem; }
+
+.players-more { justify-content: center; margin-top: 22px; }
+
+@media (max-width: 420px) {
+  .player-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .player-avatar { --av-size: 56px; }
+}

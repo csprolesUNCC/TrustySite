@@ -232,7 +232,7 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { fmt, h, toast, session, loginHref, announceBalance, styleName } from '/scripts/core/site.js';
+        import { fmt, h, toast, session, loginHref, announceBalance, nameLink } from '/scripts/core/site.js';
         import {
             setupCanvas, offscreen, drawGraphPaper, sound, bindMuteButton, bindFocusMode,
             isForeignKey, isActivationKey, fontsReady, bringIntoView,
@@ -455,8 +455,9 @@
             },
             h('span', { class: 'fever-swatch', style: { background: p.color } }),
             h('span', { class: 'fever-who' },
-                // Online, people's names are their usernames, so they look the way they picked in the Item Shop.
-                m.online && p.human ? styleName(h('strong', null, p.name), p.name) : h('strong', null, p.name),
+                // Online, people's names are their usernames, so they look the way they picked in the Item Shop and link to
+                // their profiles (in a new tab, so the game goes on).
+                m.online && p.human ? h('strong', null, nameLink(p.name, { newTab: true })) : h('strong', null, p.name),
                 h('small', null, whoLabel(p, m))),
             h('span', { class: 'fever-pts' }, fmt(p.score)))));
         }

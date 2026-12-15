@@ -45,6 +45,7 @@ import { DELETION, restoreUntil, daysLeft, cleanReason, waitingFor } from '../sc
 import { randomBytes } from 'node:crypto';
 import { RANGES, DIMENSION_KEYS, KEEP_DAYS, cleanQuery, bucketsFor, bounceRate } from '../scripts/core/analytics.js';
 import { mockAvatars } from './mock-avatars.mjs';
+import { PLAYERS, cleanPage, cleanQuery as cleanPlayerQuery, matches } from '../scripts/core/players.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The headers vercel.json sends with every file.
@@ -397,6 +398,27 @@ function weeklyApi(req, url, body) {
 
 // HayPay (utils/transfer.js) with the real rules, between the pretend bank's accounts. Everyone here joined
 // long enough ago to send; payments are forgotten on restart.
+// The Players page (utils/players.js): the sample players plus enough made-up ones for a second page of everyone.
+// The newest accounts joined a day apart, starting today.
+const PLAYER_LIST = [...NAMES, ...Array.from({ length: 64 }, (_, i) => `colt_${String(i + 1).padStart(2, '0')}`)]
+  .map((name, i) => ({ name, clicks: i < NAMES.length ? 50000 - i * 3571 : (i * 7919) % 30000, joined: new Date(Date.now() - i * 864e5).toISOString() }));
+const byName = [...PLAYER_LIST].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+function playersApi(req, url) {
+  if (req.method !== 'GET') return [405, { message: 'Method Not Allowed' }];
+  const page = cleanPage(url.searchParams.get('page') ?? undefined);
+  if (page === null) return [400, { error: 'Invalid page' }];
+  const asked = url.searchParams.get('q');
+  if (asked != null) {
+    const q = cleanPlayerQuery(asked);
+    return [200, { names: q ? byName.filter((p) => matches(p.name, q)).slice(0, PLAYERS.search).map(({ name, clicks }) => ({ name, clicks })) : [] }];
+  }
+  const everyone = byName.slice(page * PLAYERS.perPage, (page + 1) * PLAYERS.perPage).map(({ name, clicks }) => ({ name, clicks }));
+  return [200, {
+    newest: page ? [] : PLAYER_LIST.slice(0, PLAYERS.newest).map(({ name, joined }) => ({ name, joined })),
+    everyone, total: byName.length, page, more: (page + 1) * PLAYERS.perPage < byName.length,
+  }];
+}
+
 const payments = [];
 const MOCK_JOINED = '2025-11-20T00:00:00Z';
 function transferApi(req, url, body) {
@@ -750,6 +772,7 @@ async function api(req, url, body) {
     if (action === 'quests') return questsApi(req, body);
     if (action === 'weekly') return weeklyApi(req, url, body);
     if (action === 'transfer') return transferApi(req, url, body);
+    if (action === 'players') return playersApi(req, url);
     if (action === 'notifications') return notificationsApi(req, body);
     if (action === 'requests') return requestsApi(req, body);
     if (action === 'update') return [200, { date: today(), headline: 'Pretend update!', text: 'This is tools/dev-server.mjs talking, not the real API.' }];
