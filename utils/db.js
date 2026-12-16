@@ -18,6 +18,7 @@ const INDEXES = {
     draw_scores: [{ userId: 1 }, { grader: 1, score: -1, timestamp: 1 }],
     trustis_scores: [{ userId: 1 }, { score: -1, timestamp: 1 }],
     snake_scores: [{ userId: 1 }, { score: -1, timestamp: 1 }],
+    run_scores: [{ userId: 1 }, { score: -1, timestamp: 1 }], // Trusty Run
     trustle: [{ userId: 1 }],
     profiles: [{ userId: 1 }],
     // Profile pictures (utils/avatars.js): each player's, and the admin panel's list, most reported first.

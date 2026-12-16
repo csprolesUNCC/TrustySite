@@ -360,7 +360,7 @@ function goldenApi(req, body) {
 
 // The weekly boards (utils/weekly.js): sample boards, with last week paid out by the same rules, and prizes
 // that admins can change (forgotten on restart). Taking a score down drops it from the sample board.
-const WEEKLY_TOPS = { flappy: 40, draw: 88, trustis: 60000, snake: 90 };
+const WEEKLY_TOPS = { flappy: 40, draw: 88, trustis: 60000, snake: 90, run: 1800 };
 let weeklySettings = { ...WEEKLY_DEFAULTS, prizes: [...WEEKLY_DEFAULTS.prizes] };
 const weeklyDown = new Set();
 
@@ -700,7 +700,7 @@ function adminShop() {
     spent: { total: 184500, buyers: 7, today: 2500 },
     bought: priced.slice(0, 12).map(row),
     earned: earned.slice(0, 6).map(row),
-    payouts: ['flappy', 'draw', 'trustis', 'snake'].map((game, i) => ({
+    payouts: ['flappy', 'draw', 'trustis', 'snake', 'run'].map((game, i) => ({
       game, week: last, players: 8 - i, done: true,
       winners: i === 3 ? [] : NAMES.slice(i, i + 3).map((name, j) => ({ name, place: j + 1, prize: weeklySettings.prizes[j] })),
     })),
@@ -886,18 +886,19 @@ async function api(req, url, body) {
       account.clicks += added;
       return [status, { ...answer, reward: { added, clicks: account.clicks } }];
     }
-    if ((action === 'trustis' || action === 'snake') && req.method === 'POST') {
+    if ((action === 'trustis' || action === 'snake' || action === 'run') && req.method === 'POST') {
       return me ? gameReward(req, action, body) : [401, { error: 'Authentication required' }];
     }
     if (action === 'trustis') return [200, url.searchParams.get('personal') ? { highScore: 5000 } : board('score', 'name', 90000)];
     if (action === 'snake') return [200, url.searchParams.get('personal') ? { highScore: 12 } : board('score', 'name', 140)];
+    if (action === 'run') return [200, url.searchParams.get('personal') ? { highScore: 640 } : board('score', 'name', 2400)];
     if (action === 'profile' && req.method === 'GET') {
       const u = url.searchParams.get('u') || 'carson';
       return [200, {
         username: u, memberSince: '2025-11-20T00:00:00Z', isMe: me && u === 'carson', rename: me && u === 'carson' ? { next: null } : null,
         avatar: avatars.avatarOf(u), picture: me && u === 'carson' ? avatars.status(u) : null,
         bio: 'Professional Trusty enjoyer.', clicks: isHouse(u) ? null : { total: 12345, rank: 3, streak: 4 }, flappy: { score: 42, rank: 2 }, draw: null,
-        trustis: { score: 90000, rank: 1, lines: 120, level: 13 }, snake: { score: 40, rank: 4 },
+        trustis: { score: 90000, rank: 1, lines: 120, level: 13 }, snake: { score: 40, rank: 4 }, run: { score: 1250, rank: 5 },
         trustle: { played: 20, won: 18, streak: 4, best: 9, dist: [0, 2, 5, 6, 4, 1] }, tv: { trusty: 3600, snn: 600 },
         daily: { wordle: { played: 30, streak: 6, won: 29, average: 3.9, best: 2 }, connections: { played: 12, streak: 2, won: 10, perfect: 4 }, krillion: { played: 5, streak: 0, average: 310, best: 455 }, rngdle: { played: 8, streak: 3, average: 3410, best: 6020 }, minutecryptic: { played: 14, streak: 4, average: 1.3, clean: 6, par: -0.6 } },
         bets: Object.fromEntries(Object.entries(bank.status(`mock-${u}`).month).filter(([, n]) => n)),

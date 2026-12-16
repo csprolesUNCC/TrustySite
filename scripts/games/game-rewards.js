@@ -1,4 +1,4 @@
-// Clicks for playing Flappy Trusty, Trustis and Trusty Snake. A logged-in player's finished game earns `clicks`
+// Clicks for playing Flappy Trusty, Trustis, Trusty Snake and Trusty Run. A logged-in player's finished game earns `clicks`
 // for every `per` points it scored, up to `daily` clicks a day (from midnight Eastern) from each game. The scores
 // come from the browser, so anyone could send a made-up one: the daily cap is what keeps that small.
 // utils/game-rewards.js pays them (and tools/dev-server.mjs pretends to); the game pages' notes say the same numbers.
@@ -8,6 +8,7 @@ export const GAME_REWARDS = {
   flappy: { name: 'Flappy Trusty', per: 1, clicks: 2, daily: 500 },
   trustis: { name: 'Trustis', per: 10000, clicks: 100, daily: 500 },
   snake: { name: 'Trusty Snake', per: 1, clicks: 2, daily: 500 },
+  run: { name: 'Trusty Run', per: 50, clicks: 5, daily: 500 },
 };
 
 // What a game with this score earns, before the daily cap.

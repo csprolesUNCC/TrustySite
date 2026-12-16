@@ -53,7 +53,7 @@ export async function boardBefore(collection, filter = {}) {
 /**
  * After `user`'s new best of `score` saved on `game`'s board: tells everyone it passed on that board's top
  * BOARD_TOP (`top`, from boardBefore() just before the save). Never throws.
- * @param {'flappy' | 'draw' | 'trustis' | 'snake'} game
+ * @param {'flappy' | 'draw' | 'trustis' | 'snake' | 'run'} game
  * @param {object[] | null} top
  * @param {{ userId: string, username: string }} user
  * @param {number} score

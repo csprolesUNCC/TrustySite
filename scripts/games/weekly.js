@@ -1,7 +1,7 @@
 // Weekly leaderboards: the rules shared by the leaderboard page, the admin panel, the API (utils/weekly.js) and
 // the pretend API. Pure functions, no DOM.
 //
-// Every game board (Flappy Trusty, Draw Trusty, Trustis, Trusty Snake) also has a board for this week: each
+// Every game board (Flappy Trusty, Draw Trusty, Trustis, Trusty Snake, Trusty Run) also has a board for this week: each
 // player's best game since Monday 00:00 Eastern. It starts over at midnight Eastern between Sunday and Monday
 // (the same clock as Trustle and the daily caps), and the top PLACES on each board are paid `prizes` clicks, as
 // long as at least `minPlayers` people played it that week. Admins change the prizes in the admin panel's Weekly
@@ -10,10 +10,10 @@
 
 import { dayOf } from '../rewards/milestones.js';
 
-export const WEEKLY_BOARDS = ['flappy', 'draw', 'trustis', 'snake'];
+export const WEEKLY_BOARDS = ['flappy', 'draw', 'trustis', 'snake', 'run'];
 export const PLACES = 3;
 // The most an admin can set one place to pay, so a typo can't hand out a fortune. Flappy's, Trustis's and
-// Snake's scores come from the browser, so whatever 1st pays is what a cheater could collect every week.
+// Snake's and Run's scores come from the browser, so whatever 1st pays is what a cheater could collect every week.
 export const MAX_PRIZE = 25000;
 export const MAX_MIN_PLAYERS = 100;
 export const DEFAULT_SETTINGS = Object.freeze({ on: true, prizes: Object.freeze([2500, 1500, 1000]), minPlayers: 5 });

@@ -47,6 +47,13 @@ export const BOARDS = {
     format: (n) => fmt(n),
     unit: 'snacks',
   },
+  run: {
+    url: '/api/leaderboard?action=run',
+    label: 'Trusty Run',
+    normalize: (e) => ({ name: e.name, score: e.score }),
+    format: (n) => fmt(n),
+    unit: 'points',
+  },
 };
 
 // The boards are kept by Vercel's CDN for a few seconds (utils/cache.js). `fresh` skips it: right after saving a
