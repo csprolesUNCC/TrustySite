@@ -972,8 +972,9 @@ function setupMail(box, toggle, panel) {
     const total = noteUnread + messageUnread;
     badge.hidden = !total;
     badge.textContent = total > 9 ? '9+' : String(total);
-    const parts = [noteUnread ? `${noteUnread} new` : '', messageUnread ? `${messageUnread} new ${messageUnread === 1 ? 'message' : 'messages'}` : ''].filter(Boolean);
-    toggle.setAttribute('aria-label', parts.length ? `Notifications: ${parts.join(', ')}` : 'Notifications');
+    // The label starts with the number the badge shows, so what's read out matches what's seen.
+    const messages = messageUnread ? `, ${messageUnread === total ? (total === 1 ? 'a message' : 'all messages') : `${messageUnread} of them ${messageUnread === 1 ? 'a message' : 'messages'}`}` : '';
+    toggle.setAttribute('aria-label', total ? `Notifications: ${total} new${messages}` : 'Notifications');
     toggle.classList.toggle('has-new', total > 0);
     messagesCount.hidden = !messageUnread;
     messagesCount.textContent = messageUnread ? `${messageUnread > 9 ? '9+' : messageUnread} new` : '';
