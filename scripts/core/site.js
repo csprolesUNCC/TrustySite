@@ -25,6 +25,8 @@ const LS_RANK_OWNER = 'trusty:rank:owner';
 const LS_NAME_KEYS = ['trusty:trustle:owner', LS_RANK_OWNER];
 const FACE = '/images/icons/mobile-icon-96.webp';
 const ADMIN_PAGE = '/pages/admin.html';
+// Direct messages (scripts/core/dms.js): the mail button counts new ones and links here.
+const MESSAGES_PAGE = '/pages/messages.html';
 const NOTE_MS = 4500; // how long a rank up or daily bonus note stays under the clicker
 
 function lsGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -154,6 +156,14 @@ export async function logout() {
 }
 
 export const profileHref = (username) => `/pages/profile.html?u=${encodeURIComponent(username)}`;
+
+// A link to your conversation with `username` on the Messages page (pages/messages.html).
+export const messagesHref = (username) => `${MESSAGES_PAGE}?with=${encodeURIComponent(username)}`;
+
+// The Messages page's word on how many conversations have something new, so the mail button keeps up.
+export function setMessagesUnread(n) {
+  document.dispatchEvent(new CustomEvent('trusty:messages', { detail: n }));
+}
 
 export function loginHref() {
   if (location.pathname.startsWith('/pages/auth/')) return '/pages/auth/login.html';
@@ -482,6 +492,7 @@ function accountContent({ menu = false } = {}) {
       return [
         name,
         h('a', { class: 'btn btn-outline btn-sm', href: SHOP_PAGE, 'aria-current': here(SHOP_PAGE) }, 'Item Shop'),
+        h('a', { class: 'btn btn-outline btn-sm', href: MESSAGES_PAGE, 'aria-current': here(MESSAGES_PAGE) }, 'Messages'),
         session.isAdmin ? null : h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: openFeatureRequest }, 'Request a feature'),
         session.isAdmin ? h('a', { class: 'btn btn-highlight btn-sm', href: ADMIN_PAGE, 'aria-current': here(ADMIN_PAGE) }, 'Admin panel') : null,
         logOut,
@@ -511,7 +522,7 @@ class TrustyHeader extends HTMLElement {
     // Says rank ups and the daily bonus out loud: the notes that show them under the clicker are only decoration.
     const clickerNews = h('span', { class: 'sr-only', role: 'status' });
 
-    // The mail button: payments, weekly prizes and being passed on a board (setupMail(), below).
+    // The mail button: payments, weekly prizes, being passed on a board and new direct messages (setupMail(), below).
     const mailToggle = h('button', { type: 'button', class: 'mail-toggle', 'aria-expanded': 'false', 'aria-controls': 'mail-panel', 'aria-label': 'Notifications' });
     mailToggle.innerHTML = ICON_MAIL;
     const mailPanel = h('div', { class: 'mail-panel', id: 'mail-panel', role: 'region', 'aria-label': 'Notifications', hidden: true });
@@ -933,26 +944,43 @@ function noteBody(note) {
 
 // The mail button next to the clicker: a count of what's new, and a list that opens under it. Opening it marks
 // everything seen (POST ?action=notifications, utils/notifications.js); what was new stays marked until it closes.
+// It counts direct message conversations with something new too (the API's `messages`, and the Messages page's
+// word through setMessagesUnread()), with a link to them at the top of the list.
 function setupMail(box, toggle, panel) {
   const badge = h('span', { class: 'mail-badge', 'aria-hidden': 'true', hidden: true });
   toggle.append(badge);
   const empty = h('p', { class: 'mail-empty' }, 'Loading…');
   const list = h('ol', { class: 'mail-list' });
-  panel.append(h('p', { class: 'mail-title' }, 'Notifications'), empty, list);
+  const messagesCount = h('span', { class: 'mail-messages-count', hidden: true });
+  const messagesLink = h('a', { class: 'mail-link mail-messages', href: MESSAGES_PAGE },
+    h('span', { class: 'mail-icon', 'aria-hidden': 'true' }, '💬'),
+    h('span', { class: 'mail-text' }, h('strong', null, 'Messages'), h('span', { class: 'mail-when' }, 'Talk to other players one on one')),
+    messagesCount);
+  panel.append(h('p', { class: 'mail-title' }, 'Notifications'), messagesLink, empty, list);
 
   let notes = [];
   let loaded = false;
   let asked = 0;
   let poller = null;
+  let noteUnread = 0;
+  let messageUnread = 0;
   const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
+  const count = (n) => Math.max(0, Math.floor(Number(n) || 0));
 
-  const setUnread = (n) => {
-    const unread = Math.max(0, Math.floor(Number(n) || 0));
-    badge.hidden = !unread;
-    badge.textContent = unread > 9 ? '9+' : String(unread);
-    toggle.setAttribute('aria-label', unread ? `Notifications: ${unread} new` : 'Notifications');
-    toggle.classList.toggle('has-new', unread > 0);
+  const paintUnread = () => {
+    const total = noteUnread + messageUnread;
+    badge.hidden = !total;
+    badge.textContent = total > 9 ? '9+' : String(total);
+    const parts = [noteUnread ? `${noteUnread} new` : '', messageUnread ? `${messageUnread} new ${messageUnread === 1 ? 'message' : 'messages'}` : ''].filter(Boolean);
+    toggle.setAttribute('aria-label', parts.length ? `Notifications: ${parts.join(', ')}` : 'Notifications');
+    toggle.classList.toggle('has-new', total > 0);
+    messagesCount.hidden = !messageUnread;
+    messagesCount.textContent = messageUnread ? `${messageUnread > 9 ? '9+' : messageUnread} new` : '';
+    messagesLink.dataset.unread = messageUnread ? '1' : '';
   };
+  const setUnread = (n) => { noteUnread = count(n); paintUnread(); };
+  const setMessages = (n) => { messageUnread = count(n); paintUnread(); };
+  document.addEventListener('trusty:messages', (e) => setMessages(e.detail));
 
   const render = () => {
     empty.hidden = notes.length > 0;
@@ -992,6 +1020,7 @@ function setupMail(box, toggle, panel) {
       notes = (Array.isArray(data && data.notes) ? data.notes : []).map(cleanNote).filter(Boolean);
       loaded = true;
       setUnread(data.unread);
+      if (data.messages !== undefined) setMessages(data.messages);
       render();
       if (isOpen()) markRead();
     } catch {
@@ -1038,6 +1067,7 @@ function setupMail(box, toggle, panel) {
     notes = [];
     loaded = false;
     setUnread(0);
+    setMessages(0);
     if (isOpen()) setOpen(false);
   });
   start();

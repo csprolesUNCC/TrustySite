@@ -1,6 +1,9 @@
 import { MongoClient } from 'mongodb';
 import { NOTES } from '../scripts/core/notifications.js';
 import { KEEP_DAYS as ANALYTICS_KEEP_DAYS } from '../scripts/core/analytics.js';
+import { DM } from '../scripts/core/dms.js';
+
+const DAY_SECONDS = 24 * 60 * 60;
 
 const uri = process.env.MONGODB_URI; 
 const client = new MongoClient(uri);
@@ -38,6 +41,13 @@ const INDEXES = {
     // The admins' web analytics (utils/analytics.js): page views, deleted KEEP_DAYS after they were counted.
     analytics_views: [[{ at: 1 }, { expireAfterSeconds: ANALYTICS_KEEP_DAYS * 24 * 60 * 60 }]],
     notifications: [{ userId: 1, at: -1 }, { userId: 1, read: 1 }, [{ at: 1 }, { expireAfterSeconds: NOTES.keepDays * 24 * 60 * 60 }]],
+    // Direct messages (utils/dms.js): each player's conversations, newest first, and each conversation's messages,
+    // all deleted DM.keepDays after the last one; the admin panel's reports, deleted DM.reportKeepDays after.
+    dm_threads: [{ users: 1, lastAt: -1 }, [{ lastAt: 1 }, { expireAfterSeconds: DM.keepDays * DAY_SECONDS }]],
+    dm_messages: [{ thread: 1, _id: -1 }, [{ at: 1 }, { expireAfterSeconds: DM.keepDays * DAY_SECONDS }]],
+    dm_settings: [{ userId: 1 }],
+    dm_reports: [{ status: 1, at: -1 }, { status: 1, handledAt: -1 }, { thread: 1, reporter: 1, status: 1 }, { reported: 1, status: 1 },
+        [{ at: 1 }, { expireAfterSeconds: DM.reportKeepDays * DAY_SECONDS }]],
 };
 
 let indexed = false;

@@ -45,6 +45,7 @@ import { DELETION, restoreUntil, daysLeft, cleanReason, waitingFor } from '../sc
 import { randomBytes } from 'node:crypto';
 import { RANGES, DIMENSION_KEYS, KEEP_DAYS, cleanQuery, bucketsFor, bounceRate } from '../scripts/core/analytics.js';
 import { mockAvatars } from './mock-avatars.mjs';
+import { mockDms } from './mock-dms.mjs';
 import { PLAYERS, cleanPage, cleanQuery as cleanPlayerQuery, matches } from '../scripts/core/players.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -487,7 +488,7 @@ function notificationsApi(req, body) {
     for (const n of list) if (typeof body.upTo !== 'string' || n.id <= body.upTo) n.read = true;
     return [200, { unread: unread() }];
   }
-  return [200, { unread: unread(), notes: [...list].reverse().slice(0, NOTES.shown) }];
+  return [200, { unread: unread(), notes: [...list].reverse().slice(0, NOTES.shown), messages: dms.unread(mockUser(req)) }];
 }
 
 // Feature requests (utils/feature-requests.js) with the real rules, kept in memory: a couple of samples to start,
@@ -555,6 +556,19 @@ function logAdmin(action, label, detail = '') {
 
 // Profile pictures (utils/avatars.js), in memory (tools/mock-avatars.mjs).
 const avatars = mockAvatars({ logAdmin });
+
+// Direct messages (utils/dms.js), in memory (tools/mock-dms.mjs), between the sample players (and anyone the
+// mockuser cookie makes up), minus deleted accounts.
+const dms = mockDms({
+  logAdmin,
+  known(name) {
+    const lower = String(name).trim().toLowerCase();
+    if (!lower || lower.length > 32 || !/^[\w-]+$/.test(lower)) return null;
+    const found = PLAYER_LIST.find((p) => p.name.toLowerCase() === lower);
+    const real = found ? found.name : lower;
+    return deletedNames().has(real) ? null : real;
+  },
+});
 
 // The admin panel's Account deletions (utils/account-deletion.js), forgotten on restart. It starts with a request
 // from luke waiting for your OK and an account deleted a few days ago; mockuser=luke plays the other admin.
@@ -775,6 +789,7 @@ async function api(req, url, body) {
     if (action === 'players') return playersApi(req, url);
     if (action === 'notifications') return notificationsApi(req, body);
     if (action === 'requests') return requestsApi(req, body);
+    if (action === 'dms') return dms.api(req, url, body, me ? mockUser(req) : null);
     if (action === 'update') return [200, { date: today(), headline: 'Pretend update!', text: 'This is tools/dev-server.mjs talking, not the real API.' }];
     if (action === 'fever') {
       const rooms = process.env.FEVER_ROOMS_URL || `ws://${req.headers.host}${LOCAL_ROOMS_PATH}`;
@@ -907,6 +922,8 @@ async function api(req, url, body) {
       if (view === 'avatars') return [200, avatars.list()];
       if (view === 'avatar') return avatars.adminPicture(url);
       if (req.method === 'POST' && body?.kind === 'avatar') return avatars.moderate(body, mockUser(req));
+      if (view === 'dms') return [200, dms.list()];
+      if (req.method === 'POST' && body?.kind === 'dm') return dms.moderate(body, mockUser(req));
       if (req.method === 'POST' && body?.kind === 'account') return adminAccount(body, mockUser(req));
       // The Email tab (utils/admin-email.js): nothing is really sent, it's just written down here.
       if (view === 'email') return [200, { recipients: NAMES.length, unsubscribed: 1, recent: adminEmails.slice(-10).reverse() }];

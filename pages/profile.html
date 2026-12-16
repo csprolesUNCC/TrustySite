@@ -68,9 +68,11 @@
                     <button class="btn btn-outline btn-sm" type="button" id="rename-open">Change username</button>
                     <p class="profile-rename-note" id="rename-note"></p>
                 </div>
-                <!-- Someone else's profile, logged in: HayPay, sending them clicks (utils/transfer.js) -->
+                <!-- Someone else's profile, logged in: a direct message (pages/messages.html, utils/dms.js) and HayPay,
+                     sending them clicks (utils/transfer.js) -->
                 <div class="profile-rename" id="send" hidden>
-                    <button class="btn btn-sm" type="button" id="send-open">Send clicks</button>
+                    <a class="btn btn-outline btn-sm" id="message-link" href="/pages/messages.html">Message</a>
+                    <button class="btn btn-sm" type="button" id="send-open" hidden>Send clicks</button>
                 </div>
                 </div>
             </header>
@@ -242,7 +244,7 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { h, fmt, toast, session, sessionReady, sessionExpired, sessionRenamed, onSession, loginHref, profileHref, styleName, applyTheme, namePreview, setOwnStyle, announceBalance, avatarFor, setOwnAvatar } from '/scripts/core/site.js';
+        import { h, fmt, toast, session, sessionReady, sessionExpired, sessionRenamed, onSession, loginHref, profileHref, messagesHref, styleName, applyTheme, namePreview, setOwnStyle, announceBalance, avatarFor, setOwnAvatar } from '/scripts/core/site.js';
         import { AVATAR } from '/scripts/core/avatars.js';
         import { TRANSFER, amountProblem } from '/scripts/rewards/transfer.js';
         import { DEFAULTS as SHOP_DEFAULTS, GOALS as SHOP_GOALS, itemsOf, itemById, isEarned, nameStyleOf } from '/scripts/rewards/shop.js';
@@ -463,6 +465,7 @@
             $('profile-since').textContent = Number.isNaN(since.getTime()) ? '' : `Trusty fan since ${joinedFormat.format(since)}.`;
             renderPhoto();
             renderRename();
+            renderMessage();
             renderBio();
             renderTv();
             renderTrophies();
@@ -1072,6 +1075,17 @@
             }
         });
 
+        /* ---------- Messaging them (pages/messages.html) ---------- */
+
+        // Anyone logged in can message anyone but themselves and Trusty's account (the house); the Messages page says
+        // if they can't right now (scripts/core/dms.js).
+        function renderMessage() {
+            const can = Boolean(profile && session.loggedIn && !profile.isMe && !profile.house);
+            $('send').hidden = !can;
+            $('message-link').href = can ? messagesHref(profile.username) : '/pages/messages.html';
+            $('message-link').setAttribute('aria-label', can ? `Message ${profile.username}` : 'Message');
+        }
+
         /* ---------- HayPay: sending clicks to other players (utils/transfer.js) ---------- */
 
         const TRANSFER_API = '/api/leaderboard?action=transfer';
@@ -1096,7 +1110,7 @@
         function renderSend() {
             const ready = Boolean(profile && session.loggedIn && wallet && !wallet.house);
             $('send-open').textContent = profile ? `Send clicks to ${profile.username}` : 'Send clicks';
-            $('send').hidden = !ready || profile.isMe || Boolean(profile.house);
+            $('send-open').hidden = !ready || profile.isMe || Boolean(profile.house);
             $('haypay').hidden = !ready || !profile.isMe;
             if (!ready || !profile.isMe) return;
             $('haypay-rule').textContent = wallet.canSend
@@ -1264,6 +1278,7 @@
             if (!profile) return;
             renderPhoto();
             renderRename();
+            renderMessage();
             renderLook();
             loadWallet();
             if ($('bio-form').hidden) renderBio();

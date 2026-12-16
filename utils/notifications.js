@@ -2,10 +2,12 @@ import { ObjectId } from 'mongodb';
 import { connectToDatabase } from './db.js';
 import { authenticateUser } from './auth.js';
 import { NOTES, BOARD_TOP, passedOn } from '../scripts/core/notifications.js';
+import { unreadCount } from './dms.js';
 
 // Notifications for the header's mail button (rules and shapes in scripts/core/notifications.js), served from
 // api/leaderboard.js as ?action=notifications so they don't take up another Vercel function.
-//   GET (logged in): { unread, notes }: how many haven't been seen, and the newest NOTES.shown.
+//   GET (logged in): { unread, notes, messages }: how many haven't been seen, the newest NOTES.shown, and how many
+//     direct message conversations have something new (utils/dms.js), so the mail button counts those too.
 //   POST { do: 'read' } (logged in): marks them all seen (the header does it when the list is opened).
 // They're written by the things they're about: HayPay (utils/transfer.js) when a payment comes in, the weekly
 // boards (utils/weekly.js) when a prize is paid, and the score endpoints when a new best passes someone on a
@@ -73,14 +75,16 @@ export default async function notifications(req, res) {
   const userId = String(user.userId);
 
   try {
-    const col = (await connectToDatabase()).collection(COLLECTION);
+    const db = await connectToDatabase();
+    const col = db.collection(COLLECTION);
 
     if (req.method === 'GET') {
-      const [unread, notes] = await Promise.all([
+      const [unread, notes, messages] = await Promise.all([
         col.countDocuments({ userId, read: false }),
         col.find({ userId }).sort({ at: -1, _id: -1 }).limit(NOTES.shown).toArray(),
+        unreadCount(db, userId),
       ]);
-      return res.status(200).json({ unread, notes: notes.map(shown) });
+      return res.status(200).json({ unread, notes: notes.map(shown), messages });
     }
 
     if (req.method === 'POST') {

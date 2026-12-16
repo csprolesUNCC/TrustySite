@@ -24,6 +24,7 @@ const PAGES = [
   ...sitemapPages,
   '/a-page-that-does-not-exist', '/pages/admin.html', '/pages/auth/login.html', '/pages/auth/register.html',
   '/pages/auth/forgot-password.html', '/pages/auth/reset-password.html?token=abc', '/pages/profile.html?u=carson', '/pages/profile.html',
+  '/pages/messages.html', '/pages/messages.html?with=hayhound',
 ];
 // Third parties the pages embed (and that may be unreachable from wherever this runs).
 const THIRD_PARTY = /youtube|ytimg|googlevideo|open-meteo|bigdatacloud|ajax\.googleapis|gstatic|onlinegames|retrogames|itch\.io|doubleclick/;
@@ -497,6 +498,40 @@ async function twoPeople(found) {
   if (found.length) problems.push(`Trusty Poker table\n    ${[...new Set(found)].join('\n    ')}`);
 }
 
+// Direct messages: carson sends luke a message request, luke accepts it and replies, and carson's open
+// conversation picks the reply up on its own.
+{
+  const found = [];
+  const { pages: [carson, luke], close } = await twoPeople(found);
+  const check = async (page, what) => found.push(...(await axeProblems(page)).map((v) => `${what}: ${v}`));
+  const said = (page, text) => page.waitForFunction((t) => [...document.querySelectorAll('#messages .dm-msg')].some((m) => m.textContent.includes(t)), text, { timeout: 8000 });
+  try {
+    await carson.goto(`${BASE}/pages/messages.html?with=luke`, { waitUntil: 'networkidle' });
+    await carson.waitForFunction(() => !document.querySelector('#thread-body').hidden && !document.querySelector('#text').disabled, null, { timeout: 5000 });
+    await carson.fill('#text', 'want to play blackjack?');
+    await carson.click('#send');
+    await said(carson, 'want to play blackjack?');
+    await carson.waitForFunction(() => !document.querySelector('#notice').hidden, null, { timeout: 5000 });
+    await check(carson, 'request sent');
+    await luke.goto(`${BASE}/pages/messages.html`, { waitUntil: 'networkidle' });
+    await luke.click('#tab-requests');
+    await luke.click('#requests .dm-row >> text=carson');
+    await said(luke, 'want to play blackjack?');
+    await check(luke, 'request received');
+    await luke.click('#notice-actions >> text=Accept');
+    await luke.waitForFunction(() => !document.querySelector('#text').disabled, null, { timeout: 5000 });
+    await luke.fill('#text', 'deal me in');
+    await luke.keyboard.press('Enter');
+    await said(luke, 'deal me in');
+    await said(carson, 'deal me in');
+    await check(carson, 'conversation');
+  } catch (e) {
+    found.push(`didn't get through a conversation: ${e.message.split('\n')[0]}`);
+  }
+  await close();
+  if (found.length) problems.push(`Direct messages\n    ${[...new Set(found)].join('\n    ')}`);
+}
+
 for (const href of links) {
   const res = await fetch(href);
   if (res.status >= 400) problems.push(`broken link: ${href.replace(BASE, '')} (${res.status})`);
@@ -504,7 +539,7 @@ for (const href of links) {
 
 await browser.close();
 server.close();
-console.log(`${PAGES.length} pages x 4 (phone/desktop, logged out/in) and in a dark theme, ${links.size} links, an online Trusty Fever game, hands of Blackjack for clicks (solo and at a table), Craps for clicks (solo and at a table), spins, a Golden Horse bonus and a Grand Jackpot on the Slots, Poker hands (against the bots and at a table)${axePath ? '' : ' (axe-core not installed: no accessibility checks)'}`);
+console.log(`${PAGES.length} pages x 4 (phone/desktop, logged out/in) and in a dark theme, ${links.size} links, an online Trusty Fever game, hands of Blackjack for clicks (solo and at a table), Craps for clicks (solo and at a table), spins, a Golden Horse bonus and a Grand Jackpot on the Slots, Poker hands (against the bots and at a table), a conversation between two people${axePath ? '' : ' (axe-core not installed: no accessibility checks)'}`);
 if (problems.length) {
   console.log(`\n${problems.length} problem(s):\n\n${problems.join('\n\n')}`);
   process.exit(1);

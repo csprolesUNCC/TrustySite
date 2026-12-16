@@ -26,7 +26,8 @@ import { DELETION, restoreUntil, daysLeft, cleanReason, waitingFor } from '../sc
 // HayPay, notifications, emails to everyone, password resets). Its name and email stay taken meanwhile, so it can
 // be restored. Its documents in the game collections (ARCHIVED) are moved to `deleted_data` ({ deletion, coll,
 // doc }), so the boards, weekly boards, Daily Games, Trustle's counts and everything else just don't see them.
-// HayPay payments stay (they're the other player's too), and so do the solo casino games (only their owner sees
+// HayPay payments stay (they're the other player's too), and so do direct messages (the same; utils/dms.js looks
+// every name up, so a deleted account just stops showing up in them until they expire) and the solo casino games (only their owner sees
 // those, and they expire by themselves). Restoring puts the documents back and takes `deletedAt` off; once
 // DELETION.restoreDays have passed the account and its archive are deleted for good.
 
@@ -44,6 +45,7 @@ export const ARCHIVED = [
     'weekly_scores',
     'feature_requests',
     'notifications',
+    'dm_settings', // direct messages: who they blocked, whether they take requests (utils/dms.js)
 ];
 
 const CASE_INSENSITIVE = { locale: 'en', strength: 2 };

@@ -1,7 +1,7 @@
 import { connectToDatabase } from './db.js';
 
 // The admin audit log: every change an admin makes (taking things down, clearing reports, events and banners,
-// weekly prizes, the Latest Update, emails, announcements, feature requests and account deletions) is written to `admin_log` with who did it and when,
+// weekly prizes, the Latest Update, emails, announcements, feature requests, reported messages and account deletions) is written to `admin_log` with who did it and when,
 // so two admins never have to ask "who removed that?". The admin panel's Audit log (?action=admin&view=log in
 // utils/moderation.js) lists the newest LOG.shown. Entries are { by, action, detail, at }: `action` is one of
 // ACTIONS' keys (sent with its wording as `label`), `detail` a short line of plain text about what it was done to.
@@ -16,6 +16,9 @@ export const ACTIONS = {
     'avatar.block': 'Removed a profile picture and blocked new ones',
     'avatar.dismiss': 'Cleared a profile picture’s reports',
     'avatar.unblock': 'Let an account put up profile pictures again',
+    'dm.dismiss': 'Closed a report about messages',
+    'dm.ban': 'Stopped an account sending messages',
+    'dm.unban': 'Let an account send messages again',
     'daily.remove': 'Took down a Daily Games result',
     'daily.dismiss': 'Cleared a Daily Games result',
     'event.start': 'Started an event',

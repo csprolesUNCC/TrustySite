@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Messages — Trusty da Horse</title>
+    <meta name="description" content="Your direct messages on Trusty da Horse: talk to other players one on one.">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#fbf8f0">
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/mobile-icon.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/images/icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/icons/icon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/icons/icon-16x16.png">
+    <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles/stylesheet.css">
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <link rel="stylesheet" href="/styles/messages.css">
+    <script type="module" src="/scripts/core/site.js"></script>
+    <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
+    <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+    <trusty-header></trusty-header>
+
+    <main id="main">
+        <div class="container section page-state" id="state-loading">
+            <p class="muted" role="status">Opening your messages…</p>
+        </div>
+
+        <!-- Logged out -->
+        <div class="container notfound page-state" id="state-out" hidden>
+            <div class="sheet notfound-sheet">
+                <img class="ink" src="/images/trusty/seahorse-768.webp" alt="" width="768" height="587">
+                <div>
+                    <p class="eyebrow">Messages</p>
+                    <h1>Log in to send messages.</h1>
+                    <p class="lead">Talk to other players one on one. Log in, or make an account, to see your messages.</p>
+                    <div class="btn-row">
+                        <a class="btn btn-lg" id="login-link" href="/pages/auth/login.html">Log in</a>
+                        <a class="btn btn-outline btn-lg" href="/pages/auth/register.html">Sign up</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="state-in" hidden>
+            <header class="page-head container dm-page-head">
+                <p class="eyebrow">Trusty mail</p>
+                <h1>Messages</h1>
+            </header>
+
+            <!-- The DM rules are in scripts/core/dms.js; the API is utils/dms.js (?action=dms). -->
+            <section class="section-tight container dm-layout" id="dm-layout" data-view="list" aria-label="Your messages">
+                <div class="panel dm-side">
+                    <form class="dm-find" id="find-form" role="search">
+                        <div class="field">
+                            <label for="find">New message</label>
+                            <input type="search" id="find" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Start typing a username" aria-describedby="find-hint" aria-controls="find-results">
+                            <span class="hint" id="find-hint" aria-live="polite"></span>
+                        </div>
+                        <ul class="dm-found" id="find-results" hidden></ul>
+                    </form>
+
+                    <div class="tabs dm-tabs" role="tablist" aria-label="Conversations">
+                        <button class="tab" type="button" role="tab" id="tab-chats" aria-controls="chats" aria-selected="true">Chats</button>
+                        <button class="tab" type="button" role="tab" id="tab-requests" aria-controls="requests-wrap" aria-selected="false" tabindex="-1">Requests<span class="dm-count" id="requests-count" hidden></span></button>
+                    </div>
+                    <div role="tabpanel" id="chats-wrap" aria-labelledby="tab-chats">
+                        <ul class="dm-list" id="chats" aria-label="Your conversations, newest first"></ul>
+                        <p class="muted dm-list-note" id="chats-note">Loading…</p>
+                    </div>
+                    <div role="tabpanel" id="requests-wrap" aria-labelledby="tab-requests" hidden>
+                        <p class="muted dm-list-note">People who want to message you. They aren’t told you’ve seen a request until you accept it or reply.</p>
+                        <ul class="dm-list" id="requests" aria-label="Message requests, newest first"></ul>
+                        <p class="muted dm-list-note" id="requests-note" hidden>No requests right now.</p>
+                    </div>
+                </div>
+
+                <section class="panel dm-thread" id="thread" aria-labelledby="thread-title">
+                    <div class="dm-pick" id="thread-empty">
+                        <img class="ink" src="/images/trusty/trusty-v2-176.webp" alt="" width="176" height="176" loading="lazy">
+                        <p class="dm-pick-title">Pick a conversation, or start a new one.</p>
+                        <p class="muted">Search for someone under <strong>New message</strong>, or press <strong>Message</strong> on anyone’s profile.</p>
+                    </div>
+                    <div class="dm-convo" id="thread-body" hidden>
+                        <header class="dm-thread-head">
+                            <button class="btn btn-ghost btn-sm dm-back" type="button" id="back"><span aria-hidden="true">←</span><span class="sr-only">All chats</span></button>
+                            <span id="thread-avatar"></span>
+                            <h2 class="dm-thread-title" id="thread-title"></h2>
+                            <div class="dm-thread-actions">
+                                <button class="btn btn-ghost btn-sm" type="button" id="block-btn">Block</button>
+                                <button class="btn btn-ghost btn-sm" type="button" id="report-btn">Report</button>
+                            </div>
+                        </header>
+                        <div class="dm-scroll" id="scroll">
+                            <div class="dm-older"><button class="btn btn-outline btn-sm" type="button" id="older" hidden>Show older messages</button></div>
+                            <ol class="dm-messages" id="messages" role="log" aria-live="polite" aria-label="Messages"></ol>
+                            <p class="dm-seen" id="seen" hidden>Seen</p>
+                        </div>
+                        <div class="dm-notice" id="notice" hidden>
+                            <p id="notice-text"></p>
+                            <div class="btn-row" id="notice-actions"></div>
+                        </div>
+                        <form class="dm-compose" id="compose" novalidate>
+                            <label class="sr-only" for="text">Message</label>
+                            <textarea id="text" rows="1" maxlength="500" placeholder="Write a message…" aria-describedby="text-hint"></textarea>
+                            <button class="btn" type="submit" id="send">Send</button>
+                            <p class="dm-compose-hint" id="text-hint"></p>
+                        </form>
+                    </div>
+                </section>
+            </section>
+
+            <section class="section-tight container" aria-labelledby="settings-title">
+                <div class="panel dm-settings">
+                    <h2 class="panel-title" id="settings-title">Message settings</h2>
+                    <label class="dm-check"><input type="checkbox" id="requests-on"> Let anyone send me message requests</label>
+                    <p class="muted dm-check-hint">Turn it off and nobody new can message you. People you already talk to still can.</p>
+                    <h3 class="dm-sub">Blocked</h3>
+                    <ul class="dm-blocked" id="blocked" aria-label="Players you blocked"></ul>
+                    <p class="muted" id="blocked-note">You haven’t blocked anyone. Blocking someone stops both of you messaging the other.</p>
+                    <h3 class="dm-sub">How messages work</h3>
+                    <ul class="dm-rules" id="rules"></ul>
+                </div>
+            </section>
+        </div>
+
+        <!-- Reporting a conversation (utils/dms.js sends the admins its last messages) -->
+        <dialog class="modal" id="report-dialog" aria-labelledby="report-title">
+            <div class="modal-head">
+                <h2 id="report-title">Report this conversation</h2>
+                <button class="btn btn-ghost btn-icon" type="button" id="report-close" aria-label="Close">✕</button>
+            </div>
+            <form class="modal-body" id="report-form" novalidate>
+                <p id="report-lead"></p>
+                <div class="field">
+                    <label for="report-reason">What’s wrong? (optional)</label>
+                    <textarea id="report-reason" rows="3" maxlength="200"></textarea>
+                </div>
+                <label class="dm-check"><input type="checkbox" id="report-block" checked> Block them too</label>
+                <p class="form-status" id="report-status" role="status"></p>
+                <div class="btn-row">
+                    <button class="btn" type="submit" id="report-send">Send report</button>
+                    <button class="btn btn-ghost" type="button" id="report-cancel">Cancel</button>
+                </div>
+            </form>
+        </dialog>
+    </main>
+
+    <trusty-footer></trusty-footer>
+
+    <script type="module">
+        import { h, fmt, toast, session, sessionReady, sessionExpired, loginHref, styleName, avatarFor, nameLink, profileHref, setMessagesUnread } from '/scripts/core/site.js';
+        import { DM, cleanMessage, cleanShownMessage, pollDelay } from '/scripts/core/dms.js';
+        import { cleanQuery } from '/scripts/core/players.js';
+        import { agoLine } from '/scripts/core/notifications.js';
+
+        // Everything comes from utils/dms.js (?action=dms on api/leaderboard.js). Names and messages come from other
+        // players, so they're only ever set as text.
+        const API = '/api/leaderboard?action=dms';
+        const $ = (id) => document.getElementById(id);
+        const layout = $('dm-layout');
+        const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+        const dayFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        const phone = matchMedia('(max-width: 760px)');
+        // data-* flags that are on, as '1' (h() would write a null or false one as text).
+        const flags = (all) => Object.fromEntries(Object.entries(all).filter(([, on]) => on).map(([key]) => [key, '1']));
+
+        async function api(query = '', body) {
+            const res = await fetch(API + query, body ? {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            } : undefined);
+            const data = await res.json().catch(() => ({}));
+            if (res.status === 401) { sessionExpired(); showOut(); throw Object.assign(new Error('Log in again to send messages.'), { quiet: true }); }
+            return { res, data };
+        }
+
+        function showOut() {
+            $('login-link').href = loginHref();
+            $('state-loading').hidden = true;
+            $('state-in').hidden = true;
+            $('state-out').hidden = false;
+        }
+
+        /* ---------- The list of conversations ---------- */
+
+        let inbox = { chats: [], requests: [], unread: 0, settings: null };
+        let tab = 'chats';
+
+        function when(at) {
+            const d = new Date(at);
+            if (Number.isNaN(d.getTime())) return '';
+            return agoLine(at);
+        }
+
+        function row(t) {
+            const href = `?with=${encodeURIComponent(t.with)}`;
+            const open = current && current.with === t.with;
+            const lastLine = t.last ? `${t.last.me ? 'You: ' : ''}${t.last.text}` : '';
+            return h('li', { class: 'dm-row', dataset: flags({ unread: t.unread > 0, open }) },
+                h('a', { class: 'dm-row-link', href, 'aria-current': open ? 'true' : null, onclick: (e) => {
+                    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                    e.preventDefault();
+                    openThread(t.with);
+                } },
+                    avatarFor(t.with, { className: 'dm-row-avatar' }),
+                    h('span', { class: 'dm-row-main' },
+                        h('span', { class: 'dm-row-top' },
+                            styleName(h('span', { class: 'dm-row-name' }, t.with), t.with),
+                            t.last ? h('span', { class: 'dm-row-when' }, when(t.last.at)) : null),
+                        h('span', { class: 'dm-row-last' },
+                            t.unread ? h('span', { class: 'sr-only' }, 'New: ') : null,
+                            lastLine)),
+                    t.status === 'sent' ? h('span', { class: 'tag tag-quiet dm-row-tag' }, 'Waiting') : null,
+                    t.unread ? h('span', { class: 'dm-dot', 'aria-hidden': 'true' }, t.unread > 9 ? '9+' : String(t.unread)) : null));
+        }
+
+        function renderInbox() {
+            $('chats').replaceChildren(...inbox.chats.map(row));
+            $('chats-note').hidden = inbox.chats.length > 0;
+            $('chats-note').textContent = 'No conversations yet. Search for someone above to say hi!';
+            $('requests').replaceChildren(...inbox.requests.map(row));
+            $('requests-note').hidden = inbox.requests.length > 0;
+            const waiting = inbox.requests.length;
+            $('requests-count').hidden = !waiting;
+            $('requests-count').textContent = waiting ? ` ${waiting}` : '';
+            $('tab-requests').setAttribute('aria-label', waiting ? `Requests: ${waiting}` : 'Requests');
+            setMessagesUnread(inbox.unread);
+        }
+
+        function renderSettings() {
+            const s = inbox.settings;
+            if (!s) return;
+            $('requests-on').checked = s.requests;
+            const blocked = s.blocked || [];
+            $('blocked').replaceChildren(...blocked.map((name) => h('li', null,
+                avatarFor(name),
+                nameLink(name),
+                h('button', { class: 'btn btn-outline btn-sm', type: 'button', onclick: (e) => unblock(name, e.currentTarget) }, 'Unblock'))));
+            $('blocked-note').hidden = blocked.length > 0;
+            const rules = [
+                `Starting a conversation sends a message request: they can accept it, reply or decline it, and you can’t send more until they accept. Declining isn’t shown to you.`,
+                s.canStart
+                    ? `Your account can start conversations (${fmt(DM.newPerDay)} new ones a day).`
+                    : `Accounts can start conversations once they’re ${DM.minAgeDays} days old: yours can from ${dateFormat.format(new Date(s.startableAt))}. You can reply to anyone who messages you before then.`,
+                `Messages are text only, up to ${fmt(DM.textMax)} characters, and are deleted ${DM.keepDays} days after they’re sent. Links don’t turn into links.`,
+                'Messages are kept on the site’s server and aren’t encrypted end to end. The admin panel only ever shows conversations someone reports: a report sends the admins its last ' + DM.reportShown + ' messages.',
+                'Be kind. Anyone who harasses people can be stopped from sending messages.',
+            ];
+            if (s.banned) rules.unshift('An admin has stopped your account from sending messages.');
+            $('rules').replaceChildren(...rules.map((r) => h('li', null, r)));
+        }
+
+        async function loadInbox() {
+            try {
+                const { res, data } = await api();
+                if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+                inbox = {
+                    chats: Array.isArray(data.chats) ? data.chats : [],
+                    requests: Array.isArray(data.requests) ? data.requests : [],
+                    unread: Number(data.unread) || 0,
+                    settings: data.settings || null,
+                };
+                renderInbox();
+                renderSettings();
+            } catch (error) {
+                if (error.quiet) return;
+                if (!inbox.chats.length) $('chats-note').textContent = 'Couldn’t load your messages. Try again in a bit.';
+            }
+        }
+
+        function selectTab(which, { focus = false } = {}) {
+            tab = which;
+            for (const [key, button, panel] of [['chats', $('tab-chats'), $('chats-wrap')], ['requests', $('tab-requests'), $('requests-wrap')]]) {
+                const on = key === which;
+                button.setAttribute('aria-selected', String(on));
+                button.tabIndex = on ? 0 : -1;
+                panel.hidden = !on;
+                if (on && focus) button.focus();
+            }
+        }
+        $('tab-chats').addEventListener('click', () => selectTab('chats'));
+        $('tab-requests').addEventListener('click', () => selectTab('requests'));
+        document.querySelector('.dm-tabs').addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            selectTab(tab === 'chats' ? 'requests' : 'chats', { focus: true });
+        });
+
+        /* ---------- New message: finding someone (the Players page's search, utils/players.js) ---------- */
+
+        let findTimer = 0;
+        let findSeq = 0;
+        async function find() {
+            const q = cleanQuery($('find').value);
+            const mine = ++findSeq;
+            const results = $('find-results');
+            if (!q) {
+                results.hidden = true;
+                results.replaceChildren();
+                $('find-hint').textContent = '';
+                return;
+            }
+            try {
+                const res = await fetch(`/api/leaderboard?action=players&q=${encodeURIComponent(q)}`);
+                const data = await res.json();
+                if (mine !== findSeq) return;
+                const names = (Array.isArray(data.names) ? data.names : []).map((p) => p.name)
+                    .filter((name) => typeof name === 'string' && name !== session.username);
+                results.replaceChildren(...names.map((name) => h('li', null,
+                    h('button', { type: 'button', class: 'dm-found-btn', onclick: () => { clearFind(); openThread(name); } },
+                        avatarFor(name), styleName(h('span', null, name), name)))));
+                results.hidden = !names.length;
+                $('find-hint').textContent = names.length ? '' : `Nobody’s name starts with “${q}”.`;
+            } catch {
+                if (mine === findSeq) $('find-hint').textContent = 'Couldn’t search just now. Try again in a moment.';
+            }
+        }
+        function clearFind() {
+            $('find').value = '';
+            $('find-results').hidden = true;
+            $('find-results').replaceChildren();
+            $('find-hint').textContent = '';
+        }
+        $('find').addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(find, 200); });
+        $('find-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            clearTimeout(findTimer);
+            await find();
+            const first = $('find-results').querySelector('button');
+            if (first) first.click();
+        });
+
+        /* ---------- One conversation ---------- */
+
+        // The conversation on screen: { with, id, status, canSend, why, reason, blocked, reported, messages, more }.
+        let current = null;
+        let pollTimer = 0;
+        let lastActivity = 0;
+
+        function bubbleTime(m) {
+            const d = new Date(m.at);
+            if (Number.isNaN(d.getTime())) return '';
+            return d.toDateString() === new Date().toDateString() ? timeFormat.format(d) : dayFormat.format(d);
+        }
+
+        // A message, with its time under the last of a run from the same person (within five minutes).
+        function bubble(m, next) {
+            const run = next && next.me === m.me && Date.parse(next.at) - Date.parse(m.at) < 5 * 60 * 1000;
+            return h('li', { class: 'dm-msg', dataset: { ...flags({ me: m.me }), id: m.id } },
+                h('span', { class: 'sr-only' }, m.me ? 'You: ' : `${current.with}: `),
+                h('p', { class: 'dm-bubble' }, m.text),
+                run ? null : h('span', { class: 'dm-time' }, bubbleTime(m)));
+        }
+
+        function renderMessages({ keepScroll = false } = {}) {
+            const scroll = $('scroll');
+            const fromBottom = scroll.scrollHeight - scroll.scrollTop;
+            const list = current.messages;
+            $('messages').replaceChildren(...list.map((m, i) => bubble(m, list[i + 1])));
+            $('older').hidden = !current.more;
+            const last = list[list.length - 1];
+            $('seen').hidden = !(current.seen && last && last.me);
+            if (keepScroll) scroll.scrollTop = scroll.scrollHeight - fromBottom;
+            else scroll.scrollTop = scroll.scrollHeight;
+        }
+
+        const NOTICES = {
+            request: () => [`${current.with} wants to message you. Reply or accept to start talking; they aren’t told you’ve seen it until you do.`,
+                [['Accept', 'btn btn-sm', () => answer('accept')], ['Decline', 'btn btn-outline btn-sm', () => answer('decline')]]],
+            declined: () => [`You declined ${current.with}’s message request. Send a message if you’d like to talk after all.`, []],
+        };
+
+        function renderThread() {
+            const t = current;
+            $('thread-empty').hidden = true;
+            $('thread-body').hidden = false;
+            $('thread-avatar').replaceChildren(avatarFor(t.with, { className: 'dm-thread-avatar' }));
+            $('thread-title').replaceChildren(nameLink(t.with));
+            $('messages').setAttribute('aria-label', `Messages with ${t.with}`);
+            $('block-btn').textContent = t.blocked ? 'Unblock' : 'Block';
+            $('report-btn').disabled = t.reported || !t.messages.some((m) => !m.me);
+            $('report-btn').textContent = t.reported ? 'Reported' : 'Report';
+
+            // What's said over the box: an incoming request's Accept and Decline, or why you can't send right now.
+            let text = '';
+            let actions = [];
+            if (NOTICES[t.status] && (t.status !== 'request' || t.canSend)) [text, actions] = NOTICES[t.status]();
+            if (!t.canSend && t.reason) {
+                text = t.reason;
+                actions = t.why === 'you-blocked' ? [['Unblock', 'btn btn-outline btn-sm', (e) => unblock(t.with, e.currentTarget)]] : [];
+            } else if (t.status === null && t.canSend) {
+                text = `You and ${t.with} haven’t talked yet. Your first message is a request: you can send more once they accept it.`;
+            }
+            $('notice').hidden = !text;
+            $('notice-text').textContent = text;
+            $('notice-actions').replaceChildren(...actions.map(([label, cls, fn]) => h('button', { class: cls, type: 'button', onclick: fn }, label)));
+
+            $('text').disabled = !t.canSend;
+            $('send').disabled = !t.canSend;
+            $('text').placeholder = t.canSend ? (t.status === 'request' ? 'Reply to accept…' : 'Write a message…') : 'You can’t send a message right now';
+            hint();
+            renderMessages();
+        }
+
+        function setView(view) {
+            layout.dataset.view = view;
+        }
+
+        async function openThread(name, { push = true } = {}) {
+            stopPolling();
+            if (push && new URLSearchParams(location.search).get('with') !== name) history.pushState(null, '', `?with=${encodeURIComponent(name)}`);
+            current = { with: name, messages: [], more: false, status: null, canSend: false };
+            $('thread-empty').hidden = true;
+            $('thread-body').hidden = false;
+            $('thread-title').replaceChildren(styleName(h('span', null, name), name));
+            $('thread-avatar').replaceChildren(avatarFor(name, { className: 'dm-thread-avatar' }));
+            $('messages').replaceChildren();
+            $('notice').hidden = false;
+            $('notice-text').textContent = 'Loading…';
+            $('notice-actions').replaceChildren();
+            setView('thread');
+            renderInbox();
+            // On phones the conversation takes the list's place: bring it onto the screen.
+            if (phone.matches) $('thread').scrollIntoView({ block: 'start' });
+            try {
+                const { res, data } = await api(`&with=${encodeURIComponent(name)}`);
+                if (!current || current.with !== name) return;
+                if (!res.ok) {
+                    $('notice-text').textContent = data.error || 'Couldn’t open that conversation.';
+                    $('text').disabled = true;
+                    $('send').disabled = true;
+                    return;
+                }
+                current = {
+                    with: data.with,
+                    id: data.thread ? data.thread.id : null,
+                    status: data.thread ? data.thread.status : null,
+                    seen: Boolean(data.thread && data.thread.seen),
+                    canSend: data.canSend === true,
+                    why: data.why,
+                    reason: data.reason,
+                    blocked: data.blocked === true,
+                    reported: data.reported === true,
+                    messages: (data.messages || []).map(cleanShownMessage).filter(Boolean),
+                    more: data.more === true,
+                };
+                if (current.with !== name) history.replaceState(null, '', `?with=${encodeURIComponent(current.with)}`);
+                const last = current.messages[current.messages.length - 1];
+                lastActivity = last ? Date.parse(last.at) : 0;
+                renderThread();
+                // Reading it marked it read: the list and the header catch up.
+                const row = [...inbox.chats, ...inbox.requests].find((t) => t.with === current.with);
+                if (row && row.unread) { row.unread = 0; inbox.unread = Math.max(0, inbox.unread - 1); renderInbox(); }
+                if (!phone.matches) $('text').focus({ preventScroll: true });
+                schedulePoll();
+            } catch (error) {
+                if (!error.quiet) $('notice-text').textContent = 'Couldn’t open that conversation. Try again in a bit.';
+            }
+        }
+
+        function closeThread() {
+            stopPolling();
+            current = null;
+            $('thread-body').hidden = true;
+            $('thread-empty').hidden = false;
+            setView('list');
+            renderInbox();
+        }
+
+        $('back').addEventListener('click', () => {
+            history.pushState(null, '', location.pathname);
+            closeThread();
+            $('find').focus({ preventScroll: true });
+        });
+        window.addEventListener('popstate', () => {
+            const name = new URLSearchParams(location.search).get('with');
+            if (name) openThread(name, { push: false });
+            else closeThread();
+        });
+
+        $('older').addEventListener('click', async () => {
+            if (!current || !current.messages.length) return;
+            const button = $('older');
+            button.disabled = true;
+            try {
+                const { res, data } = await api(`&with=${encodeURIComponent(current.with)}&before=${encodeURIComponent(current.messages[0].id)}`);
+                if (!res.ok) throw new Error();
+                const older = (data.messages || []).map(cleanShownMessage).filter(Boolean);
+                current.messages = [...older, ...current.messages];
+                current.more = data.more === true;
+                renderMessages({ keepScroll: true });
+            } catch (error) {
+                if (!error.quiet) toast('Couldn’t load older messages.', 'error');
+            }
+            button.disabled = false;
+        });
+
+        /* ---------- Asking for new messages ---------- */
+
+        function stopPolling() {
+            clearTimeout(pollTimer);
+            pollTimer = 0;
+        }
+
+        function schedulePoll() {
+            stopPolling();
+            if (!current || !current.id || document.visibilityState !== 'visible') return;
+            pollTimer = setTimeout(poll, pollDelay(Date.now() - lastActivity));
+        }
+
+        async function poll() {
+            if (!current || !current.id) return;
+            const t = current;
+            const last = t.messages[t.messages.length - 1];
+            try {
+                const res = await fetch(`${API}&thread=${encodeURIComponent(t.id)}${last ? `&after=${encodeURIComponent(last.id)}` : ''}`);
+                if (res.status === 401) { sessionExpired(); showOut(); return; }
+                const data = await res.json();
+                if (current !== t) return;
+                if (res.ok && !data.gone) {
+                    const known = new Set(t.messages.map((m) => m.id));
+                    const fresh = (data.messages || []).map(cleanShownMessage).filter((m) => m && !known.has(m.id));
+                    const statusChanged = data.status && data.status !== t.status;
+                    if (statusChanged) {
+                        // Accepted (or something else changed): ask for the whole picture again.
+                        openThread(t.with, { push: false });
+                        return;
+                    }
+                    if (fresh.length) {
+                        t.messages.push(...fresh);
+                        lastActivity = Date.now();
+                        updateRow(t, fresh[fresh.length - 1]);
+                    }
+                    if (fresh.length || data.seen !== t.seen) {
+                        t.seen = data.seen === true;
+                        const scroll = $('scroll');
+                        const atBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
+                        renderMessages({ keepScroll: !atBottom });
+                    }
+                }
+            } catch { /* try again next time */ }
+            schedulePoll();
+        }
+
+        // The conversation's row in the list, after a message in or out.
+        function updateRow(t, m) {
+            const rows = [...inbox.chats, ...inbox.requests];
+            let found = rows.find((r) => r.with === t.with);
+            if (!found) {
+                found = { id: t.id, with: t.with, status: t.status, unread: 0, seen: false, last: null };
+                inbox.chats.unshift(found);
+            }
+            found.last = { me: m.me, text: m.text.replace(/\s+/g, ' ').slice(0, 80), at: m.at };
+            found.status = t.status;
+            found.unread = 0;
+            if (t.status !== 'request') {
+                inbox.requests = inbox.requests.filter((r) => r !== found);
+                inbox.chats = [found, ...inbox.chats.filter((r) => r !== found)];
+            }
+            renderInbox();
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'visible') { stopPolling(); return; }
+            if (current && current.id) poll();
+            loadInbox();
+        });
+
+        /* ---------- Sending ---------- */
+
+        function hint() {
+            const length = $('text').value.length;
+            $('text-hint').textContent = length > DM.textMax - 100 ? `${fmt(length)} / ${fmt(DM.textMax)}` : '';
+            // Grows with what's typed, up to about six lines.
+            const box = $('text');
+            box.style.height = 'auto';
+            box.style.height = `${Math.min(box.scrollHeight + 4, 160)}px`;
+        }
+        $('text').addEventListener('input', hint);
+        // Enter sends and Shift+Enter starts a new line; on touch screens Enter is a new line and Send sends.
+        $('text').addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' || e.shiftKey || e.isComposing || matchMedia('(pointer: coarse)').matches) return;
+            e.preventDefault();
+            $('compose').requestSubmit();
+        });
+
+        let sending = false;
+        $('compose').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!current || sending) return;
+            const text = cleanMessage($('text').value);
+            if (!text) {
+                if ($('text').value.trim()) toast(`Keep it to ${fmt(DM.textMax)} characters.`, 'error');
+                return;
+            }
+            const t = current;
+            sending = true;
+            $('send').disabled = true;
+            try {
+                const { res, data } = await api('', { do: 'send', to: t.with, text });
+                if (!res.ok) {
+                    toast(data.error || 'Couldn’t send that. Try again?', 'error');
+                    if (res.status === 403 || res.status === 409) openThread(t.with, { push: false });
+                    return;
+                }
+                $('text').value = '';
+                hint();
+                if (current !== t) return;
+                const m = cleanShownMessage(data.message);
+                if (m && !t.messages.some((x) => x.id === m.id)) t.messages.push(m);
+                lastActivity = Date.now();
+                const wasNew = !t.id || t.status !== data.thread.status;
+                t.id = data.thread.id;
+                t.status = data.thread.status;
+                t.seen = false;
+                if (m) updateRow(t, m);
+                if (wasNew) {
+                    // A new request, or an accepted one: the notice and the box change too.
+                    openThread(t.with, { push: false });
+                } else {
+                    renderMessages();
+                    schedulePoll();
+                }
+            } catch (error) {
+                if (!error.quiet) toast('Couldn’t send that. Try again?', 'error');
+            } finally {
+                sending = false;
+                if (current && current.canSend) $('send').disabled = false;
+                if (!phone.matches) $('text').focus({ preventScroll: true });
+            }
+        });
+
+        /* ---------- Requests, blocking and reporting ---------- */
+
+        async function answer(what) {
+            const t = current;
+            try {
+                const { res, data } = await api('', { do: what, with: t.with });
+                if (!res.ok) throw new Error(data.error || 'Couldn’t do that. Try again?');
+                toast(what === 'accept' ? `You can talk to ${t.with} now.` : 'Request declined.', 'success');
+                inbox.requests = inbox.requests.filter((r) => r.with !== t.with);
+                if (what === 'decline') {
+                    history.pushState(null, '', location.pathname);
+                    closeThread();
+                } else {
+                    openThread(t.with, { push: false });
+                }
+                loadInbox();
+            } catch (error) {
+                if (!error.quiet) toast(error.message, 'error');
+            }
+        }
+
+        async function unblock(name, button) {
+            if (button) button.disabled = true;
+            try {
+                const { res, data } = await api('', { do: 'unblock', name });
+                if (!res.ok) throw new Error(data.error || 'Couldn’t unblock them. Try again?');
+                toast(`You unblocked ${name}.`, 'success');
+                await loadInbox();
+                if (current && current.with === name) openThread(name, { push: false });
+            } catch (error) {
+                if (!error.quiet) toast(error.message, 'error');
+                if (button) button.disabled = false;
+            }
+        }
+
+        $('block-btn').addEventListener('click', async () => {
+            const t = current;
+            if (!t) return;
+            if (t.blocked) return unblock(t.with, $('block-btn'));
+            if (!confirm(`Block ${t.with}? Neither of you will be able to message the other, and your conversation leaves your list. They aren’t told. You can unblock them under Message settings.`)) return;
+            try {
+                const { res, data } = await api('', { do: 'block', name: t.with });
+                if (!res.ok) throw new Error(data.error || 'Couldn’t block them. Try again?');
+                toast(`You blocked ${t.with}.`, 'success');
+                await loadInbox();
+                openThread(t.with, { push: false });
+            } catch (error) {
+                if (!error.quiet) toast(error.message, 'error');
+            }
+        });
+
+        const reportDialog = $('report-dialog');
+        $('report-btn').addEventListener('click', () => {
+            if (!current) return;
+            $('report-lead').textContent = `The admins will see the last ${DM.reportShown} messages between you and ${current.with}, and nothing else. Report anything that’s mean, creepy or doesn’t belong on the site.`;
+            $('report-reason').value = '';
+            $('report-block').checked = !current.blocked;
+            $('report-block').closest('label').hidden = current.blocked;
+            $('report-status').textContent = '';
+            reportDialog.showModal();
+            $('report-reason').focus();
+        });
+        const closeReport = () => reportDialog.close();
+        $('report-close').addEventListener('click', closeReport);
+        $('report-cancel').addEventListener('click', closeReport);
+        reportDialog.addEventListener('click', (e) => { if (e.target === reportDialog) closeReport(); });
+        $('report-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const t = current;
+            if (!t) return;
+            $('report-send').disabled = true;
+            $('report-status').dataset.tone = 'info';
+            $('report-status').textContent = 'Sending…';
+            try {
+                const block = $('report-block').checked && !t.blocked;
+                const { res, data } = await api('', { do: 'report', with: t.with, reason: $('report-reason').value, block });
+                if (!res.ok) throw new Error(data.error || 'Couldn’t send your report. Try again?');
+                closeReport();
+                toast(res.status === 201 ? 'Thanks! The admins will take a look.' : 'You already reported this conversation.', 'success');
+                if (block) await loadInbox();
+                openThread(t.with, { push: false });
+            } catch (error) {
+                if (!error.quiet) {
+                    $('report-status').dataset.tone = 'error';
+                    $('report-status').textContent = error.message;
+                }
+            } finally {
+                $('report-send').disabled = false;
+            }
+        });
+
+        /* ---------- Settings ---------- */
+
+        $('requests-on').addEventListener('change', async (e) => {
+            const box = e.currentTarget;
+            box.disabled = true;
+            try {
+                const { res, data } = await api('', { do: 'settings', requests: box.checked });
+                if (!res.ok) throw new Error(data.error || 'Couldn’t save that. Try again?');
+                toast(box.checked ? 'Anyone can send you message requests.' : 'Nobody new can message you now.', 'success');
+                if (inbox.settings) inbox.settings.requests = box.checked;
+            } catch (error) {
+                box.checked = !box.checked;
+                if (!error.quiet) toast(error.message, 'error');
+            }
+            box.disabled = false;
+        });
+
+        /* ---------- Start ---------- */
+
+        async function start() {
+            const { loggedIn } = await sessionReady;
+            if (!loggedIn) return showOut();
+            $('state-loading').hidden = true;
+            $('state-in').hidden = false;
+            await loadInbox();
+            const name = new URLSearchParams(location.search).get('with');
+            if (name) openThread(name, { push: false });
+            setInterval(() => { if (document.visibilityState === 'visible') loadInbox(); }, DM.poll.inbox);
+        }
+        document.addEventListener('trusty:session', (e) => { if (!e.detail.loggedIn) showOut(); });
+
+        start();
+    </script>
+</body>
+</html>

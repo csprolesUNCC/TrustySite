@@ -15,6 +15,7 @@ import { analyticsOverview } from './analytics.js';
 import { listRequests, tagRequest } from './feature-requests.js';
 import { listDeletions, accountAction } from './account-deletion.js';
 import { listAvatars, sendAvatarToAdmin, moderateAvatar } from './avatars.js';
+import { listDmReports, moderateDm } from './dms.js';
 
 // Reporting Draw Trusty drawings, and the admin panel (pages/admin.html). Both are served from existing
 // functions so they don't take up more Vercel functions:
@@ -27,6 +28,9 @@ import { listAvatars, sendAvatarToAdmin, moderateAvatar } from './avatars.js';
 //     GET &view=avatars: profile pictures, most reported first, and the accounts blocked from putting them up.
 //     GET &view=avatar&id=: one picture, even one reports took down (utils/avatars.js).
 //     POST { kind: 'avatar', do: 'remove' | 'block' | 'dismiss', id } or { kind: 'avatar', do: 'unblock', userId }.
+//     GET &view=dms: reported conversations (as they were when reported) and accounts stopped from sending messages
+//       (utils/dms.js). The only messages the admin panel ever shows are the ones someone reported.
+//     POST { kind: 'dm', do: 'dismiss' | 'ban', id } or { kind: 'dm', do: 'unban', userId }.
 //     GET &view=daily: Daily Games results that were flagged or reported (utils/daily.js).
 //     POST { kind: 'daily', do: 'remove' | 'dismiss', id }: take one down, or clear its flags and reports.
 //     GET &view=transfers: HayPay payments of TRANSFER.review clicks or more, newest first (utils/transfer.js).
@@ -210,6 +214,8 @@ export default async function adminApi(req, res) {
         if (req.method === 'GET' && view === 'avatars') return await listAvatars(res);
         if (req.method === 'GET' && view === 'avatar') return await sendAvatarToAdmin(req, res);
         if (req.method === 'POST' && req.body?.kind === 'avatar') return await moderateAvatar(req, res, user);
+        if (req.method === 'GET' && view === 'dms') return await listDmReports(res);
+        if (req.method === 'POST' && req.body?.kind === 'dm') return await moderateDm(req, res, user);
         if (req.method === 'GET' && view === 'daily') {
             res.setHeader('Cache-Control', 'no-store');
             return res.status(200).json({ results: await listFlagged() });

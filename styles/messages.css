@@ -1,0 +1,231 @@
+/* The Messages page (pages/messages.html): the list of conversations on the left, the open one on the right. On
+   phones it's one or the other (data-view on #dm-layout). Everything sits inside .panel, which the dark themes
+   already put back on paper with dark ink, so the bubbles' light backgrounds keep their dark text. */
+
+.dm-page-head { padding-block: clamp(20px, 3vw, 32px) 0; }
+.dm-page-head h1 { margin-bottom: 0; font-size: clamp(2rem, 4.4vw, 2.8rem); }
+/* The list and the conversation fill the screen under the heading, so the box to type in is always in sight. */
+.dm-layout.section-tight { padding-top: 16px; }
+
+.dm-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+/* ---------- The list ---------- */
+.dm-side { display: flex; flex-direction: column; min-width: 0; padding: 16px; }
+.dm-find { position: relative; }
+.dm-find .field { margin-bottom: 10px; }
+.dm-find .hint:empty { display: none; }
+.dm-found {
+  margin: -4px 0 12px;
+  padding: 4px;
+  list-style: none;
+  border: 1.5px dashed var(--rule);
+  border-radius: 8px;
+}
+.dm-found-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+  text-align: left;
+}
+.dm-found-btn:hover, .dm-found-btn:focus-visible { background: var(--paper-deep); }
+
+.dm-tabs { margin-bottom: 8px; }
+.dm-tabs .tab { flex: 1 1 0; padding-inline: 8px; font-size: 1.05rem; }
+.dm-count {
+  margin-left: 2px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #d6334b;
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: .75rem;
+  font-weight: 800;
+  vertical-align: 2px;
+}
+
+.dm-list { margin: 0; padding: 0; list-style: none; }
+.dm-list-note { margin: 10px 4px; font-size: .92rem; }
+.dm-row + .dm-row { border-top: 1.5px dashed var(--rule); }
+.dm-row-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px;
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.dm-row-link:hover, .dm-row-link:focus-visible { background: var(--paper-deep); }
+.dm-row[data-open] .dm-row-link { background: var(--note-blue); }
+.dm-row-avatar { --av-size: 40px; }
+.dm-row-main { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.dm-row-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.dm-row-name { min-width: 0; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.dm-row-when { flex: none; color: var(--pencil); font-size: .75rem; font-weight: 600; }
+.dm-row-last { overflow: hidden; color: var(--ink-soft); font-size: .88rem; text-overflow: ellipsis; white-space: nowrap; }
+.dm-row[data-unread] .dm-row-last { color: var(--ink); font-weight: 700; }
+.dm-row-tag { flex: none; }
+.dm-dot {
+  flex: none;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #d6334b;
+  color: #fff;
+  font-size: .72rem;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+}
+
+/* ---------- One conversation ---------- */
+.dm-thread {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: clamp(440px, calc(100svh - var(--header-h) - 150px), 860px);
+  padding: 0;
+  overflow: hidden;
+}
+.dm-pick {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  text-align: center;
+}
+.dm-pick img { width: 110px; height: auto; }
+.dm-pick-title { margin: 6px 0 0; font-family: var(--font-marker); font-size: 1.3rem; }
+.dm-pick .muted { max-width: 34ch; margin: 0; }
+
+.dm-convo { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.dm-convo[hidden] { display: none; }
+.dm-thread-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 2px solid var(--ink);
+}
+.dm-back { display: none; }
+.dm-thread-avatar { --av-size: 40px; }
+.dm-thread-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: 1.1rem;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dm-thread-title a { color: inherit; }
+.dm-thread-actions { display: flex; flex: none; gap: 2px; }
+
+.dm-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px;
+  background:
+    repeating-linear-gradient(transparent 0 calc(var(--line) - 1px), var(--rule-faint) calc(var(--line) - 1px) var(--line));
+}
+.dm-older { display: flex; justify-content: center; }
+.dm-older:has(> [hidden]) { display: none; }
+.dm-messages { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.dm-msg { display: flex; flex-direction: column; align-items: flex-start; max-width: min(78%, 560px); }
+.dm-msg[data-me] { align-self: flex-end; align-items: flex-end; }
+.dm-bubble {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 14px 14px 14px 4px;
+  background: #fff;
+  color: var(--ink);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dm-msg[data-me] .dm-bubble { border-radius: 14px 14px 4px 14px; background: var(--note-yellow); }
+.dm-time { margin: 2px 4px 6px; color: var(--pencil); font-size: .72rem; font-weight: 600; }
+.dm-seen { margin: 2px 4px 0; color: var(--pencil); font-size: .75rem; font-weight: 700; text-align: right; }
+
+.dm-notice {
+  padding: 10px 14px;
+  border-top: 1.5px dashed var(--rule);
+  background: var(--note-blue);
+}
+.dm-notice p { margin: 0; font-size: .92rem; font-weight: 600; }
+.dm-notice .btn-row { margin-top: 8px; gap: 8px; }
+.dm-notice .btn-row:empty { display: none; }
+
+.dm-compose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: end;
+  padding: 10px 14px 12px;
+  border-top: 2px solid var(--ink);
+}
+.dm-compose textarea {
+  width: 100%;
+  min-height: 44px;
+  max-height: 160px;
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 10px 6px 10px 6px / 6px 10px 6px 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.35;
+  resize: none;
+}
+.dm-compose textarea:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(31, 79, 191, .18); }
+.dm-compose textarea:disabled { background: var(--paper-deep); cursor: not-allowed; }
+.dm-compose-hint { grid-column: 1 / -1; margin: 0; color: var(--pencil); font-size: .78rem; font-weight: 600; }
+.dm-compose-hint:empty { display: none; }
+
+/* ---------- Settings ---------- */
+.dm-settings { max-width: 760px; }
+.dm-check { display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer; }
+.dm-check input { width: 20px; height: 20px; accent-color: var(--blue); }
+.dm-check-hint { margin: 4px 0 0 30px; font-size: .9rem; }
+.dm-sub { margin: 22px 0 8px; font-family: var(--font-marker); font-weight: 400; font-size: 1.15rem; }
+.dm-blocked { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dm-blocked li { display: flex; align-items: center; gap: 10px; }
+.dm-blocked a { font-weight: 700; }
+.dm-blocked .btn { margin-left: auto; }
+.dm-rules { margin: 0; padding-left: 1.2em; }
+.dm-rules li + li { margin-top: 6px; }
+#report-dialog .dm-check { margin-bottom: 12px; }
+
+/* ---------- Phones: the list or the conversation ---------- */
+@media (max-width: 760px) {
+  .dm-layout { grid-template-columns: minmax(0, 1fr); }
+  .dm-layout[data-view="thread"] .dm-side { display: none; }
+  .dm-layout[data-view="list"] .dm-thread { display: none; }
+  .dm-thread-head { gap: 6px; padding-inline: 8px; }
+  .dm-back { display: inline-flex; padding-inline: 10px; font-size: 1.2rem; }
+  .dm-thread { height: calc(100svh - var(--header-h) - 20px); min-height: 380px; scroll-margin-top: calc(var(--header-h) + 10px); }
+  .dm-thread-avatar { --av-size: 32px; }
+  .dm-thread-actions .btn { padding-inline: 6px; }
+  .dm-msg { max-width: 86%; }
+}

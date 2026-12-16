@@ -1080,6 +1080,19 @@ a.account-name:hover .account-avatar { box-shadow: 0 0 0 2px var(--blue); }
 .mail-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .mail-quote { color: var(--ink-soft); font-style: italic; }
 .mail-when { color: var(--pencil); font-size: .78rem; font-weight: 600; }
+/* The link to direct messages at the top of the list (pages/messages.html), with how many have something new. */
+.mail-messages { align-items: center; margin-bottom: 4px; border: 1.5px dashed var(--rule); }
+.mail-messages[data-unread="1"] { background: var(--note-yellow); }
+.mail-messages .mail-text { flex: 1; }
+.mail-messages-count {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #d6334b;
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 800;
+}
 .menu-open .mail-panel { display: none; }
 /* Under the name, next to the Shop (or Admin) button, while the full nav shows */
 .account-under { display: flex; align-items: center; gap: 6px; }

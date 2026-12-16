@@ -404,3 +404,38 @@ button.an-tile[aria-pressed="true"] { box-shadow: inset 0 -5px 0 var(--blue); }
 .admin-blocked li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border: 1.5px dashed var(--rule); border-radius: 8px; background: var(--card); }
 .admin-blocked .btn { margin-left: auto; }
 .admin-picture .admin-drawing-actions .btn { flex-basis: 100%; white-space: normal; }
+
+/* Reported messages (utils/dms.js): each report with the conversation as it was, the reported player's messages marked */
+.admin-dm-reports { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.admin-dm-report {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 2px solid var(--red);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+.admin-dm-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.admin-dm-reason { margin: 0; font-style: italic; }
+.admin-dm-msgs {
+  display: grid;
+  gap: 6px;
+  max-height: 420px;
+  margin: 0;
+  padding: 10px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1.5px dashed var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.admin-dm-msgs li { display: grid; grid-template-columns: minmax(80px, max-content) minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; }
+.admin-dm-msgs li[data-reported] { padding: 2px 6px; border-radius: 6px; background: var(--note-pink); }
+.admin-dm-who { font-weight: 750; overflow-wrap: anywhere; }
+.admin-dm-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-dm-when { color: var(--pencil); font-size: .78rem; white-space: nowrap; }
+@media (max-width: 560px) {
+  .admin-dm-msgs li { grid-template-columns: minmax(0, 1fr) auto; }
+  .admin-dm-text { grid-column: 1 / -1; }
+}

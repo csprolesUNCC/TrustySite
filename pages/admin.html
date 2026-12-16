@@ -45,7 +45,7 @@
             <header class="page-head container">
                 <p class="eyebrow">Admins only</p>
                 <h1>Admin Panel</h1>
-                <p class="lead">Everything the admins look after, sorted into four drawers on the left: <strong>Moderation</strong> (drawings, profile pictures, usernames, Daily Games results, deleting accounts), <strong>Communication</strong> (notifications, events and banners, emails), <strong>Economy</strong> (HayPay payments, weekly prizes, what the shop sells) and <strong>Site</strong> (web analytics, sign-ups, a health check and a log of what every admin did).</p>
+                <p class="lead">Everything the admins look after, sorted into four drawers on the left: <strong>Moderation</strong> (drawings, profile pictures, reported messages, usernames, Daily Games results, deleting accounts), <strong>Communication</strong> (notifications, events and banners, emails), <strong>Economy</strong> (HayPay payments, weekly prizes, what the shop sells) and <strong>Site</strong> (web analytics, sign-ups, a health check and a log of what every admin did).</p>
             </header>
 
             <section class="section-tight container admin-layout" aria-label="Admin tools">
@@ -58,6 +58,7 @@
                         <ul class="admin-group-list" id="group-moderation" hidden>
                             <li><a href="#drawings" data-tab="drawings">Drawings</a></li>
                             <li><a href="#pictures" data-tab="pictures">Profile pictures</a></li>
+                            <li><a href="#dms" data-tab="dms">Reported messages</a></li>
                             <li><a href="#users" data-tab="users">Usernames</a></li>
                             <li><a href="#daily" data-tab="daily">Daily Games</a></li>
                             <li><a href="#deletions" data-tab="deletions">Account deletions</a></li>
@@ -126,6 +127,23 @@
                     <div id="pictures-blocked-wrap" hidden>
                         <h3 class="admin-subtitle">Blocked from putting up pictures</h3>
                         <ul class="admin-blocked" id="pictures-blocked" aria-label="Accounts blocked from putting up profile pictures"></ul>
+                    </div>
+                </section>
+
+                <section class="admin-panel" id="panel-dms" aria-labelledby="title-dms" data-tab="dms" hidden>
+                    <h2 class="admin-panel-title" id="title-dms">Reported messages</h2>
+                    <p class="muted" id="dms-rule"></p>
+                    <div class="admin-head">
+                        <p class="admin-summary" id="dms-summary" role="status"></p>
+                    </div>
+                    <ul class="admin-dm-reports" id="dm-reports" aria-label="Reported conversations, newest first"></ul>
+                    <div id="dm-banned-wrap" hidden>
+                        <h3 class="admin-subtitle">Stopped from sending messages</h3>
+                        <ul class="admin-blocked" id="dm-banned" aria-label="Accounts stopped from sending messages"></ul>
+                    </div>
+                    <div id="dm-done-wrap" hidden>
+                        <h3 class="admin-subtitle">Recently dealt with</h3>
+                        <ul class="admin-blocked" id="dm-done" aria-label="Reports already dealt with, newest first"></ul>
                     </div>
                 </section>
 
@@ -427,6 +445,7 @@
         import { DELETION } from '/scripts/core/account-deletion.js';
         import { RANGES, DEFAULT_RANGE, DIMENSIONS, NONE, KEEP_DAYS, change } from '/scripts/core/analytics.js';
         import { AVATAR } from '/scripts/core/avatars.js';
+        import { DM } from '/scripts/core/dms.js';
 
         // Everything here comes from utils/moderation.js (?action=admin on api/leaderboard.js), which checks
         // that you're an admin on every request. Names come from other users, so they're only ever set as text.
@@ -713,6 +732,105 @@
                 await loadPictures();
             } catch {
                 toast('Couldn’t unblock that account. Try again?', 'error');
+                button.disabled = false;
+            }
+        }
+
+        /* ---------- Reported messages (utils/dms.js) ---------- */
+
+        // Only conversations a player reported are ever shown here, as they were when reported: their last
+        // DM.reportShown messages. Messages come from players, so they're only ever set as text.
+        $('dms-rule').textContent = `Conversations players reported, with the last ${DM.reportShown} messages as they were when reported (the reported player’s are marked). Nothing else anyone sends is ever shown here. Looks fine closes the report. Stop messages closes every report about that player and stops their account sending any more messages; they can still read what they get. Reports are deleted after ${DM.reportKeepDays} days.`;
+
+        const DM_DONE = { dismissed: 'Looked fine', banned: 'Stopped from sending messages' };
+
+        function dmReportCard(r) {
+            const card = h('li', { class: 'admin-dm-report' },
+                h('div', { class: 'admin-dm-head' },
+                    h('span', null, nameLink(r.reported, 'admin-user-name'), ' reported by ', nameLink(r.reporter, 'admin-user-name')),
+                    h('span', { class: 'admin-drawing-meta' }, formatTime(r.at))),
+                r.reason ? h('p', { class: 'admin-dm-reason' }, `“${r.reason}”`) : null,
+                h('ol', { class: 'admin-dm-msgs', 'aria-label': 'The reported messages, oldest first' }, r.messages.map((m) => h('li', { dataset: m.reported ? { reported: '1' } : null },
+                    h('span', { class: 'admin-dm-who' }, m.name),
+                    h('span', { class: 'admin-dm-text' }, m.text),
+                    h('span', { class: 'admin-dm-when' }, formatTime(m.at))))),
+                h('div', { class: 'admin-drawing-actions' },
+                    h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => dmAction(r, card, 'dismiss') }, 'Looks fine'),
+                    h('button', { type: 'button', class: 'btn btn-danger btn-sm', onclick: () => dmAction(r, card, 'ban') }, `Stop ${r.reported} sending messages`)));
+            return card;
+        }
+
+        function dmBannedRow(b) {
+            const row = h('li', null,
+                nameLink(b.name, 'admin-drawing-name'),
+                h('span', { class: 'admin-drawing-meta' }, [b.by ? `by ${b.by}` : null, formatDate(b.at)].filter(Boolean).join(' · ')),
+                h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => dmUnban(b, row) }, 'Let them message again'));
+            return row;
+        }
+
+        const dmDoneRow = (r) => h('li', null,
+            h('span', null, nameLink(r.reported, 'admin-drawing-name'), ' reported by ', nameLink(r.reporter, null)),
+            h('span', { class: 'admin-drawing-meta' }, [DM_DONE[r.status] || r.status, r.handledBy ? `by ${r.handledBy}` : null, formatTime(r.handledAt)].filter(Boolean).join(' · ')));
+
+        async function loadDms() {
+            const summary = $('dms-summary');
+            summary.textContent = 'Loading reports…';
+            try {
+                const { res, data, denied } = await request('&view=dms');
+                if (denied) return;
+                if (!res.ok || !Array.isArray(data.open)) throw new Error(`HTTP ${res.status}`);
+                $('dm-reports').replaceChildren(...data.open.map(dmReportCard));
+                summary.textContent = data.open.length
+                    ? `${plural(data.open.length, 'report')} to look at, newest first.`
+                    : 'No reports to look at. Nice.';
+                const banned = Array.isArray(data.banned) ? data.banned : [];
+                $('dm-banned-wrap').hidden = !banned.length;
+                $('dm-banned').replaceChildren(...banned.map(dmBannedRow));
+                const done = Array.isArray(data.done) ? data.done : [];
+                $('dm-done-wrap').hidden = !done.length;
+                $('dm-done').replaceChildren(...done.map(dmDoneRow));
+            } catch {
+                loaded.delete('dms');
+                $('dm-reports').replaceChildren();
+                summary.replaceChildren('Couldn’t load the reports. ', retryButton('dms'));
+            }
+        }
+
+        async function dmAction(r, card, action) {
+            if (action === 'ban' && !confirm(`Stop ${r.reported} sending messages? Every open report about them is closed too. You can undo it at the bottom of this panel.`)) return;
+            const buttons = [...card.querySelectorAll('button')];
+            buttons.forEach((b) => { b.disabled = true; });
+            try {
+                const { res, data, denied } = await request('', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'dm', do: action, id: r.id }),
+                });
+                if (denied) return;
+                if (!res.ok && res.status !== 409) throw new Error(data.error || `HTTP ${res.status}`);
+                toast(res.status === 409 ? (data.error || 'Someone already dealt with that one.') : action === 'ban' ? `${r.reported} can’t send messages now.` : 'Report closed.', res.status === 409 ? 'error' : 'success');
+                await loadDms();
+            } catch {
+                toast('Couldn’t do that. Try again?', 'error');
+                buttons.forEach((b) => { b.disabled = false; });
+            }
+        }
+
+        async function dmUnban(b, row) {
+            const button = row.querySelector('button');
+            button.disabled = true;
+            try {
+                const { res, data, denied } = await request('', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'dm', do: 'unban', userId: b.userId }),
+                });
+                if (denied) return;
+                if (!res.ok && res.status !== 409) throw new Error(data.error || `HTTP ${res.status}`);
+                toast(`${b.name || 'That account'} can send messages again.`, 'success');
+                await loadDms();
+            } catch {
+                toast('Couldn’t do that. Try again?', 'error');
                 button.disabled = false;
             }
         }
@@ -1904,7 +2022,7 @@
         const links = [...document.querySelectorAll('.admin-nav a[data-tab]')];
         const panels = Object.fromEntries([...document.querySelectorAll('.admin-panel')].map((p) => [p.dataset.tab, p]));
         const loaders = {
-            drawings: loadDrawings, pictures: loadPictures, users: loadUsers, daily: loadDaily, deletions: loadDeletions,
+            drawings: loadDrawings, pictures: loadPictures, dms: loadDms, users: loadUsers, daily: loadDaily, deletions: loadDeletions,
             announce: loadAnnounce, events: loadEvents, email: loadEmail, requests: loadRequests,
             payments: loadPayments, weekly: loadWeekly, shop: loadShop,
             analytics: loadAnalytics, stats: loadStats, health: loadHealth, log: loadLog,
