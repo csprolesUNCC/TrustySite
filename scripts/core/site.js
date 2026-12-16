@@ -137,7 +137,7 @@ export function sessionRenamed(username) {
   publishSession();
 }
 
-// Pages that hand out clicks (Trusty TV, Trustle, Flappy, Trustis, Snake) report the new total so the header clicker keeps up.
+// Pages that hand out clicks (Trusty TV, Trustle, Flappy, Trustis, Snake, Run) report the new total so the header clicker keeps up.
 export function announceClicks(clicks, added) {
   document.dispatchEvent(new CustomEvent('trusty:clicks', { detail: { clicks, added } }));
 }
@@ -400,6 +400,7 @@ const NAV = [
     { href: '/pages/games/trustis.html', label: 'Trustis' },
     { href: '/pages/games/draw.html', label: 'Draw Trusty' },
     { href: '/pages/games/snake.html', label: 'Trusty Snake' },
+    { href: '/pages/games/run.html', label: 'Trusty Run' },
   ] },
   { href: '/pages/casino.html', label: 'Casino', items: [
     { href: '/pages/games/casino.html', label: 'Trusty Blackjack' },

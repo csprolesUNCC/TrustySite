@@ -53,7 +53,7 @@ export async function weeklySettings(db) {
  * Puts a finished game on this week's board if it beats the player's best there. Never throws: a problem here
  * never stops the score saving or paying.
  * @param {{ userId: string, username: string }} user
- * @param {'flappy' | 'draw' | 'trustis' | 'snake'} game
+ * @param {'flappy' | 'draw' | 'trustis' | 'snake' | 'run'} game
  * @param {number} score
  */
 export async function recordWeekly(user, game, score, at = new Date()) {

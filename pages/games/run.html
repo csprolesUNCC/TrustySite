@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en" class="game-page">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Trusty Run — Trusty da Horse</title>
+    <meta name="description" content="Trusty Run: jump the pencils and duck the paper planes as Trusty races across the notebook page. How far can he go before he trips?">
+    <link rel="canonical" href="https://trustydahorse.com/pages/games/run.html">
+    <meta name="theme-color" content="#fbf8f0">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Trusty da Horse">
+    <meta property="og:url" content="https://trustydahorse.com/pages/games/run.html">
+    <meta property="og:title" content="Trusty Run">
+    <meta property="og:description" content="Jump the pencils, duck the paper planes. How far can he go?">
+    <meta property="og:image" content="https://trustydahorse.com/images/trusty/trusty.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- Where this page sits on the site, for Google to show in place of its address -->
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://trustydahorse.com/"},
+                {"@type": "ListItem", "position": 2, "name": "Games", "item": "https://trustydahorse.com/pages/games.html"},
+                {"@type": "ListItem", "position": 3, "name": "Trusty Run", "item": "https://trustydahorse.com/pages/games/run.html"}
+            ]
+        }
+    </script>
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/mobile-icon.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/images/icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/icons/icon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/icons/icon-16x16.png">
+    <link rel="preload" href="/fonts/permanent-marker-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles/stylesheet.css">
+    <script>/* Item Shop theme, before the page draws (scripts/core/site.js) */ try { if (localStorage.getItem('isUserLoggedIn') === 'true' && localStorage.getItem('trusty:theme')) document.documentElement.dataset.siteTheme = localStorage.getItem('trusty:theme'); } catch (e) {}</script>
+    <link rel="stylesheet" href="/styles/games.css">
+    <script type="module" src="/scripts/core/site.js"></script>
+    <script> window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; </script>
+    <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+    <trusty-header></trusty-header>
+
+    <main id="main">
+        <div class="container game-head">
+            <a class="back-link" href="/pages/games.html">All games</a>
+            <div class="game-title-row">
+                <div>
+                    <p class="eyebrow">No internet? Trusty doesn't care.</p>
+                    <h1>Trusty Run</h1>
+                </div>
+                <div class="game-actions">
+                    <button class="btn btn-outline btn-sm mute-btn" type="button" id="mute-btn" aria-pressed="false">
+                        <svg class="icon icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9c1.2 1.6 1.2 4.4 0 6M18.5 6.5c2.5 3 2.5 8 0 11"/></svg>
+                        <svg class="icon icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+                        Mute
+                    </button>
+                    <button class="btn btn-outline btn-sm" type="button" id="focus-btn" aria-pressed="false">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+                        Full screen
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="container game-layout">
+            <section class="game-main run-game" aria-label="Game">
+                <div class="stage run-stage" id="stage" tabindex="0" aria-label="Trusty Run. Press Space or tap to jump, the down arrow or swipe down to duck.">
+                    <canvas id="game" aria-hidden="true"></canvas>
+                    <button class="btn btn-outline btn-sm focus-close" type="button" data-focus-close hidden>&#10005; Exit</button>
+                    <p class="focus-hint">Turn your phone sideways for a bigger view.</p>
+
+                    <div class="stage-overlay" id="overlay-start">
+                        <p class="overlay-kicker">Trusty's off!</p>
+                        <h2 class="overlay-title" id="start-title">Loading&hellip;</h2>
+                        <p class="overlay-sub"><span class="desktop-only">Press <kbd>Space</kbd> or <kbd>&uarr;</kbd> to jump, <kbd>&darr;</kbd> to duck.</span><span class="touch-only">Tap the board to jump, swipe down to duck.</span></p>
+                        <div class="overlay-actions">
+                            <button class="btn btn-lg" type="button" id="start-btn" disabled>Start running</button>
+                        </div>
+                    </div>
+
+                    <div class="stage-overlay" id="overlay-pause" hidden>
+                        <h2 class="overlay-title">Paused</h2>
+                        <div class="overlay-actions"><button class="btn btn-lg" type="button" id="resume-btn">Resume</button></div>
+                    </div>
+
+                    <div class="stage-overlay" id="overlay-over" hidden>
+                        <p class="overlay-kicker">Trusty tripped!</p>
+                        <div class="overlay-score" id="over-score">0</div>
+                        <span class="overlay-badge" id="over-badge" hidden>New best!</span>
+                        <p class="overlay-sub" id="over-sub"></p>
+                        <div class="overlay-actions"><button class="btn btn-lg" type="button" id="again-btn">Run again</button></div>
+                    </div>
+                </div>
+
+                <div class="touch-pad run-pad">
+                    <button class="pad-btn" type="button" id="duck-btn"><span aria-hidden="true">&#9660;</span> Duck</button>
+                    <button class="pad-btn" type="button" id="jump-btn"><span aria-hidden="true">&#9650;</span> Jump</button>
+                </div>
+            </section>
+
+            <aside class="game-side">
+                <div class="panel">
+                    <h2 class="panel-title">Your scores</h2>
+                    <div class="stat-grid">
+                        <div class="stat"><span class="stat-label">Last run</span><span class="stat-value" id="stat-last">0</span></div>
+                        <div class="stat"><span class="stat-label">Best</span><span class="stat-value" id="stat-best">0</span></div>
+                    </div>
+                    <p class="side-note" data-auth-show="out">Playing as a guest, so your best only saves on this device. <a id="login-link" href="/pages/auth/login.html">Log in</a> to get on the leaderboard and earn clicks.</p>
+                    <!-- GAME_REWARDS.run in scripts/games/game-rewards.js (tests/rewards.test.js checks this says the same) -->
+                    <p class="side-note" data-auth-show="in">Every run earns 5 clicks for every 50 points, up to 500 clicks a day.</p>
+                </div>
+
+                <div class="panel">
+                    <h2 class="panel-title">Farthest runs</h2>
+                    <ol class="board" id="leaderboard" aria-label="Trusty Run top 10"></ol>
+                    <div class="panel-foot"><a class="text-link" href="/pages/leaderboard.html#run">Full leaderboard</a></div>
+                </div>
+
+                <div class="panel">
+                    <h2 class="panel-title">How to play</h2>
+                    <ul class="how-to">
+                        <li class="desktop-only"><span class="keys"><kbd>Space</kbd><kbd>&uarr;</kbd></span> Jump (hold it to jump higher)</li>
+                        <li class="desktop-only"><span class="keys"><kbd>&darr;</kbd></span> Duck (or drop faster mid-jump)</li>
+                        <li class="desktop-only"><span class="keys"><kbd>P</kbd><kbd>Esc</kbd></span> Pause</li>
+                        <li class="touch-only"><span class="keys">&#9650;</span> Tap the board or Jump to jump, hold for higher</li>
+                        <li class="touch-only"><span class="keys">&#9660;</span> Swipe down on the board or hold Duck</li>
+                        <li><span class="keys">&#9999;&#65039;</span> Jump the pencils. Paper planes show up later: duck under the middle ones.</li>
+                        <li><span class="keys">&#127769;</span> He speeds up as he goes, and every 700 points the lights go out for a bit.</li>
+                    </ul>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <trusty-footer></trusty-footer>
+
+    <script type="module">
+        import { fmt, toast, onSession, sessionExpired, loginHref, announceClicks } from '/scripts/core/site.js';
+        import { fetchBoard, renderList, renderSkeleton, renderStatus } from '/scripts/games/leaderboard.js';
+        import {
+            loadImage, inkSprite, setupCanvas, offscreen, drawRuledPaper, sound, bindMuteButton, bindFocusMode,
+            isForeignKey, isActivationKey, localBest, saveLocalBest, fontsReady, bringIntoView,
+        } from '/scripts/games/game-kit.js';
+
+        // Trusty Run: Trusty runs along the bottom of a notebook page, faster and faster, jumping pencils and ducking
+        // paper planes, like the browser's offline dinosaur game. Everything is in world units on an 800x400 page and
+        // runs in fixed 60-a-second steps (drawing blends between them), so it plays the same on any screen.
+        // The score is how far he ran; utils/run.js stops it at the same MAX_SCORE.
+        const W = 800, H = 400, GROUND = 332;
+        const HORSE_X = 64, HORSE_W = 88, HORSE_H = Math.round(88 * 1173 / 1536), DUCK_W = 100, DUCK_H = 44;
+        const STEP_MS = 1000 / 60;
+        const GRAVITY = 0.72;
+        const LIFT_MIN = 36;       // letting go of jump only cuts it short once he's this high
+        const DROP_V = 6;          // ...and then he goes up no faster than this
+        const START_SPEED = 8, MAX_SPEED = 17, ACCEL = 0.0013;
+        const POINTS_PER_PX = 0.02;
+        const MAX_SCORE = 99999;
+        const CLEAR_STEPS = 90;    // a moment of open page before the first pencil
+        const PLANES_FROM = 250;   // paper planes start flying at this score
+        const NIGHT_EVERY = 700, NIGHT_LENGTH = 250;
+        const PENCIL_W = 20, PENCIL_GAP = 4;
+        // How high above the ground a plane's top flies: low ones are jumped, middle ones ducked, high ones run under.
+        const PLANE_LANES = [40, 68, 120];
+        const INK = '#1b1b1f';
+        const jumpSpeed = (speed) => 12 + speed / 12;
+        const airSteps = (speed) => (2 * jumpSpeed(speed)) / GRAVITY;
+
+        const $ = (id) => document.getElementById(id);
+        const stage = $('stage');
+        const { ctx, scale } = setupCanvas($('game'), W, H);
+        const overlays = { start: $('overlay-start'), pause: $('overlay-pause'), over: $('overlay-over') };
+        const sounds = { ding: sound('/sound/bubble.mp3', { volume: 0.5 }), crash: sound('/sound/vineboom.m4a', { volume: 0.7 }), horse: sound('/sound/horse.m4a') };
+
+        let state = 'loading'; // loading | intro | playing | paused | over
+        let sprite = null;
+        let paper = null;
+        let loggedIn = null;
+        let best = 0;          // logged in, the account's best (on the leaderboard); otherwise this device's
+        let overAt = 0;
+
+        let horse, obstacles, clouds, dust, speed, distance, prevDistance, score, steps, flashUntil, night;
+        let jumpHeld = false;
+        let bufferUntil = -1;  // a jump pressed just before landing still happens
+        const duckers = new Set(); // whatever is holding duck down: the key, the pad, a finger on the board
+
+        const MARKS = Array.from({ length: 34 }, () => ({ x: Math.random() * W, dy: 8 + Math.random() * 46, len: 2 + Math.random() * 10 }));
+
+        /* ---------- Rules ---------- */
+
+        function reset() {
+            horse = { y: GROUND - HORSE_H, prevY: GROUND - HORSE_H, vy: 0, onGround: true, ducking: false, released: true };
+            obstacles = [];
+            dust = [];
+            clouds = [0, 1, 2].map((i) => ({ x: 140 + i * 260 + Math.random() * 80, prevX: 0, y: 40 + Math.random() * 110, s: 0.7 + Math.random() * 0.5 }));
+            for (const c of clouds) c.prevX = c.x;
+            speed = START_SPEED;
+            distance = 0;
+            prevDistance = 0;
+            score = 0;
+            steps = 0;
+            flashUntil = 0;
+            night = 0;
+            jumpHeld = false;
+            bufferUntil = -1;
+            duckers.clear();
+            $('stat-last').textContent = '0';
+        }
+
+        function jump() {
+            horse.onGround = false;
+            horse.ducking = false;
+            horse.vy = -jumpSpeed(speed);
+            horse.released = !jumpHeld;
+            bufferUntil = -1;
+        }
+
+        function pressJump() {
+            if (state !== 'playing') return;
+            jumpHeld = true;
+            if (horse.onGround) jump();
+            else bufferUntil = steps + 7;
+        }
+
+        function releaseJump() {
+            jumpHeld = false;
+            if (horse) horse.released = true;
+        }
+
+        function spawn(prev) {
+            const plane = score >= PLANES_FROM && !(prev && prev.kind === 'plane') && Math.random() < 0.3;
+            let o;
+            if (plane) {
+                const lane = PLANE_LANES[Math.floor(Math.random() * PLANE_LANES.length)];
+                o = { kind: 'plane', w: 54, h: 26, y: GROUND - lane, extra: Math.random() < 0.5 ? 0.8 : 0, wobble: Math.random() * 6 };
+            } else {
+                // Groups of pencils only once he's going fast enough to clear them.
+                const most = speed >= 12.5 ? 3 : speed >= 10 ? 2 : 1;
+                const n = 1 + Math.floor(Math.random() * most);
+                const base = Math.random() < 0.45 ? 62 : 44;
+                const heights = Array.from({ length: n }, () => base + Math.round(Math.random() * 6));
+                const h = Math.max(...heights);
+                o = { kind: 'pencils', heights, w: n * PENCIL_W + (n - 1) * PENCIL_GAP, h, y: GROUND - h, extra: 0 };
+            }
+            o.x = W + 10;
+            o.prevX = o.x;
+            // The open page after it: always enough to land and jump again.
+            const min = Math.round(speed * airSteps(speed) * 0.62 + 110);
+            o.gap = min + Math.random() * min * 0.6;
+            return o;
+        }
+
+        function horseBox() {
+            if (horse.ducking) return { x: HORSE_X + 12, y: GROUND - DUCK_H + 8, w: DUCK_W - 26, h: DUCK_H - 10 };
+            return { x: HORSE_X + 14, y: horse.y + 10, w: HORSE_W - 28, h: HORSE_H - 14 };
+        }
+
+        function boxOf(o) {
+            if (o.kind === 'plane') return { x: o.x + 6, y: o.y + 7, w: o.w - 12, h: o.h - 14 };
+            return { x: o.x + 3, y: o.y + 12, w: o.w - 6, h: o.h - 12 };
+        }
+
+        const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+        function step() {
+            steps += 1;
+            speed = Math.min(MAX_SPEED, speed + ACCEL);
+            prevDistance = distance;
+            distance += speed;
+            const before = score;
+            score = Math.min(MAX_SCORE, Math.floor(distance * POINTS_PER_PX));
+            if (Math.floor(score / 100) > Math.floor(before / 100)) {
+                flashUntil = steps + 48;
+                if (score % 1000 < 100) sounds.horse.play();
+                else sounds.ding.play();
+            }
+
+            // Trusty
+            horse.prevY = horse.y;
+            const ducking = duckers.size > 0;
+            if (!horse.onGround) {
+                const lifted = GROUND - HORSE_H - horse.y;
+                if (horse.released && lifted >= LIFT_MIN && horse.vy < -DROP_V) horse.vy = -DROP_V;
+                horse.vy += GRAVITY * (ducking ? 3 : 1);
+                horse.y += horse.vy;
+                if (horse.y >= GROUND - HORSE_H) {
+                    horse.y = GROUND - HORSE_H;
+                    horse.vy = 0;
+                    horse.onGround = true;
+                }
+            }
+            if (horse.onGround && bufferUntil >= steps && !ducking) jump();
+            horse.ducking = ducking && horse.onGround;
+
+            // The page going by
+            for (const c of clouds) {
+                c.prevX = c.x;
+                c.x -= speed * 0.15;
+                if (c.x < -110) {
+                    c.x = W + 20 + Math.random() * 220;
+                    c.prevX = c.x;
+                    c.y = 40 + Math.random() * 110;
+                }
+            }
+            if (horse.onGround && steps % 6 === 0) dust.push({ x: HORSE_X + 18, y: GROUND - 3, r: 2.5, life: 22 });
+            for (const d of dust) { d.x -= speed * 0.45; d.r += 0.14; d.life -= 1; }
+            dust = dust.filter((d) => d.life > 0);
+
+            for (const o of obstacles) {
+                o.prevX = o.x;
+                o.x -= speed + o.extra;
+            }
+            obstacles = obstacles.filter((o) => o.x + o.w > -20);
+            const last = obstacles[obstacles.length - 1];
+            if (steps > CLEAR_STEPS && (!last || last.x + last.w + last.gap < W)) obstacles.push(spawn(last));
+
+            // Lights out every NIGHT_EVERY points, fading in and out.
+            const dark = score >= NIGHT_EVERY && score % NIGHT_EVERY < NIGHT_LENGTH ? 1 : 0;
+            night += Math.max(-0.02, Math.min(0.02, dark - night));
+
+            const me = horseBox();
+            if (obstacles.some((o) => overlap(me, boxOf(o)))) gameOver();
+        }
+
+        /* ---------- Drawing ---------- */
+
+        const lerp = (a, b, t) => a + (b - a) * t;
+
+        function drawCloud(c, x) {
+            ctx.save();
+            ctx.translate(x, c.y);
+            ctx.scale(c.s, c.s);
+            ctx.strokeStyle = 'rgba(90,93,99,.45)';
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(0, 20);
+            ctx.bezierCurveTo(-18, 20, -18, -4, 4, -2);
+            ctx.bezierCurveTo(8, -22, 38, -24, 44, -6);
+            ctx.bezierCurveTo(60, -16, 82, -2, 72, 14);
+            ctx.bezierCurveTo(84, 26, 64, 34, 56, 24);
+            ctx.lineTo(4, 24);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // A pencil standing on its eraser, point up.
+        function drawPencil(x, h) {
+            const top = GROUND - h;
+            const tip = 16;
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = INK;
+            ctx.lineJoin = 'round';
+            ctx.fillStyle = '#ffd34d';
+            ctx.fillRect(x, top + tip, PENCIL_W, h - tip);
+            ctx.fillStyle = '#f29bab';
+            ctx.fillRect(x, GROUND - 10, PENCIL_W, 10);
+            ctx.fillStyle = '#c9ccd3';
+            ctx.fillRect(x, GROUND - 16, PENCIL_W, 6);
+            ctx.strokeRect(x, top + tip, PENCIL_W, h - tip);
+            ctx.beginPath();
+            ctx.moveTo(x, GROUND - 16); ctx.lineTo(x + PENCIL_W, GROUND - 16);
+            ctx.moveTo(x, GROUND - 10); ctx.lineTo(x + PENCIL_W, GROUND - 10);
+            ctx.moveTo(x + PENCIL_W / 2, top + tip + 4); ctx.lineTo(x + PENCIL_W / 2, GROUND - 20);
+            ctx.stroke();
+            ctx.fillStyle = '#f3d9b1';
+            ctx.beginPath();
+            ctx.moveTo(x, top + tip); ctx.lineTo(x + PENCIL_W / 2, top); ctx.lineTo(x + PENCIL_W, top + tip); ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = INK;
+            ctx.beginPath();
+            ctx.moveTo(x + PENCIL_W * 0.32, top + 6); ctx.lineTo(x + PENCIL_W / 2, top); ctx.lineTo(x + PENCIL_W * 0.68, top + 6); ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawPlane(o, x) {
+            const flap = Math.sin(steps / 6 + o.wobble) * 2;
+            ctx.save();
+            ctx.translate(x, o.y + flap);
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = INK;
+            ctx.lineJoin = 'round';
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(0, 8); ctx.lineTo(54, 0); ctx.lineTo(54, 4); ctx.lineTo(20, 22); ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(20, 22); ctx.lineTo(24, 26); ctx.lineTo(54, 4);
+            ctx.moveTo(0, 8); ctx.lineTo(54, 4);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawGround(shift) {
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(0, GROUND + 1.5);
+            ctx.lineTo(W, GROUND + 1.5);
+            ctx.stroke();
+            ctx.strokeStyle = 'rgba(27,27,31,.45)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (const m of MARKS) {
+                const x = (((m.x - shift) % W) + W) % W;
+                ctx.moveTo(x, GROUND + m.dy);
+                ctx.lineTo(x + m.len, GROUND + m.dy);
+            }
+            ctx.stroke();
+        }
+
+        function drawHorse(blend, now) {
+            if (horse.ducking) {
+                ctx.drawImage(sprite, HORSE_X - 4, GROUND - DUCK_H + 2, DUCK_W, DUCK_H);
+                return;
+            }
+            const y = lerp(horse.prevY, horse.y, blend);
+            const shift = lerp(prevDistance, distance, blend);
+            let bob = 0;
+            let tilt = 0;
+            if (state === 'playing' || state === 'paused') {
+                if (horse.onGround) {
+                    bob = -Math.abs(Math.sin(shift / 24)) * 4;
+                    tilt = Math.sin(shift / 24) * 0.035;
+                } else {
+                    tilt = Math.max(-0.18, Math.min(0.18, horse.vy * 0.014));
+                }
+            } else if (state === 'over') {
+                tilt = 0.28;
+            } else {
+                bob = -Math.abs(Math.sin(now / 320)) * 2;
+            }
+            ctx.save();
+            ctx.translate(HORSE_X + HORSE_W / 2, y + HORSE_H / 2 + bob);
+            ctx.rotate(tilt);
+            ctx.drawImage(sprite, -HORSE_W / 2, -HORSE_H / 2, HORSE_W, HORSE_H);
+            ctx.restore();
+            if (state === 'over') {
+                // Seeing stars
+                ctx.strokeStyle = INK;
+                ctx.lineWidth = 2;
+                for (const [sx, sy] of [[HORSE_X + 70, y - 6], [HORSE_X + 88, y + 4], [HORSE_X + 54, y - 14]]) {
+                    ctx.beginPath();
+                    for (let i = 0; i < 3; i++) {
+                        const a = (i * Math.PI) / 3;
+                        ctx.moveTo(sx - Math.cos(a) * 5, sy - Math.sin(a) * 5);
+                        ctx.lineTo(sx + Math.cos(a) * 5, sy + Math.sin(a) * 5);
+                    }
+                    ctx.stroke();
+                }
+            }
+        }
+
+        const pad5 = (n) => String(Math.min(MAX_SCORE, n)).padStart(5, '0');
+
+        function drawScore() {
+            ctx.save();
+            ctx.font = '28px "Permanent Marker", "Comic Sans MS", cursive';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'top';
+            const blinking = steps < flashUntil && Math.floor(steps / 8) % 2 === 0;
+            if (!blinking) {
+                ctx.fillStyle = INK;
+                ctx.fillText(pad5(score), W - 20, 18);
+            }
+            if (best > 0) {
+                ctx.fillStyle = 'rgba(27,27,31,.5)';
+                ctx.fillText(`HI ${pad5(best)}`, W - 130, 18);
+            }
+            ctx.restore();
+        }
+
+        let blend = 1;
+        function draw(now) {
+            ctx.drawImage(paper, 0, 0, W, H);
+            const shift = lerp(prevDistance, distance, blend);
+            for (const c of clouds) drawCloud(c, lerp(c.prevX, c.x, blend));
+            drawGround(shift);
+            for (const o of obstacles) {
+                const x = lerp(o.prevX, o.x, blend);
+                if (o.kind === 'plane') drawPlane(o, x);
+                else o.heights.forEach((h, i) => drawPencil(x + i * (PENCIL_W + PENCIL_GAP), h));
+            }
+            ctx.strokeStyle = INK;
+            for (const d of dust) {
+                ctx.globalAlpha = Math.max(0, d.life / 22) * 0.5;
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+            drawHorse(blend, now);
+            if (state !== 'intro' && state !== 'loading') drawScore();
+            if (night > 0) {
+                // Lights out: the whole page turns inside out, light ink on a dark page.
+                ctx.save();
+                ctx.globalCompositeOperation = 'difference';
+                ctx.fillStyle = `rgba(255, 255, 255, ${night.toFixed(3)})`;
+                ctx.fillRect(0, 0, W, H);
+                ctx.restore();
+            }
+        }
+
+        let lastFrame = 0;
+        let clock = 0;
+        function frame(now) {
+            const elapsed = lastFrame ? Math.min(now - lastFrame, 3 * STEP_MS) : 0;
+            lastFrame = now;
+            if (state === 'playing') {
+                clock += elapsed;
+                while (clock >= STEP_MS && state === 'playing') {
+                    step();
+                    clock -= STEP_MS;
+                }
+                blend = state === 'playing' ? clock / STEP_MS : 1;
+            } else {
+                clock = 0;
+                blend = 1;
+            }
+            if (sprite) draw(now);
+            requestAnimationFrame(frame);
+        }
+
+        /* ---------- State ---------- */
+
+        function showOverlay(name) {
+            for (const [key, el] of Object.entries(overlays)) el.hidden = key !== name;
+        }
+
+        function begin() {
+            if (!sprite) return;
+            reset();
+            state = 'playing';
+            lastFrame = 0;
+            showOverlay(null);
+            stage.focus({ preventScroll: true });
+            bringIntoView();
+        }
+
+        function pause() {
+            if (state !== 'playing') return;
+            state = 'paused';
+            releaseJump();
+            duckers.clear();
+            showOverlay('pause');
+            $('resume-btn').focus({ preventScroll: true });
+        }
+
+        function resume() {
+            if (state !== 'paused') return;
+            state = 'playing';
+            lastFrame = 0;
+            showOverlay(null);
+            stage.focus({ preventScroll: true });
+        }
+
+        const canRestart = () => performance.now() - overAt > 500;
+
+        function gameOver() {
+            state = 'over';
+            overAt = performance.now();
+            horse.prevY = horse.y;
+            prevDistance = distance;
+            for (const o of obstacles) o.prevX = o.x;
+            for (const c of clouds) c.prevX = c.x;
+            releaseJump();
+            duckers.clear();
+            sounds.crash.play();
+            // A guest's best saves on the device. Logged in, it only changes once the leaderboard has saved it.
+            const isBest = score > 0 && (loggedIn ? score > best : saveLocalBest('run', score));
+            if (isBest && !loggedIn) best = score;
+            $('stat-last').textContent = fmt(score);
+            $('stat-best').textContent = fmt(best);
+            $('over-score').textContent = fmt(score);
+            $('over-badge').hidden = !isBest;
+            overSummary = `Trusty ran ${fmt(score)} ${score === 1 ? 'point' : 'points'}.`;
+            if (!loggedIn) overNote(`Best on this device: ${fmt(best)}.`);
+            else overNote(isBest ? 'Saving your score…' : `Your best is ${fmt(best)}.`);
+            showOverlay('over');
+            $('again-btn').focus({ preventScroll: true });
+            // Every logged-in run that scored goes to the API: a new best for the leaderboard, and clicks either way.
+            if (loggedIn && score > 0) submitScore(score, isBest);
+        }
+
+        /* ---------- Scores ---------- */
+
+        // The line under the final score: how far, then how saving it went.
+        let overSummary = '';
+        const overNote = (text) => { $('over-sub').textContent = `${overSummary} ${text}`; };
+        // Logged in, "New best!" means on the leaderboard, so it comes off if the save doesn't go through.
+        const notSaved = (text) => {
+            $('over-badge').hidden = true;
+            overNote(text);
+        };
+
+        // "+12 clicks!" for a run's reward, or why there wasn't one (scripts/games/game-rewards.js).
+        function rewardNote(reward) {
+            if (!reward) return '';
+            if (reward.added) {
+                announceClicks(reward.clicks, reward.added);
+                return ` +${fmt(reward.added)} clicks!`;
+            }
+            return reward.today >= reward.cap ? ` That’s today’s ${fmt(reward.cap)} clicks from Trusty Run.` : '';
+        }
+
+        // A logged-in player's run goes to utils/run.js: a new best goes on the leaderboard (and this week's), and
+        // every run earns its clicks.
+        async function submitScore(points, isBest) {
+            try {
+                const res = await fetch('/api/leaderboard?action=run', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ score: points }),
+                });
+                if (res.status === 401) {
+                    sessionExpired();
+                    notSaved('Not saved: your login expired.');
+                    return;
+                }
+                if (!res.ok) throw new Error(String(res.status));
+                const earned = rewardNote((await res.json().catch(() => ({}))).reward);
+                if (res.status === 201) {
+                    best = Math.max(best, points);
+                    $('stat-best').textContent = fmt(best);
+                    overNote(`Saved to the leaderboard!${earned}`);
+                    toast('High score saved!', 'success');
+                    loadLeaderboard({ fresh: true });
+                } else {
+                    // Not a best, or the account already has a better run (from another device, say).
+                    if (isBest) await loadPersonalBest();
+                    notSaved(`Your best is ${fmt(best)}.${earned}`);
+                }
+            } catch {
+                notSaved('Couldn’t save your score.');
+            }
+        }
+
+        async function loadPersonalBest() {
+            if (!loggedIn) return;
+            try {
+                const res = await fetch('/api/leaderboard?action=run&personal=1');
+                if (!res.ok) return;
+                const data = await res.json();
+                best = Math.max(best, Number(data.highScore) || 0);
+                $('stat-best').textContent = fmt(best);
+            } catch { /* keep the last known best */ }
+        }
+
+        async function loadLeaderboard({ fresh = false } = {}) {
+            const list = $('leaderboard');
+            if (!list.children.length) renderSkeleton(list, 5);
+            try {
+                const entries = await fetchBoard('run', { fresh });
+                if (entries.length) renderList(list, entries.slice(0, 10), { key: 'run' });
+                else renderStatus(list, 'No runs yet! Be the first.');
+            } catch {
+                renderStatus(list, 'Couldn’t load the leaderboard.', 'error');
+            }
+        }
+
+        /* ---------- Input ---------- */
+
+        const JUMP_KEYS = new Set([' ', 'ArrowUp', 'w', 'W']);
+        const DUCK_KEYS = new Set(['ArrowDown', 's', 'S']);
+
+        document.addEventListener('keydown', (e) => {
+            if (isForeignKey(e) || isActivationKey(e)) return;
+            if (JUMP_KEYS.has(e.key)) {
+                e.preventDefault();
+                if (state === 'playing') pressJump();
+                else if (e.repeat) return;
+                else if (state === 'intro') begin();
+                else if (state === 'paused') resume();
+                else if (state === 'over' && canRestart()) begin();
+            } else if (DUCK_KEYS.has(e.key)) {
+                e.preventDefault();
+                if (state === 'playing') duckers.add('key');
+            } else if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+                if (state === 'playing') pause();
+                else if (state === 'paused') resume();
+            }
+        });
+        document.addEventListener('keyup', (e) => {
+            if (JUMP_KEYS.has(e.key)) releaseJump();
+            else if (DUCK_KEYS.has(e.key)) duckers.delete('key');
+        });
+
+        // On the board: a press jumps (held, higher), and sliding the finger down ducks until it's lifted.
+        let touch = null;
+        stage.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('button, a')) return;
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            if (state === 'intro') return begin();
+            if (state === 'over') { if (canRestart()) begin(); return; }
+            if (state === 'paused') return resume();
+            if (state !== 'playing') return;
+            e.preventDefault();
+            touch = { id: e.pointerId, y: e.clientY, ducking: false };
+            try { stage.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+            pressJump();
+        });
+        stage.addEventListener('pointermove', (e) => {
+            if (!touch || e.pointerId !== touch.id || touch.ducking) return;
+            if (e.clientY - touch.y > 26) {
+                touch.ducking = true;
+                releaseJump();
+                duckers.add(`touch:${touch.id}`);
+            }
+        });
+        const liftFinger = (e) => {
+            if (!touch || e.pointerId !== touch.id) return;
+            releaseJump();
+            duckers.delete(`touch:${touch.id}`);
+            touch = null;
+        };
+        stage.addEventListener('pointerup', liftFinger);
+        stage.addEventListener('pointercancel', liftFinger);
+
+        // The pad under the board on touch screens: hold Jump to jump higher, hold Duck to stay down.
+        function holdButton(btn, press, release) {
+            btn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                try { btn.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+                btn.classList.add('is-pressed');
+                press();
+            });
+            const up = () => {
+                btn.classList.remove('is-pressed');
+                release();
+            };
+            btn.addEventListener('pointerup', up);
+            btn.addEventListener('pointercancel', up);
+            btn.addEventListener('contextmenu', (e) => e.preventDefault());
+            // Keyboard and switch users press the button itself (a click with no pointer behind it).
+            btn.addEventListener('click', (e) => {
+                if (e.detail !== 0) return;
+                press();
+                setTimeout(release, 300);
+            });
+        }
+        holdButton($('jump-btn'), () => {
+            if (state === 'playing') pressJump();
+            else if (state === 'intro' || state === 'paused') (state === 'intro' ? begin : resume)();
+            else if (state === 'over' && canRestart()) begin();
+        }, releaseJump);
+        holdButton($('duck-btn'), () => { if (state === 'playing') duckers.add('pad'); }, () => duckers.delete('pad'));
+
+        document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+        window.addEventListener('blur', () => { releaseJump(); duckers.clear(); });
+        $('start-btn').addEventListener('click', begin);
+        $('resume-btn').addEventListener('click', resume);
+        $('again-btn').addEventListener('click', () => { if (canRestart()) begin(); });
+        bindMuteButton($('mute-btn'));
+        bindFocusMode(stage, $('focus-btn'), () => stage.focus({ preventScroll: true }));
+        $('login-link').href = loginHref();
+
+        onSession(({ loggedIn: now }) => {
+            if (now === loggedIn) return;
+            loggedIn = now;
+            best = loggedIn ? 0 : localBest('run');
+            $('stat-best').textContent = fmt(best);
+            loadPersonalBest();
+        });
+        loadLeaderboard();
+
+        /* ---------- Load ---------- */
+
+        (async () => {
+            const [img] = await Promise.all([loadImage('/images/trusty/trusty-v2-768.webp'), fontsReady]);
+            // trusty.png faces left; he runs to the right, so he's turned round, as in Flappy Trusty.
+            sprite = inkSprite(img, { width: HORSE_W * scale, height: HORSE_H * scale, clearEdges: 4, flip: true });
+            const bg = offscreen(W, H, scale);
+            drawRuledPaper(bg.ctx, W, H, { line: 32, top: 0, margin: 48 });
+            paper = bg.canvas;
+            reset();
+            state = 'intro';
+            $('start-title').textContent = 'Trusty Run';
+            $('start-btn').disabled = false;
+            requestAnimationFrame(frame);
+        })();
+    </script>
+</body>
+</html>

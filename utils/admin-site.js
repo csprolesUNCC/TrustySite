@@ -42,7 +42,7 @@ export async function siteStats(res) {
         onToday('clicker.day'),
         onToday('daily.day'),
         onToday('mediaDaily.day'),
-        clicks.countDocuments({ $or: ['flappy', 'trustis', 'snake'].map((game) => ({ [`gameDaily.${game}.day`]: today })) }),
+        clicks.countDocuments({ $or: ['flappy', 'trustis', 'snake', 'run'].map((game) => ({ [`gameDaily.${game}.day`]: today })) }),
         clicks.countDocuments({ 'golden.day': today, 'golden.n': { $gt: 0 } }),
         db.collection('daily_scores').countDocuments({ savedAt: { $gte: new Date(Date.now() - 864e5) }, removed: { $ne: true } }),
         clicks.estimatedDocumentCount(),

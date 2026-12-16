@@ -26,6 +26,7 @@ const NAME_COPIES = [
     ['draw_scores', 'name'],
     ['trustis_scores', 'name'],
     ['snake_scores', 'name'],
+    ['run_scores', 'name'], // Trusty Run
     ['trustle', 'username'],
     ['profiles', 'username'],
     ['avatars', 'username'], // profile pictures (utils/avatars.js)

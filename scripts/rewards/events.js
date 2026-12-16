@@ -12,7 +12,7 @@ import { KINDS, KIND_NAMES, TIERS, tierOf, isFree, isEarned } from './shop.js';
 // The rewards an event can boost, by key, with the name the banner and the admin panel use.
 export const BOOSTS = {
   watch: 'Trusty TV and Radio',
-  games: 'Flappy, Trustis and Snake',
+  games: 'Flappy, Trustis, Snake and Trusty Run',
   trustle: 'Trustle',
   dailyGames: 'Daily Games posts',
   daily: 'the daily bonus',
