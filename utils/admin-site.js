@@ -2,18 +2,25 @@ import { ObjectId } from 'mongodb';
 import { connectToDatabase } from './db.js';
 import connectToUsersDatabase from './connect.js';
 import { currentEvent } from './events.js';
-import { dayOf } from '../scripts/rewards/milestones.js';
+import { dayOf, dayBefore } from '../scripts/rewards/milestones.js';
+import { weekOf, weekBefore } from '../scripts/games/weekly.js';
 import { itemById, isEarned } from '../scripts/rewards/shop.js';
 
 // The admin panel's overviews (pages/admin.html), served from utils/moderation.js (?action=admin, admins only).
 // They only read what the site already keeps; nothing here changes anything.
-//   GET &view=stats: accounts, sign-ups a day for the last STATS_DAYS days, and how many people did each thing
-//     today (Eastern). Live counts of who's on the site come from the lobby, which the page asks itself.
+//   GET &view=stats: accounts, sign-ups a day for the last STATS_DAYS days and a week (Monday to Sunday, like the
+//     weekly boards) for the last STATS_WEEKS weeks, and how many people did each thing today (Eastern) and in the
+//     last 7 days. Live counts of who's on the site come from the lobby, which the page asks itself.
 //   GET &view=health: whether the databases answer, which settings are there (never their values), whether the
 //     room server answers, whether the event can be read, and how hard TrustyGPT's rate limit is being leaned on.
 //   GET &view=shop: what the Item Shop sells most and how many clicks it's taken, and what the weekly boards paid.
 
 const STATS_DAYS = 30;
+const STATS_WEEKS = 12;
+// Only the day each player last did something is kept, so "in the last 7 days" is everyone whose last day is one of
+// them. Golden Trusties and the Item Shop keep their counts for that last day only (a later day with none replaces
+// it), so those two weekly counts are at least what they say (the page marks them).
+const WEEK_AT_LEAST = ['golden', 'shoppers'];
 const TIMEZONE = 'America/New_York'; // the site's days are Eastern, like dayOf()
 const ROOMS_TIMEOUT_MS = 3000;
 const GEMINI = { limit: 40, windowMs: 10 * 60 * 1000 }; // the same as api/gemini.js's RATE_LIMIT and RATE_WINDOW_MS
@@ -24,13 +31,35 @@ const TOP_ITEMS = 25;
 
 export async function siteStats(res) {
     const today = dayOf();
-    const since = Date.now() - (STATS_DAYS + 1) * 864e5;
+    let from = today; // the first of the last 7 days, today included
+    for (let i = 1; i < 7; i += 1) from = dayBefore(from);
+    const weeks = [weekOf()];
+    while (weeks.length < STATS_WEEKS) weeks.push(weekBefore(weeks[weeks.length - 1]));
+    // A day early, so the oldest week's Monday (Eastern) is covered whatever the clocks did.
+    const since = Math.min(Date.now() - (STATS_DAYS + 1) * 864e5, Date.parse(`${weeks[weeks.length - 1]}T00:00:00Z`) - 864e5);
+    const lastWeek = new Date(Date.now() - 7 * 864e5);
     const [{ db: usersDb }, db] = await Promise.all([connectToUsersDatabase(), connectToDatabase()]);
     const users = usersDb.collection('users');
     const clicks = db.collection('click_game');
-    const onToday = (field) => clicks.countDocuments({ [field]: today });
+    const scores = db.collection('daily_scores');
+    // Each counter is the day it was last used, as 'YYYY-MM-DD', so a later string is a later day.
+    const counts = (when) => {
+        const on = (field) => ({ [field]: when });
+        const count = (field) => clicks.countDocuments(on(field));
+        return [
+            count('clicker.day'),
+            count('daily.day'),
+            count('mediaDaily.day'),
+            clicks.countDocuments({ $or: ['flappy', 'trustis', 'snake', 'run'].map((game) => on(`gameDaily.${game}.day`)) }),
+            clicks.countDocuments({ ...on('golden.day'), 'golden.n': { $gt: 0 } }),
+            count('quests.day'), // set when a quest is claimed (utils/quests.js)
+            count('bank.day'), // set by the day's first bet or payout (utils/bank.js)
+            clicks.countDocuments({ ...on('shop.day'), 'shop.today': { $gt: 0 } }),
+        ];
+    };
+    const ACTIVE_KEYS = ['clickers', 'bonus', 'watchers', 'gamers', 'golden', 'quests', 'bettors', 'shoppers'];
 
-    const [total, byDay, clickers, bonus, watchers, gamers, golden, posts, players, questers, bettors, shoppers, senders] = await Promise.all([
+    const [total, byDay, players, todays, lastSeven, senders, weekSenders, posts, weekPosts] = await Promise.all([
         users.estimatedDocumentCount(),
         users.aggregate([
             { $match: { _id: { $gte: ObjectId.createFromTime(Math.floor(since / 1000)) } } },
@@ -39,34 +68,48 @@ export async function siteStats(res) {
                 n: { $sum: 1 },
             } },
         ]).toArray(),
-        onToday('clicker.day'),
-        onToday('daily.day'),
-        onToday('mediaDaily.day'),
-        clicks.countDocuments({ $or: ['flappy', 'trustis', 'snake', 'run'].map((game) => ({ [`gameDaily.${game}.day`]: today })) }),
-        clicks.countDocuments({ 'golden.day': today, 'golden.n': { $gt: 0 } }),
-        db.collection('daily_scores').countDocuments({ savedAt: { $gte: new Date(Date.now() - 864e5) }, removed: { $ne: true } }),
         clicks.estimatedDocumentCount(),
-        onToday('quests.day'), // set when a quest is claimed (utils/quests.js)
-        onToday('bank.day'), // set by the day's first bet or payout (utils/bank.js)
-        clicks.countDocuments({ 'shop.day': today, 'shop.today': { $gt: 0 } }),
+        Promise.all(counts(today)),
+        Promise.all(counts({ $gte: from })),
         clicks.countDocuments({ 'transfer.day': today, 'transfer.sent': { $gt: 0 } }),
+        // HayPay writes every payment down, so the week's senders are counted from those.
+        db.collection('transfers').aggregate([
+            { $match: { at: { $gte: lastWeek }, status: 'done' } },
+            { $group: { _id: '$from' } },
+            { $count: 'n' },
+        ]).toArray(),
+        scores.countDocuments({ savedAt: { $gte: new Date(Date.now() - 864e5) }, removed: { $ne: true } }),
+        scores.countDocuments({ savedAt: { $gte: lastWeek }, removed: { $ne: true } }),
     ]);
 
     // Every day of the last STATS_DAYS, newest first, with the days nobody signed up on as 0.
-    const counts = new Map(byDay.map((d) => [d._id, d.n]));
+    const signups = new Map(byDay.map((d) => [d._id, d.n]));
     const days = [];
     for (let i = 0; i < STATS_DAYS; i += 1) {
         const day = dayOf(Date.now() - i * 864e5);
-        if (!days.some((d) => d.day === day)) days.push({ day, n: counts.get(day) || 0 });
+        if (!days.some((d) => d.day === day)) days.push({ day, n: signups.get(day) || 0 });
     }
     const sum = (n) => days.slice(0, n).reduce((all, d) => all + d.n, 0);
+    // The same sign-ups by week (a day's week from noon UTC, which is that day in Eastern too).
+    const byWeek = new Map(weeks.map((week) => [week, 0]));
+    for (const [day, n] of signups) {
+        const week = weekOf(Date.parse(`${day}T12:00:00Z`));
+        if (byWeek.has(week)) byWeek.set(week, byWeek.get(week) + n);
+    }
+    const active = (list, extra) => ({ ...Object.fromEntries(ACTIVE_KEYS.map((key, i) => [key, list[i]])), ...extra });
 
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({
         today,
         accounts: { total, players, today: sum(1), week: sum(7), month: sum(STATS_DAYS) },
         days,
-        active: { clickers, bonus, watchers, gamers, golden, quests: questers, bettors, shoppers, senders, posts },
+        weeks: weeks.map((week) => ({ week, n: byWeek.get(week) })),
+        active: active(todays, { senders, posts }),
+        week: {
+            from,
+            active: active(lastSeven, { senders: weekSenders[0]?.n || 0, posts: weekPosts }),
+            atLeast: WEEK_AT_LEAST,
+        },
     });
 }
 
