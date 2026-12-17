@@ -642,6 +642,12 @@ function adminStats() {
     accounts: { total: NAMES.length + 40, players: NAMES.length, today: sum(1), week: sum(7), month: sum(30) },
     days,
     active: { clickers: 7, bonus: 6, watchers: 3, gamers: 4, golden: 2, quests: 3, bettors: 5, shoppers: 1, senders: 1, posts: dailyScores.length },
+    weeks: Array.from({ length: 12 }, (_, i) => i).reduce((list, i) => [...list, { week: i ? weekBefore(list[i - 1].week) : weekOf(), n: (i * 11 + 9) % 17 }], []),
+    week: {
+      from: dayOf(Date.now() - 6 * 864e5),
+      active: { clickers: 19, bonus: 15, watchers: 8, gamers: 11, golden: 5, quests: 9, bettors: 12, shoppers: 3, senders: 4, posts: dailyScores.length + 14 },
+      atLeast: ['golden', 'shoppers'],
+    },
   };
 }
 // The admin panel's Web analytics (utils/analytics.js), made up: the same sample every time for a range, smaller

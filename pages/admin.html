@@ -1876,8 +1876,9 @@
 
         /* ---------- Sign-ups and activity ---------- */
 
-        // Accounts and sign-ups from the users db, today's activity from click_game (utils/admin-site.js), and who's
-        // on the site right now from the lobby (scripts/core/presence.js), which this page is already connected to.
+        // Accounts and sign-ups (a day and a week) from the users db, today's and the last 7 days' activity from
+        // click_game (utils/admin-site.js), and who's on the site right now from the lobby (scripts/core/presence.js),
+        // which this page is already connected to.
         const ACTIVE = [
             ['clickers', 'clicked Trusty'],
             ['bonus', 'collected the daily bonus'],
@@ -1888,11 +1889,26 @@
             ['bettors', 'bet clicks at the Casino'],
             ['shoppers', 'bought something in the Item Shop'],
             ['senders', 'sent clicks on HayPay'],
-            ['posts', 'Daily Games posts in the last 24 hours'],
+            ['posts', 'Daily Games posts'],
         ];
+        // The posts tile says its own span; the rest are players.
+        const activeText = (key, text, span) => key === 'posts' ? `${text} in the last ${span}` : `Players who ${text}`;
         let live = null;
 
-        const stat = (n, text) => h('div', { class: 'admin-stat' }, h('dt', null, text), h('dd', null, n === null ? '…' : fmt(n)));
+        const stat = (n, text, atLeast = false) => h('div', { class: 'admin-stat' }, h('dt', null, text),
+            h('dd', null, n === null ? '…' : `${fmt(n)}${atLeast ? '+' : ''}`, atLeast ? h('span', { class: 'sr-only' }, ' or more') : null));
+        // A bar chart as a table: a row per day or week, newest first.
+        const countTable = (id, caption, head, rows) => {
+            const most = Math.max(1, ...rows.map((r) => r.n));
+            return h('div', { class: 'admin-table-wrap' }, h('table', { class: 'admin-table admin-days', id },
+                h('caption', { class: 'sr-only' }, caption),
+                h('thead', null, h('tr', null, h('th', { scope: 'col' }, head), h('th', { scope: 'col', class: 'num' }, 'New accounts'))),
+                h('tbody', null, rows.map((r) => h('tr', null,
+                    h('th', { scope: 'row' }, r.label),
+                    h('td', { class: 'num' },
+                        h('span', { class: 'admin-bar', 'aria-hidden': 'true', style: `--w: ${(r.n / most).toFixed(3)}` }),
+                        fmt(r.n)))))));
+        };
 
         function liveLine() {
             return live
@@ -1909,7 +1925,9 @@
                 if (!res.ok || !data.accounts || !Array.isArray(data.days)) throw new Error(`HTTP ${res.status}`);
                 const a = data.accounts;
                 summary.textContent = `${plural(a.total, 'account')}; ${fmt(a.today)} new today, ${fmt(a.week)} this week and ${fmt(a.month)} in the last ${data.days.length} days.`;
-                const most = Math.max(1, ...data.days.map((d) => d.n));
+                const week = data.week && data.week.active ? data.week : null;
+                const atLeast = new Set(week && Array.isArray(week.atLeast) ? week.atLeast : []);
+                const weeks = Array.isArray(data.weeks) ? data.weeks : [];
                 $('stats').replaceChildren(
                     h('p', { class: 'admin-live', id: 'stats-live', 'aria-live': 'polite' }, liveLine()),
                     h('section', { class: 'admin-users', 'aria-labelledby': 'stats-totals-title' },
@@ -1921,17 +1939,19 @@
                             stat(a.week, 'New in 7 days'))),
                     h('section', { class: 'admin-users', 'aria-labelledby': 'stats-active-title' },
                         h('h3', { class: 'admin-subhead', id: 'stats-active-title' }, 'Today (Eastern)'),
-                        h('dl', { class: 'admin-stats' }, ACTIVE.map(([key, text]) => stat(Number(data.active?.[key]) || 0, key === 'posts' ? text : `Players who ${text}`)))),
+                        h('dl', { class: 'admin-stats' }, ACTIVE.map(([key, text]) => stat(Number(data.active?.[key]) || 0, activeText(key, text, '24 hours'))))),
+                    week ? h('section', { class: 'admin-users', 'aria-labelledby': 'stats-week-title' },
+                        h('h3', { class: 'admin-subhead', id: 'stats-week-title' }, `Last 7 days (${dateLine(week.from)} – today)`),
+                        h('dl', { class: 'admin-stats' }, ACTIVE.map(([key, text]) => stat(Number(week.active[key]) || 0, activeText(key, text, '7 days'), atLeast.has(key)))),
+                        atLeast.size ? h('p', { class: 'admin-note' }, 'A + means at least that many: Golden Trusties and the Item Shop only keep each player’s last day, so a player who caught one or bought something earlier in the week and came back since without doing it again isn’t counted.') : null) : null,
+                    weeks.length ? h('section', { class: 'admin-users', 'aria-labelledby': 'stats-weeks-title' },
+                        h('h3', { class: 'admin-subhead', id: 'stats-weeks-title' }, 'Sign-ups a week'),
+                        countTable('stats-weeks', 'New accounts each week, Monday to Sunday (Eastern), newest first', 'Week',
+                            weeks.map((w, i) => ({ label: i === 0 ? `${weekLine(w.week)} (so far)` : weekLine(w.week), n: Number(w.n) || 0 })))) : null,
                     h('section', { class: 'admin-users', 'aria-labelledby': 'stats-days-title' },
                         h('h3', { class: 'admin-subhead', id: 'stats-days-title' }, 'Sign-ups a day'),
-                        h('div', { class: 'admin-table-wrap' }, h('table', { class: 'admin-table admin-days' },
-                            h('caption', { class: 'sr-only' }, 'New accounts each day, newest first'),
-                            h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Day'), h('th', { scope: 'col', class: 'num' }, 'New accounts'))),
-                            h('tbody', null, data.days.map((d) => h('tr', null,
-                                h('th', { scope: 'row' }, formatDate(`${d.day}T12:00:00`)),
-                                h('td', { class: 'num' },
-                                    h('span', { class: 'admin-bar', 'aria-hidden': 'true', style: `--w: ${(d.n / most).toFixed(3)}` }),
-                                    fmt(d.n)))))))));
+                        countTable('stats-days', 'New accounts each day, newest first', 'Day',
+                            data.days.map((d) => ({ label: formatDate(`${d.day}T12:00:00`), n: d.n })))));
             } catch {
                 loaded.delete('stats');
                 $('stats').replaceChildren();
