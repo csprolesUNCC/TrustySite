@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb';
 import { connectToDatabase } from './db.js';
-import { authenticateUser } from './auth.js';
+import { authenticateUser, ADMIN_IDS } from './auth.js';
 import { NOTES, BOARD_TOP, passedOn } from '../scripts/core/notifications.js';
 import { unreadCount } from './dms.js';
 
@@ -10,7 +10,8 @@ import { unreadCount } from './dms.js';
 //     direct message conversations have something new (utils/dms.js), so the mail button counts those too.
 //   POST { do: 'read' } (logged in): marks them all seen (the header does it when the list is opened).
 // They're written by the things they're about: HayPay (utils/transfer.js) when a payment comes in, the weekly
-// boards (utils/weekly.js) when a prize is paid, and the score endpoints when a new best passes someone on a
+// boards (utils/weekly.js) when a prize is paid, reports (drawings, Daily Games results, profile pictures and
+// conversations) for the admins (notifyAdmins()), and the score endpoints when a new best passes someone on a
 // board's top 10 (notifyPassed()). `notifications` keeps { userId, kind, ...fields, at, read }, and a TTL index in
 // utils/db.js deletes each one NOTES.keepDays after it was sent.
 
@@ -30,6 +31,22 @@ export async function notify(userId, fields, db) {
   } catch (error) {
     console.error('Notification error:', error);
   }
+}
+
+/**
+ * Tells every admin (ADMINS in utils/auth.js) that something was reported: { what, name, hidden } (REPORTS in
+ * scripts/core/notifications.js). The admin who made the report isn't told about it. Never throws.
+ * @param {{ what: string, name?: string, hidden?: boolean }} fields
+ * @param {{ db?: import('mongodb').Db, except?: string }} [options]
+ */
+export async function notifyAdmins(fields, { db, except } = {}) {
+  const note = { kind: 'report', what: fields.what, name: typeof fields.name === 'string' ? fields.name : '' };
+  if (fields.hidden) note.hidden = true;
+  const to = ADMIN_IDS.filter((id) => id !== String(except));
+  if (!to.length) return;
+  const database = db || await connectToDatabase().catch(() => null);
+  if (!database) return;
+  await Promise.all(to.map((id) => notify(id, note, database)));
 }
 
 /**

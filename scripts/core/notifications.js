@@ -10,6 +10,8 @@
 //                                              panel's Notifications, utils/announce.js): plain text they wrote
 //   { kind: 'request', title, status, payout } an admin tagged your feature request (utils/feature-requests.js,
 //                                              STATUSES in scripts/core/feature-requests.js); `payout` once built
+//   { kind: 'report', what, name, hidden }     admins only: a player reported something (REPORTS below says what),
+//                                              `name` is whose it is; `hidden` when enough reports took a picture down
 // plus `id`, `at` (ISO time) and `read`.
 
 import { ADMIN_STATUSES } from './feature-requests.js';
@@ -37,7 +39,17 @@ export const ANNOUNCE_MAX = 300;
 // What a feature request can be tagged.
 const REQUEST_STATUSES = new Set(ADMIN_STATUSES);
 
-const KINDS = new Set(['payment', 'weekly', 'passed', 'announce', 'request']);
+const KINDS = new Set(['payment', 'weekly', 'passed', 'announce', 'request', 'report']);
+
+// What admins are told was reported (utils/notifications.js notifyAdmins()), and the admin panel's tab for it. Only
+// the first open report on a drawing, result or picture sends one (and a picture being taken down), so a pile of
+// reports on one thing doesn't fill every admin's mail; every reported conversation is its own.
+export const REPORTS = Object.freeze({
+  drawing: { label: 'drawing', tab: 'drawings' },
+  daily: { label: 'Daily Games result', tab: 'daily' },
+  picture: { label: 'profile picture', tab: 'pictures' },
+  messages: { label: 'conversation', tab: 'dms' },
+});
 
 /**
  * The players a new best of `score` by `userId` passes on a board, from that board's top BOARD_TOP as it was just
@@ -79,6 +91,10 @@ export function cleanNote(raw) {
     if (typeof raw.text !== 'string' || !raw.text.trim()) return null;
     return { ...base, text: raw.text.slice(0, ANNOUNCE_MAX) };
   }
+  if (raw.kind === 'report') {
+    if (!Object.hasOwn(REPORTS, raw.what)) return null;
+    return { ...base, what: raw.what, name: isName(raw.name) ? raw.name : '', hidden: raw.hidden === true };
+  }
   if (raw.kind === 'request') {
     if (typeof raw.title !== 'string' || !raw.title.trim() || !REQUEST_STATUSES.has(raw.status)) return null;
     const payout = Number.isSafeInteger(raw.payout) && raw.payout > 0 ? raw.payout : 0;
@@ -108,6 +124,7 @@ export const ordinal = (n) => {
  */
 export function noteHref(note) {
   if (note.kind === 'announce' || note.kind === 'request') return null;
+  if (note.kind === 'report') return `/pages/admin.html#${REPORTS[note.what].tab}`;
   if (note.kind === 'payment') return '/pages/profile.html#haypay';
   if (note.kind === 'weekly') return '/pages/leaderboard.html#weekly';
   return `/pages/leaderboard.html#${note.game}`;

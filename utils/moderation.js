@@ -16,6 +16,8 @@ import { listRequests, tagRequest } from './feature-requests.js';
 import { listDeletions, accountAction } from './account-deletion.js';
 import { listAvatars, sendAvatarToAdmin, moderateAvatar } from './avatars.js';
 import { listDmReports, moderateDm } from './dms.js';
+import { notifyAdmins } from './notifications.js';
+import { markSeen, adminBadges } from './admin-badges.js';
 
 // Reporting Draw Trusty drawings, and the admin panel (pages/admin.html). Both are served from existing
 // functions so they don't take up more Vercel functions:
@@ -24,6 +26,8 @@ import { listDmReports, moderateDm } from './dms.js';
 //     GET &view=drawings: the drawings on the site, most reported first, without the images.
 //     GET &view=drawing&id=&at=: one drawing as a PNG, so the list doesn't have to carry every image.
 //     GET &view=users: every username and its email, newest first, with any bad words in the name (utils/bad-words.js).
+//     GET &view=badges: how many accounts and feature requests are new since this admin last opened those panels
+//       (utils/admin-badges.js; opening Usernames or Feature requests, view=users or view=requests, marks them seen).
 //     POST { do: 'remove' | 'dismiss', id, at }: delete a drawing along with its score, or clear its reports.
 //     GET &view=avatars: profile pictures, most reported first, and the accounts blocked from putting them up.
 //     GET &view=avatar&id=: one picture, even one reports took down (utils/avatars.js).
@@ -80,11 +84,17 @@ export async function reportDrawing(req, res) {
         const db = await connectToDatabase();
         const drawings = db.collection('draw_scores');
         const me = String(user.userId);
-        const reported = await drawings.updateOne(
+        const result = await drawings.findOneAndUpdate(
             { ...ref, userId: { $ne: me }, reportedBy: { $ne: me } },
-            { $push: { reportedBy: me }, $inc: { reports: 1 } }
+            { $push: { reportedBy: me }, $inc: { reports: 1 } },
+            { returnDocument: 'after', projection: { name: 1, reports: 1 } }
         );
-        if (reported.matchedCount) return res.status(201).json({ message: 'Reported' });
+        const reported = result && 'value' in result ? result.value : result;
+        if (reported) {
+            // The admins hear about a drawing's first open report (utils/notifications.js), not every one after it.
+            if (reported.reports === 1) await notifyAdmins({ what: 'drawing', name: reported.name }, { db, except: me });
+            return res.status(201).json({ message: 'Reported' });
+        }
 
         // Nothing changed: the drawing is gone or was replaced, it's yours, or you already reported it.
         const drawing = await drawings.findOne(ref, { projection: { userId: 1 } });
@@ -210,7 +220,11 @@ export default async function adminApi(req, res) {
         const { view } = req.query;
         if (req.method === 'GET' && view === 'drawings') return await listDrawings(res);
         if (req.method === 'GET' && view === 'drawing') return await sendDrawing(req, res);
-        if (req.method === 'GET' && view === 'users') return await listUsers(res);
+        if (req.method === 'GET' && view === 'users') {
+            await markSeen(user, 'users');
+            return await listUsers(res);
+        }
+        if (req.method === 'GET' && view === 'badges') return await adminBadges(res, user);
         if (req.method === 'GET' && view === 'avatars') return await listAvatars(res);
         if (req.method === 'GET' && view === 'avatar') return await sendAvatarToAdmin(req, res);
         if (req.method === 'POST' && req.body?.kind === 'avatar') return await moderateAvatar(req, res, user);
@@ -227,6 +241,7 @@ export default async function adminApi(req, res) {
         if (req.method === 'GET' && view === 'email') return await emailOverview(res);
         if (req.method === 'GET' && view === 'announce') return await announceOverview(res);
         if (req.method === 'GET' && view === 'requests') {
+            await markSeen(user, 'requests');
             res.setHeader('Cache-Control', 'no-store');
             return res.status(200).json({ requests: await listRequests() });
         }

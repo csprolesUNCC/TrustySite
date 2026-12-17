@@ -5,6 +5,7 @@ import { authenticateUser, tokenRevoked } from './auth.js';
 import { isHouse } from './house.js';
 import { countHit } from './rate-limit.js';
 import { logAdmin } from './admin-log.js';
+import { notifyAdmins } from './notifications.js';
 import {
   DM, threadId, cleanThreadId, otherOf, cleanMessageId, cleanMessage, cleanReason, preview, decide, shownStatus,
   canStart, startableAt,
@@ -311,6 +312,7 @@ async function report(body, db, usersDb, account) {
     at: new Date(), status: 'open',
   });
   console.log(`DMs: ${account.name} reported a conversation with ${them.name}`);
+  await notifyAdmins({ what: 'messages', name: them.name }, { db, except: me });
   return [201, { message: 'Reported' }];
 }
 

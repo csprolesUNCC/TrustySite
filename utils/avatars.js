@@ -4,6 +4,7 @@ import connectToUsersDatabase from './connect.js';
 import { authenticateUser, tokenRevoked } from './auth.js';
 import { countHit } from './rate-limit.js';
 import { logAdmin } from './admin-log.js';
+import { notifyAdmins } from './notifications.js';
 import { processImage } from './avatar-image.js';
 import { AVATAR, cleanAvatarId, cleanUpload, canUpload, uploadableAt } from '../scripts/core/avatars.js';
 
@@ -119,13 +120,18 @@ async function report(req, res, user, db) {
     const reported = unwrap(await pictures.findOneAndUpdate(
         { _id, userId: { $ne: me }, reportedBy: { $ne: me }, hidden: { $ne: true } },
         { $push: { reportedBy: me }, $inc: { reports: 1 } },
-        { returnDocument: 'after', projection: { userId: 1, reports: 1, cleared: 1 } }
+        { returnDocument: 'after', projection: { userId: 1, username: 1, reports: 1, cleared: 1 } }
     ));
     if (reported) {
         // Enough reports take it down until an admin looks, unless an admin already said it's fine.
-        if (!reported.cleared && reported.reports >= AVATAR.hideAt) {
+        const takenDown = !reported.cleared && reported.reports >= AVATAR.hideAt;
+        if (takenDown) {
             await pictures.updateOne({ _id }, { $set: { hidden: true } });
             await db.collection('click_game').updateOne({ userId: reported.userId, avatar: id }, { $unset: { avatar: '' } });
+        }
+        // The admins hear about a picture's first open report and about it being taken down (utils/notifications.js).
+        if (reported.reports === 1 || (takenDown && reported.reports === AVATAR.hideAt)) {
+            await notifyAdmins({ what: 'picture', name: reported.username, hidden: takenDown }, { db, except: me });
         }
         return res.status(201).json({ message: 'Reported' });
     }

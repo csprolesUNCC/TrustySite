@@ -3,6 +3,7 @@ import { connectToDatabase } from './db.js';
 import { authenticateUser } from './auth.js';
 import { cachePublic } from './cache.js';
 import { boost } from './events.js';
+import { notifyAdmins } from './notifications.js';
 import { dayOf } from '../scripts/rewards/milestones.js';
 import { GAME_KEYS, BOARD_KEYS, POST_REWARD, isDay, dayAfter, puzzleOn, parseShare, rankOf, flagsFor, cleanResult, statsFor } from '../scripts/games/daily-games.js';
 import { puzzleNumber, puzzleWord, cleanGame, outcome, grade } from '../scripts/games/trustle.js';
@@ -146,8 +147,17 @@ async function report(req, res, user) {
     const scores = db.collection(COLLECTION);
     const me = String(user.userId);
     const ref = { _id: new ObjectId(id), ...LIVE };
-    const done = await scores.updateOne({ ...ref, userId: { $ne: me }, reportedBy: { $ne: me } }, { $push: { reportedBy: me }, $inc: { reports: 1 } });
-    if (done.matchedCount) return res.status(201).json({ message: 'Reported' });
+    const result = await scores.findOneAndUpdate(
+        { ...ref, userId: { $ne: me }, reportedBy: { $ne: me } },
+        { $push: { reportedBy: me }, $inc: { reports: 1 } },
+        { returnDocument: 'after', projection: { name: 1, reports: 1 } }
+    );
+    const done = result && 'value' in result ? result.value : result;
+    if (done) {
+        // The admins hear about a result's first open report (utils/notifications.js), not every one after it.
+        if (done.reports === 1) await notifyAdmins({ what: 'daily', name: done.name }, { db, except: me });
+        return res.status(201).json({ message: 'Reported' });
+    }
     const doc = await scores.findOne(ref, { projection: { userId: 1 } });
     if (!doc) return res.status(404).json({ error: 'That result has been taken down.' });
     if (doc.userId === me) return res.status(400).json({ error: 'You can’t report your own result.' });

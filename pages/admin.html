@@ -2031,7 +2031,47 @@
 
         function load(key) {
             loaded.add(key);
+            // Opening Usernames or Feature requests marks what's new there seen (utils/admin-badges.js).
+            if (Object.hasOwn(bubbles, key)) setBubble(key, 0);
             loaders[key]();
+        }
+
+        /* ---------- Bubbles (utils/admin-badges.js) ---------- */
+
+        // How many accounts and feature requests are new since this admin last opened those panels, on the panel's
+        // link and on its drawer (so a closed drawer still shows it). Reports go to the admins' mail instead.
+        const bubbles = { users: 0, requests: 0 };
+
+        function bubble(n) {
+            return h('span', { class: 'admin-bubble' },
+                h('span', { 'aria-hidden': 'true' }, n > 99 ? '99+' : fmt(n)),
+                h('span', { class: 'sr-only' }, `, ${fmt(n)} new`));
+        }
+
+        function setBubble(key, n) {
+            bubbles[key] = Math.max(0, Math.floor(Number(n) || 0));
+            const link = links.find((l) => l.dataset.tab === key);
+            if (!link) return;
+            link.querySelector('.admin-bubble')?.remove();
+            if (bubbles[key]) link.append(bubble(bubbles[key]));
+            const group = link.closest('.admin-group');
+            const label = group.querySelector('.admin-group-toggle > span');
+            label.querySelector('.admin-bubble')?.remove();
+            const total = [...group.querySelectorAll('a[data-tab]')].reduce((sum, l) => sum + (bubbles[l.dataset.tab] || 0), 0);
+            if (total) label.append(bubble(total));
+        }
+
+        async function loadBubbles() {
+            try {
+                const { res, data, denied } = await request('&view=badges');
+                if (denied || !res.ok) return;
+                // A panel already opened here has marked its own seen, so it keeps no bubble.
+                for (const key of Object.keys(bubbles)) {
+                    if (!loaded.has(key) && Number.isSafeInteger(data[key])) setBubble(key, data[key]);
+                }
+            } catch {
+                // Just no bubbles this time.
+            }
         }
 
         function openGroup(group, open) {
@@ -2080,6 +2120,9 @@
             show('admin');
             select(location.hash.slice(1) || 'drawings', { updateHash: false });
             window.addEventListener('hashchange', () => select(location.hash.slice(1) || 'drawings', { updateHash: false }));
+            loadBubbles();
+            // And again every few minutes while the panel is looked at.
+            setInterval(() => { if (document.visibilityState === 'visible') loadBubbles(); }, 3 * 60 * 1000);
         }
 
         start();

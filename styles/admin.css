@@ -188,6 +188,27 @@ a.admin-user-email:hover { color: var(--blue); text-decoration: underline; }
 .admin-group-list a:hover { background: var(--paper-deep); color: var(--blue); }
 .admin-group-list a[aria-current="page"] { border-left-color: var(--blue); background: var(--highlight); color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .admin-caret { transition: none; } }
+/* The bubbles (issue #157, utils/admin-badges.js): how many accounts and feature requests are new since this admin
+   last opened those panels, on the panel's link and its drawer. The red and white are the mail badge's. */
+.admin-group-list a:has(.admin-bubble) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.admin-bubble {
+  flex: none;
+  display: inline-block;
+  min-width: 22px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: #d6334b;
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: .75rem;
+  font-weight: 800;
+  line-height: 18px;
+  letter-spacing: 0;
+  text-align: center;
+  vertical-align: 2px;
+}
 
 .admin-panels { min-width: 0; }
 .admin-panel-title { margin: 0 0 12px; font-size: clamp(1.7rem, 3.4vw, 2.3rem); }

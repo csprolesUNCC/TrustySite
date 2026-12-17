@@ -2,7 +2,7 @@
 import { rankFor, nextRank, rankProgress, dailyBonus, dayOf, CLICKER, pressPays, pressesPaid, pressesToday, tiredness, PRESSES } from '/scripts/rewards/milestones.js';
 import { DEFAULTS as SHOP_DEFAULTS, itemById, cleanStyle, LETTER_FONTS, BY_LETTER } from '/scripts/rewards/shop.js';
 import { cleanEvent, isOn, perksLine, whenLine, isBannerOnly } from '/scripts/rewards/events.js';
-import { NOTES, BOARD_LABELS, BOARD_TOP, cleanNote, noteHref, agoLine, ordinal } from '/scripts/core/notifications.js';
+import { NOTES, BOARD_LABELS, BOARD_TOP, REPORTS, cleanNote, noteHref, agoLine, ordinal } from '/scripts/core/notifications.js';
 import { statusLine } from '/scripts/core/feature-requests.js';
 import { startSketch } from '/scripts/core/sketch.js';
 import { avatarSrc, cleanAvatarId, defaultColors } from '/scripts/core/avatars.js';
@@ -917,13 +917,24 @@ function setupClicker(button, news) {
 
 /* ---------- Notifications (scripts/core/notifications.js) ---------- */
 
-const NOTE_ICONS = { payment: '💸', weekly: '🏆', passed: '🏇', announce: '📣', request: '💡' };
+const NOTE_ICONS = { payment: '💸', weekly: '🏆', passed: '🏇', announce: '📣', request: '💡', report: '🚩' };
 
 // What a notification says. Names come from other players, so they're only ever text (styled like everywhere else).
 function noteBody(note) {
   const who = (name) => styleName(h('strong', { class: 'mail-name' }, name), name);
   if (note.kind === 'announce') {
     return [h('span', null, h('strong', null, 'From the Trusty team: '), h('span', { class: 'mail-message' }, note.text))];
+  }
+  if (note.kind === 'report') {
+    // Admins only (notifyAdmins() in utils/notifications.js); it links to the admin panel's tab for it.
+    const what = REPORTS[note.what].label;
+    if (note.what === 'messages') {
+      return [h('span', null, note.name ? ['Someone reported a conversation with ', who(note.name), '.'] : 'Someone reported a conversation.')];
+    }
+    if (note.hidden) {
+      return [h('span', null, note.name ? [who(note.name), `’s ${what} was taken down by reports. Take a look?`] : `A ${what} was taken down by reports. Take a look?`)];
+    }
+    return [h('span', null, note.name ? ['Someone reported ', who(note.name), `’s ${what}.`] : `Someone reported a ${what}.`)];
   }
   if (note.kind === 'request') {
     return [h('span', null, 'Your feature request ', h('strong', null, `“${note.title}”`), ` ${statusLine(note.status, note.payout)}`)];

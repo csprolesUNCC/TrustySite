@@ -472,12 +472,25 @@ function notesOf(name) {
       { kind: 'weekly', game: 'snake', week: weekBefore(weekOf()), place: 2, prize: 1500, at: ago(60 * 26), read: true },
       { kind: 'passed', game: 'flappy', by: other, rank: 4, at: ago(90), read: false },
       { kind: 'payment', from: other, amount: 250, note: 'for the hay', at: ago(12), read: false },
+      // Admins hear about reports (notifyAdmins() in utils/notifications.js).
+      ...(MOCK_ADMINS.includes(name) ? [{ kind: 'report', what: 'picture', name: 'neigh_sayer', at: ago(5), read: false }] : []),
     ].map((n) => ({ ...n, id: noteId() })));
   }
   return notes.get(name);
 }
 function leaveNote(name, fields) {
   notesOf(name).push({ ...fields, id: noteId(), at: new Date().toISOString(), read: false });
+}
+function tellAdmins(fields, except) {
+  for (const name of MOCK_ADMINS) if (name !== except) leaveNote(name, { kind: 'report', ...fields });
+}
+
+// The admin panel's bubbles (utils/admin-badges.js): what's new since each admin last opened Usernames and Feature
+// requests. Everyone starts as if they last looked a day and a half ago, so the samples show up.
+const adminSeen = new Map();
+function seenOf(name) {
+  if (!adminSeen.has(name)) adminSeen.set(name, { users: Date.now() - 36 * 36e5, requests: Date.now() - 36 * 36e5 });
+  return adminSeen.get(name);
 }
 function notificationsApi(req, body) {
   if (!loggedIn(req)) return [401, { error: 'Authentication required' }];
@@ -877,7 +890,11 @@ async function api(req, url, body) {
     if (action === 'daily') {
       if (req.method === 'GET') return [200, dailyBoards()];
       if (!me) return [401, { error: 'Log in to post your results.' }];
-      if (body && body.do === 'report') return [201, { message: 'Reported' }];
+      if (body && body.do === 'report') {
+        const entry = dailyScores.find((s) => s.id === body.id);
+        if (entry && !entry.reports++) tellAdmins({ what: 'daily', name: entry.name }, mockUser(req));
+        return [201, { message: 'Reported' }];
+      }
       const [status, answer] = dailyPost(mockUser(req), body && body.text);
       if (status !== 201) return [status, answer];
       // Posting pays its clicks into the pretend bank, as utils/daily.js does.
@@ -914,7 +931,13 @@ async function api(req, url, body) {
       if (view === 'transfers') {
         return [200, { payments: payments.filter((t) => t.amount >= TRANSFER.review).reverse().map(({ id, from, to, amount, note, at, status }) => ({ id, from, to, amount, note, at, status })) }];
       }
+      if (view === 'badges') {
+        const seen = seenOf(mockUser(req));
+        const users = NAMES.filter((name, i) => !deletedNames().has(name) && Date.now() - i * 864e5 > seen.users).length;
+        return [200, { users, requests: featureRequests.filter((r) => Date.parse(r.at) > seen.requests).length }];
+      }
       if (view === 'users') {
+        seenOf(mockUser(req)).users = Date.now();
         const users = NAMES.map((name, i) => ({ id: `64f0c0ffee${String(i).padStart(14, '0')}`, name, email: `${name}@example.com`, joined: new Date(Date.now() - i * 864e5).toISOString(), flags: [] }))
           .filter((u) => !deletedNames().has(u.name));
         return [200, { total: users.length, users }];
@@ -930,6 +953,7 @@ async function api(req, url, body) {
       if (view === 'email') return [200, { recipients: NAMES.length, unsubscribed: 1, recent: adminEmails.slice(-10).reverse() }];
       if (view === 'announce') return [200, { max: ANNOUNCE_MAX, recent: adminLog.filter((e) => e.action.startsWith('announce.')).reverse().slice(0, 15) }];
       if (view === 'log') return [200, { log: [...adminLog].reverse() }];
+      if (view === 'requests') seenOf(mockUser(req)).requests = Date.now();
       if (view === 'requests') return [200, { requests: [...featureRequests].reverse().map((r) => ({ ...shownRequest(r), name: r.name, history: r.history })) }];
       if (req.method === 'POST' && body?.kind === 'request') return adminTagRequest(body);
       if (view === 'stats') return [200, adminStats()];
