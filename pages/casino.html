@@ -45,6 +45,13 @@
             <p class="eyebrow">The horse casino</p>
             <h1>The Casino</h1>
             <p class="lead">Bet your real Trusty clicks against the house. The house is a horse.</p>
+            <!-- Trusty's balance: the house's net at the casino plus his own clicks (?action=house, utils/house-api.js) -->
+            <div class="sticky-note house-note" id="house">
+                <p class="house-label">Trusty’s balance</p>
+                <p class="house-balance"><strong id="house-balance">…</strong> clicks</p>
+                <p class="house-detail" id="house-detail">Everything players have lost here, minus everything they’ve won.</p>
+                <a href="/pages/profile.html?u=Trusty">See Trusty’s profile</a>
+            </div>
         </header>
 
         <section class="section-tight container" aria-labelledby="casino-title">
@@ -154,6 +161,27 @@
             if (event.t === 'here') return;
             render(state.wins, new Set(event.t === 'win' ? state.wins.slice(0, event.wins.length) : []));
         });
+
+        // Trusty's balance (utils/house-api.js), the same number as the click total on his profile.
+        const signed = (n) => `${n < 0 ? '−' : ''}${fmt(Math.abs(n))}`;
+        async function loadHouse() {
+            try {
+                const res = await fetch('/api/leaderboard?action=house');
+                if (!res.ok) throw new Error(res.status);
+                const { balance, total } = await res.json();
+                if (!Number.isFinite(balance)) throw new Error('bad answer');
+                $('house-balance').textContent = signed(balance);
+                $('house-detail').textContent = total >= 0
+                    ? `${fmt(total)} won off players at the casino, everything they’ve lost minus everything they’ve won.`
+                    : `Down ${fmt(-total)} at the casino. The players are winning… for now.`;
+            } catch {
+                $('house-balance').textContent = '?';
+                $('house-detail').textContent = 'Trusty’s counting his clicks. Try again in a bit.';
+            }
+        }
+        loadHouse();
+        // Wins change it: count again now and then while the page is looked at.
+        setInterval(() => { if (!document.hidden) loadHouse(); }, 60000);
 
         // "2 minutes ago" keeps up with the clock.
         setInterval(() => {

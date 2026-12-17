@@ -28,6 +28,7 @@ import { recordView } from '../utils/analytics.js';
 import avatars from '../utils/avatars.js';
 import players from '../utils/players.js';
 import dms from '../utils/dms.js';
+import house from '../utils/house-api.js';
 
 export default async (req, res) => {
     // Profile pages (?action=profile, see utils/profile.js), changing your username (?action=rename, see
@@ -46,7 +47,8 @@ export default async (req, res) => {
     // utils/feature-requests.js) and the unsubscribe link in the admins' emails
     // (?action=unsubscribe, see utils/admin-email.js) and counting page views for the admins' web analytics
     // (?action=view, see utils/analytics.js), profile pictures (?action=avatar, see utils/avatars.js), the Players
-    // page (?action=players, see utils/players.js) and direct messages (?action=dms, see utils/dms.js) live here too
+    // page (?action=players, see utils/players.js) and direct messages (?action=dms, see utils/dms.js) and
+    // Trusty's balance on the Casino page (?action=house, see utils/house-api.js) live here too
     // to save Vercel functions.
     if (req.query.action === 'view') {
         return recordView(req, res);
@@ -59,6 +61,9 @@ export default async (req, res) => {
     }
     if (req.query.action === 'dms') {
         return dms(req, res);
+    }
+    if (req.query.action === 'house') {
+        return house(req, res);
     }
     if (req.query.action === 'profile') {
         return profile(req, res);
