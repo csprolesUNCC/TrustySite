@@ -1314,7 +1314,10 @@ a.account-name:hover .account-avatar { box-shadow: 0 0 0 2px var(--blue); }
 .mobile-menu .mobile-sub { margin-top: var(--line); padding-left: 1.4rem; }
 .mobile-menu .mobile-sub a { font-size: 1.1rem; color: var(--ink-soft); }
 .mobile-account { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
-.mobile-account .account-name { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; font-size: 1.5rem; }
+/* The menu has the whole row for the name, so it drops the header's 11ch cap (which, with the picture and "Hi, "
+   in it, cut short names off); a name too long for the row still ends in an ellipsis. */
+.mobile-account .account-name { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; max-width: 100%; font-size: 1.5rem; }
+.mobile-account .account-name > [data-uname] { min-width: 0; overflow-x: clip; overflow-y: visible; text-overflow: ellipsis; padding-right: .2em; }
 .mobile-account .account-name .account-avatar { --av-size: 40px; margin: 0; }
 
 /* The full nav needs about 1,100px, more with the logged-in clicker and name, so below that it moves into the menu. */
