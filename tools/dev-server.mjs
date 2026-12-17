@@ -793,6 +793,11 @@ async function api(req, url, body) {
     if (action === 'weekly') return weeklyApi(req, url, body);
     if (action === 'transfer') return transferApi(req, url, body);
     if (action === 'players') return playersApi(req, url);
+    if (action === 'house') {
+      // Trusty's balance on the Casino page (utils/house-api.js): the pretend bank's house side.
+      const { total, games } = bank.house();
+      return [200, { total, games, own: 0, balance: total }];
+    }
     if (action === 'notifications') return notificationsApi(req, body);
     if (action === 'requests') return requestsApi(req, body);
     if (action === 'dms') return dms.api(req, url, body, me ? mockUser(req) : null);

@@ -3229,6 +3229,14 @@ dialog.reader::backdrop { background: #1e1f23; }
   }
 }
 
+/* ---------- The Casino page: Trusty's balance (pages/casino.html) ---------- */
+.house-note { display: inline-block; margin-top: 18px; max-width: min(100%, 380px); padding: 16px 22px 20px; }
+.house-note p { margin: 0; }
+.house-label { font-family: var(--font-marker); font-size: 1.05rem; }
+.house-balance { font-size: 1.15rem; }
+.house-balance strong { font-size: 2rem; font-variant-numeric: tabular-nums; }
+.house-note .house-detail { margin: 2px 0 6px; font-size: .95rem; min-height: 2.6em; }
+
 /* ---------- The Casino page: big wins, live (pages/casino.html) ---------- */
 .wins-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .wins-head h2 { margin: 0; }
