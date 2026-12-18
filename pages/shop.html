@@ -236,7 +236,8 @@
                 owned: Array.isArray(data.owned) ? data.owned : [],
                 equipped: { ...DEFAULTS, ...(data.equipped || {}) },
                 spent: Number(data.spent) || 0,
-                goals: data.goals && typeof data.goals === 'object' ? data.goals : {},
+                // A buy or an equip only answers the goals it looked up, so keep the rest from before.
+                goals: { ...(mine ? mine.goals : {}), ...(data.goals && typeof data.goals === 'object' ? data.goals : {}) },
                 house: mine ? mine.house : Boolean(data.house),
             };
             if (!previewing) applyTheme(mine.equipped.theme);

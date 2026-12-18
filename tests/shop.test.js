@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { KINDS, ITEMS, DEFAULTS, TIERS, GOALS, TV_CHANNELS, EXTRA_GOALS, itemById, itemsOf, tierOf, equippedOf, nameStyleOf, cleanStyle, cleanOrder, fraktur, goalsOf, unlocked, needText, isFree, isEarned, earnedOf } from '../scripts/rewards/shop.js';
 import { CHANNELS } from '../scripts/media/tv-lineup.js';
 import { limitBasis } from '../utils/bank-rules.js';
-import { claim } from '../utils/shop.js';
+import { claim, equip } from '../utils/shop.js';
 import { mockBank } from '../tools/mock-bank.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -108,6 +108,19 @@ test('the shop won’t give out an earned item whose goal isn’t reached, and d
   assert.match(answer.error, /50,000 clicks spent at the Casino/);
   assert.equal(answer.goals.casino, 100);
   assert.equal(answer.goals.tv, 600);
+});
+
+test('a buy, equip or claim that didn’t look up the extra goals leaves them out instead of sending 0', async () => {
+  // Matthew's Morning Routine read 0 posts after he put something on: the answer's goals replaced the page's.
+  const doc = { clicks: 1000, shop: { owned: ['chalkboard'] }, lifetime: { golden: 30 } };
+  const col = { findOne: async () => doc, updateOne: async () => ({ matchedCount: 1 }), findOneAndUpdate: async () => doc };
+  const [, equipped] = await equip(col, { userId: 'u1' }, itemById('chalkboard'));
+  for (const key of EXTRA_GOALS) assert.ok(!(key in equipped.goals), `equip leaves ${key} out`);
+  assert.equal(equipped.goals.golden, 30);
+  const [, claimed] = await claim({ ...col, findOneAndUpdate: async () => ({ ...doc, shop: { owned: ['chalkboard', 'gold-rush'] } }) }, { userId: 'u1' }, itemById('gold-rush'));
+  for (const key of EXTRA_GOALS) assert.ok(!(key in claimed.goals), `claiming Gold Rush leaves ${key} out`);
+  const page = fs.readFileSync(path.join(root, 'pages/shop.html'), 'utf8');
+  assert.match(page, /goals: \{ \.\.\.\(mine \? mine\.goals : \{\}\)/, 'the page keeps the goals an answer leaves out');
 });
 
 test('earned items: free to claim once earned, never a default, never for sale, and only from goals the server keeps', () => {

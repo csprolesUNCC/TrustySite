@@ -77,14 +77,19 @@ async function saleEvent(now = new Date()) {
 const needsExtra = (item) => Boolean(item.needs && EXTRA_GOALS.includes(item.needs.goal));
 const noExtra = async () => ({});
 
-function mine(doc, extra = {}) {
+// Without `extra` (a buy or an equip, which don't look them up), the goals in EXTRA_GOALS are left out rather than
+// sent as 0, and the page keeps the ones it already has.
+function mine(doc, extra = null) {
   const shop = (doc && doc.shop) || {};
+  const goals = goalsOf(doc, extra || {});
+  const known = extra || {};
+  for (const key of EXTRA_GOALS) if (!(key in known)) delete goals[key];
   return {
     clicks: (doc && doc.clicks) || 0,
     owned: [...ownedSet(shop.owned)],
     equipped: equippedOf(shop),
     spent: Number.isSafeInteger(shop.spent) ? shop.spent : 0,
-    goals: goalsOf(doc, extra),
+    goals,
   };
 }
 
