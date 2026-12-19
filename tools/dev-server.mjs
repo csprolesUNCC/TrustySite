@@ -36,7 +36,7 @@ import { puzzleWord } from '../scripts/games/trustle.js';
 import { ITEMS, cleanOrder, equippedOf, nameStyleOf, ownedSet, isFree, goalsOf, unlocked, needText, earnedOf, itemById } from '../scripts/rewards/shop.js';
 import { cleanEvent, boostFor, isBannerOnly, hasBoosts, isOn, priceOf } from '../scripts/rewards/events.js';
 import { QUEST_REWARD, ALL_BONUS, factsOf, paidToday, questStatus, toClaim } from '../scripts/rewards/quests.js';
-import { GOLDEN, TOKEN, decide as goldenDecide, prize as goldenPrize } from '../scripts/rewards/golden.js';
+import { GOLDEN, TOKEN, decide as goldenDecide, prize as goldenPrize, leftOf as goldenLeft } from '../scripts/rewards/golden.js';
 import { WEEKLY_BOARDS, DEFAULT_SETTINGS as WEEKLY_DEFAULTS, cleanSettings as cleanWeekly, weekOf, weekBefore, weekEnds, winnersOf } from '../scripts/games/weekly.js';
 import { TRANSFER, cleanTransfer, sendableAt, sendLeft } from '../scripts/rewards/transfer.js';
 import { NOTES, ANNOUNCE_MAX } from '../scripts/core/notifications.js';
@@ -329,7 +329,7 @@ function questsApi(req, body) {
 }
 
 // Golden Trusties (utils/golden.js) with the real rules. The cookie mockgolden=now makes one due whenever a page
-// asks, to look at him without waiting.
+// asks (forgetting the day's limit), to look at him without waiting.
 function goldenApi(req, body) {
   const account = bank.account(accountOf(req));
   const today = dayOf();
@@ -338,8 +338,8 @@ function goldenApi(req, body) {
     const token = () => randomBytes(16).toString('hex');
     let next = goldenDecide(account.golden, today, now, Math.random, token);
     if (next.state) account.golden = next.state;
-    if (/(?:^|;\s*)mockgolden=now(?:;|$)/.test(req.headers.cookie || '') && !next.show && next.left) {
-      account.golden = { ...account.golden, next: now };
+    if (/(?:^|;\s*)mockgolden=now(?:;|$)/.test(req.headers.cookie || '') && !next.show) {
+      account.golden = { ...account.golden, n: 0, shown: 0, next: now };
       next = goldenDecide(account.golden, today, now, Math.random, token);
       if (next.state) account.golden = next.state;
     }
@@ -355,7 +355,7 @@ function goldenApi(req, body) {
   g.n += 1;
   account.clicks += added;
   lifetimeOf(account).golden = (lifetimeOf(account).golden || 0) + 1;
-  return [200, { added, clicks: account.clicks, left: GOLDEN.perDay - g.n }];
+  return [200, { added, clicks: account.clicks, left: goldenLeft(g) }];
 }
 
 // The weekly boards (utils/weekly.js): sample boards, with last week paid out by the same rules, and prizes
