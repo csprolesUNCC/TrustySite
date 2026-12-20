@@ -70,7 +70,7 @@
                 <p>Buy something and it goes on straight away. Everything you buy is yours for good: switch between them here, or pick a theme on <a href="/pages/profile.html">your profile</a>.</p>
                 <p>Buying takes the price off your clicks, so it lowers your click total on the leaderboard (but not your betting limit for the day). Themes are just for you; your name’s font, color and highlight show to everyone.</p>
                 <p>Now and then there’s a sale: the cards it covers show what they cost while it lasts, and that’s what you pay. It ends at midnight Eastern on its last day.</p>
-                <p><a href="#earned-title">Earned items</a> can’t be bought at all: do what each one says and claim it for free. Late Night TV takes 5 hours of Trusty TV (watched while it’s paying clicks), and High Roller takes 50,000 clicks spent at the Casino (every click you lose on a bet counts, even if you win it back later). Some count from when they were added to the shop, so what you did before then doesn’t count towards those.</p>
+                <p><a href="#earned-title">Earned items</a> can’t be bought at all: do what each one says and claim it for free. Late Night TV takes 5 hours of Trusty TV (watched while it’s paying clicks), and High Roller takes 50,000 clicks spent at the Casino (every click you lose on a bet counts, even if you win it back later). Some count from when they were added to the shop, so what you did before then doesn’t count towards those. Candy Cane and Santa Hat are for Christmas 2026: log in on Christmas Eve or Christmas Day (December 24 or 25, Eastern time) and they’re yours to claim, then or any time after.</p>
             </aside>
         </section>
 
@@ -158,8 +158,10 @@
         function need(item) {
             if (!item.needs || owns(item)) return null;
             const goal = GOALS[item.needs.goal];
-            const have = mine && !mine.house ? Math.min(mine.goals[item.needs.goal] || 0, item.needs.at) : null;
-            if (have === item.needs.at) return h('div', { class: 'shop-need is-done' }, `Unlocked: you’ve reached ${goal.say(item.needs.at)}.`);
+            const reached = mine && !mine.house ? Math.min(mine.goals[item.needs.goal] || 0, item.needs.at) : null;
+            if (reached === item.needs.at) return h('div', { class: 'shop-need is-done' }, goal.once ? `Unlocked: thanks for ${goal.say(item.needs.at)}.` : `Unlocked: you’ve reached ${goal.say(item.needs.at)}.`);
+            // A goal that's done or not (the Christmas items) has nothing to count towards.
+            const have = goal.once ? null : reached;
             return h('div', { class: 'shop-need' },
                 h('span', null, `${needText(item)} `, goal.href ? h('a', { href: goal.href }, goal.go) : null),
                 have == null ? null : h('span', null, `You’re at ${goal.say(have)}.`),

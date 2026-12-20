@@ -129,6 +129,9 @@ export const ITEMS = [
   { id: 'laurels', kind: 'highlight', name: 'Triple Crown Laurels', price: 0, needs: { goal: 'clicks', at: 250000 }, about: 'Golden laurel branches on both sides of your name, for reaching the Triple Crown rank.' },
   { id: 'horseshoe', kind: 'highlight', name: 'Loyal Steed', price: 0, needs: { goal: 'streak', at: 30 }, about: 'A lucky horseshoe after your name, for showing up 30 days in a row.' },
   { id: 'word-horse', kind: 'highlight', name: 'Word Horse', price: 0, needs: { goal: 'trustle', at: 30 }, about: 'Green and yellow Trustle tiles behind your name.' },
+  // Christmas 2026 (issue #164): for anyone who's on the site on Christmas Eve or Christmas Day (CHRISTMAS below).
+  { id: 'candy-cane', kind: 'color', name: 'Candy Cane', price: 0, needs: { goal: 'christmas2026', at: 1 }, about: 'Red and white peppermint stripes, for being here on Christmas 2026.' },
+  { id: 'santa-hat', kind: 'highlight', name: 'Santa Hat', price: 0, needs: { goal: 'christmas2026', at: 1 }, about: 'A little red Santa hat tipped onto your name, for being here on Christmas 2026. Ho ho ho!' },
 ];
 
 export const DEFAULTS = { theme: 'notebook', font: 'standard', color: 'ink', highlight: 'none' };
@@ -153,12 +156,19 @@ export const DEFAULTS = { theme: 'notebook', font: 'standard', color: 'ink', hig
 //            jackpots }`), counted from when they began: Golden Trusties caught (utils/golden.js), days all 3 Daily
 //            Quests were done (utils/quests.js), Trustle games paid for (api/trustle-api.js) and Grand Jackpots won
 //            (utils/bank.js). They're their own object since `golden` and `quests` are replaced whole every day.
+//   christmas2026  1 once the account was logged in on Christmas Eve or Christmas Day 2026 (Eastern, CHRISTMAS):
+//            `lifetime.christmas2026`, set by GET /api/clicks (api/clicks.js), which every page asks while logged in.
+//            Once the days are over nobody new can reach it, so the items stay with whoever got them.
 //   age, draw, posts (EXTRA_GOALS, looked up by utils/shop.js): days since the account was made, the best
 //            current-grader Draw Trusty score (graded on the server, so it can't be made up) and Daily Games results
 //            posted and not taken down.
 export const CASINO_GAMES = ['blackjack', 'craps', 'slots', 'poker', 'roulette', 'plinko'];
 export const TV_CHANNELS = ['trusty', 'snn', 'spongebob', 'regularshow'];
 export const EXTRA_GOALS = ['age', 'draw', 'posts'];
+// The days (Eastern, dayOf() in scripts/rewards/milestones.js) that count for the Christmas 2026 items, and the
+// lifetime counter they set.
+export const CHRISTMAS = { goal: 'christmas2026', days: ['2026-12-24', '2026-12-25'] };
+export const isChristmas = (day) => CHRISTMAS.days.includes(day);
 const fmtN = (n) => new Intl.NumberFormat('en-US').format(n);
 const plural = (n, one, many) => `${fmtN(n)} ${n === 1 ? one : many}`;
 const rankAt = (n) => RANKS.filter((r) => n >= r.at).at(-1);
@@ -176,6 +186,8 @@ export const GOALS = {
   age: { href: null, go: null, say: (n) => (n === 365 ? 'a year on the site' : plural(n, 'day on the site', 'days on the site')) },
   draw: { href: '/pages/games/draw.html', go: 'Draw Trusty', say: (n) => `a Draw Trusty score of ${fmtN(Math.floor(n))}%` },
   posts: { href: '/pages/daily.html', go: 'To Daily Games', say: (n) => plural(n, 'Daily Games result posted', 'Daily Games results posted') },
+  // Done or not, so the shop shows no progress bar for it (`once`).
+  christmas2026: { href: null, go: null, once: true, say: () => 'logging in on Christmas Eve or Christmas Day 2026 (December 24 or 25, Eastern time)' },
 };
 const counted = (n) => (Number.isFinite(n) && n > 0 ? n : 0);
 
@@ -195,6 +207,7 @@ export function goalsOf(doc, extra = {}) {
     quests: counted(life.quests),
     trustle: counted(life.trustle),
     jackpot: counted(life.jackpots),
+    christmas2026: counted(life.christmas2026),
     age: counted(more.age),
     draw: counted(more.draw),
     posts: counted(more.posts),

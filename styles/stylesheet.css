@@ -2735,7 +2735,7 @@ dialog.reader::backdrop { background: #1e1f23; }
 .uname[data-font="ransom"] .uname-ch:nth-child(5n + 4) { font-family: var(--font-marker); font-weight: 400; background: #ffd1e0; rotate: 5deg; font-size: 1.05em; }
 .uname[data-font="ransom"] .uname-ch:nth-child(5n) { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 900; background: #cfe6ff; rotate: -6deg; font-size: .95em; font-style: italic; }
 .uname[data-font="ransom"]:is([data-color="two-tone"], [data-color="silver"], [data-color="gilded"], [data-color="rainbow"], [data-color="sunset-ombre"], [data-color="holographic"], [data-color="fire"], [data-color="galaxy"],
-  [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"], [data-color="watermelon"], [data-color="neapolitan"]) .uname-ch {
+  [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"], [data-color="watermelon"], [data-color="neapolitan"], [data-color="candy-cane"]) .uname-ch {
   background: none;
   box-shadow: none;
 }
@@ -2761,7 +2761,7 @@ dialog.reader::backdrop { background: #1e1f23; }
 /* The gradient inks are the background showing through the letters, so their outline is a drop shadow (a text
    shadow would cover the gradient). */
 .uname:is([data-color="two-tone"], [data-color="silver"], [data-color="gilded"], [data-color="rainbow"], [data-color="sunset-ombre"], [data-color="holographic"], [data-color="fire"], [data-color="galaxy"],
-  [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"], [data-color="watermelon"], [data-color="neapolitan"]) .uname-ink {
+  [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"], [data-color="watermelon"], [data-color="neapolitan"], [data-color="candy-cane"]) .uname-ink {
   background: var(--uname-ink) 0 0 / var(--uname-size, 100%) 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -2850,6 +2850,12 @@ dialog.reader::backdrop { background: #1e1f23; }
 }
 .uname[data-color="lucky-sevens"] .uname-ink {
   --uname-ink: linear-gradient(180deg, #ff6b6b, #e0162b 50%, #9c0a1d);
+  filter: drop-shadow(0 0 .6px var(--name-outline)) drop-shadow(0 0 .4px var(--name-outline));
+}
+/* Candy Cane (Christmas 2026): red and white peppermint stripes on a slant. The white is pale, so it keeps the
+   outline like the other pale inks. */
+.uname[data-color="candy-cane"] .uname-ink {
+  --uname-ink: repeating-linear-gradient(-55deg, #d6142a 0 .22em, #fff .22em .4em, #e8505f .4em .46em, #fff .46em .58em);
   filter: drop-shadow(0 0 .6px var(--name-outline)) drop-shadow(0 0 .4px var(--name-outline));
 }
 
@@ -3093,6 +3099,20 @@ dialog.reader::backdrop { background: #1e1f23; }
 .uname[data-highlight="laurels"]::after {
   right: .05em;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 32'%3E%3Cg transform='matrix(-1 0 0 1 20 0)'%3E%3Cg fill='%23d9a521' stroke='%237a5418' stroke-width='.8'%3E%3Cpath d='M15 30 C 6 25 3 15 8 3' fill='none' stroke-width='1.4' stroke-linecap='round'/%3E%3Cellipse cx='3.6' cy='24' rx='1.8' ry='3.4' transform='rotate(-60 3.6 24)'/%3E%3Cellipse cx='12.4' cy='21.5' rx='1.6' ry='3' transform='rotate(40 12.4 21.5)'/%3E%3Cellipse cx='2.6' cy='16.5' rx='1.8' ry='3.4' transform='rotate(-35 2.6 16.5)'/%3E%3Cellipse cx='9.4' cy='13.5' rx='1.6' ry='3' transform='rotate(30 9.4 13.5)'/%3E%3Cellipse cx='4' cy='8.5' rx='1.7' ry='3.2' transform='rotate(-15 4 8.5)'/%3E%3Cellipse cx='10.6' cy='5.5' rx='1.5' ry='2.8' transform='rotate(35 10.6 5.5)'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+/* Santa Hat (Christmas 2026): a little red hat with a white brim and pompom, tipped onto the first letter
+   (decoration only, so screen readers skip it). */
+.uname[data-highlight="santa-hat"] { padding-left: .3em; }
+.uname[data-highlight="santa-hat"]::before {
+  content: "";
+  position: absolute;
+  left: -.12em;
+  top: -.5em;
+  width: 1em;
+  height: .85em;
+  rotate: -18deg;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 24'%3E%3Cg stroke='%231b1b1f' stroke-width='1.2' stroke-linejoin='round'%3E%3Cpath d='M4 18C6 9 11 3.5 17 3c3.5-.3 6 2 7.5 6.5-2.4-1.6-4.6-2-6.5-.8C16 10.5 15.5 14 15.5 18z' fill='%23d6142a'/%3E%3Crect x='2' y='17' width='16' height='5' rx='2.5' fill='%23fff'/%3E%3Ccircle cx='24.5' cy='11' r='2.8' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E");
+  pointer-events: none;
 }
 /* Word Horse: a row of Trustle tiles, green, yellow and grey. */
 .uname[data-highlight="word-horse"] {
