@@ -10,7 +10,7 @@ import { FOUNDERS, isFounder } from './founders.js';
 import { cleanAvatarId } from '../scripts/core/avatars.js';
 import { GRADER_VERSION } from '../scripts/games/draw-grader.js';
 import { priceOf, isOn } from '../scripts/rewards/events.js';
-import { ITEMS, EXTRA_GOALS, ownedSet, equippedOf, nameStyleOf, cleanOrder, isFree, goalsOf, unlocked, needText } from '../scripts/rewards/shop.js';
+import { ITEMS, EXTRA_GOALS, ownedSet, equippedOf, nameStyleOf, cleanOrder, isFree, goalsOf, unlocked, needText, CHRISTMAS, isChristmas } from '../scripts/rewards/shop.js';
 
 // The Item Shop (pages/shop.html), served from api/leaderboard.js as ?action=shop so it doesn't take up another
 // Vercel function. What's for sale is scripts/rewards/shop.js. What an account bought is kept on its `click_game` document,
@@ -77,11 +77,19 @@ async function saleEvent(now = new Date()) {
 const needsExtra = (item) => Boolean(item.needs && EXTRA_GOALS.includes(item.needs.goal));
 const noExtra = async () => ({});
 
+// On Christmas Eve and Day being here is the goal, so the shop doesn't wait for the header's GET /api/clicks to have
+// written it down: on a visit's first page the two are asked for at the same moment.
+function goalsNow(doc, extra, now = new Date()) {
+  const goals = goalsOf(doc, extra);
+  if (doc && isChristmas(dayOf(now))) goals[CHRISTMAS.goal] = 1;
+  return goals;
+}
+
 // Without `extra` (a buy or an equip, which don't look them up), the goals in EXTRA_GOALS are left out rather than
 // sent as 0, and the page keeps the ones it already has.
 function mine(doc, extra = null) {
   const shop = (doc && doc.shop) || {};
-  const goals = goalsOf(doc, extra || {});
+  const goals = goalsNow(doc, extra || {});
   const known = extra || {};
   for (const key of EXTRA_GOALS) if (!(key in known)) delete goals[key];
   return {
@@ -154,7 +162,7 @@ export async function claim(col, user, item, now = new Date(), extra = noExtra) 
   const more = needsExtra(item) ? await extra() : {};
   if (!doc) return [400, { error: 'Click Trusty at the top of the page first, then come back for it.' }];
   if (ownedSet(doc.shop && doc.shop.owned).has(item.id)) return [409, { error: `You already have ${item.name}.`, ...mine(doc, more) }];
-  if (!unlocked(item, goalsOf(doc, more))) return [403, { error: `You haven’t earned ${item.name} yet. ${needText(item)}`, ...mine(doc, more) }];
+  if (!unlocked(item, goalsNow(doc, more, now))) return [403, { error: `You haven’t earned ${item.name} yet. ${needText(item)}`, ...mine(doc, more) }];
   const done = unwrap(await col.findOneAndUpdate(
     { userId: user.userId, 'shop.owned': { $ne: item.id } },
     { $push: { 'shop.owned': item.id }, $set: { [`shop.equipped.${item.kind}`]: item.id, [`shop.claimedAt.${item.id}`]: now } },

@@ -3139,14 +3139,16 @@ dialog.toon[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto 
 .uname[data-highlight="santa-hat"]::before {
   content: "";
   position: absolute;
-  left: -.12em;
-  top: -.5em;
+  left: -.02em;
+  bottom: calc(50% + .32em);
   width: 1em;
   height: .85em;
-  rotate: -18deg;
+  rotate: -14deg;
   background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 24'%3E%3Cg stroke='%231b1b1f' stroke-width='1.2' stroke-linejoin='round'%3E%3Cpath d='M4 18C6 9 11 3.5 17 3c3.5-.3 6 2 7.5 6.5-2.4-1.6-4.6-2-6.5-.8C16 10.5 15.5 14 15.5 18z' fill='%23d6142a'/%3E%3Crect x='2' y='17' width='16' height='5' rx='2.5' fill='%23fff'/%3E%3Ccircle cx='24.5' cy='11' r='2.8' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E");
   pointer-events: none;
 }
+/* paintName() in scripts/core/site.js says which names start with a short letter (data-low). */
+.uname[data-highlight="santa-hat"][data-low]::before { bottom: calc(50% + .13em); }
 /* Word Horse: a row of Trustle tiles, green, yellow and grey. */
 .uname[data-highlight="word-horse"] {
   padding: .04em .4em;

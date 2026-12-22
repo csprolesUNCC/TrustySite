@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KINDS, ITEMS, DEFAULTS, TIERS, GOALS, TV_CHANNELS, EXTRA_GOALS, itemById, itemsOf, tierOf, equippedOf, nameStyleOf, cleanStyle, cleanOrder, fraktur, goalsOf, unlocked, needText, isFree, isEarned, earnedOf } from '../scripts/rewards/shop.js';
+import { KINDS, ITEMS, DEFAULTS, TIERS, GOALS, TV_CHANNELS, EXTRA_GOALS, itemById, itemsOf, tierOf, equippedOf, nameStyleOf, cleanStyle, cleanOrder, fraktur, goalsOf, unlocked, needText, isFree, isEarned, earnedOf, isChristmas } from '../scripts/rewards/shop.js';
+import { dayOf } from '../scripts/rewards/milestones.js';
 import { CHANNELS } from '../scripts/media/tv-lineup.js';
 import { limitBasis } from '../utils/bank-rules.js';
 import { claim, equip } from '../utils/shop.js';
@@ -188,6 +189,22 @@ test('claiming: refused until it’s earned, and then added for free', async () 
   const [old] = await claim(col, { userId: 'u1' }, itemById('old-timer'), new Date(), async () => { asked++; return { age: 10 }; });
   assert.equal(old, 403);
   assert.equal(asked, 1);
+});
+
+test('the Christmas items: claimed on December 24 or 25, 2026 (Eastern), or later by anyone who was here then', async () => {
+  const eastern = (at) => isChristmas(dayOf(new Date(at)));
+  assert.equal(eastern('2026-12-24T04:59:00Z'), false); // 11:59 pm on the 23rd
+  assert.equal(eastern('2026-12-24T05:01:00Z'), true);
+  assert.equal(eastern('2026-12-26T04:59:00Z'), true); // 11:59 pm on Christmas Day
+  assert.equal(eastern('2026-12-26T05:01:00Z'), false);
+  assert.equal(eastern('2027-12-25T17:00:00Z'), false);
+  const colOf = (doc) => ({ findOne: async () => doc, findOneAndUpdate: async () => ({ ...doc, shop: { owned: ['santa-hat'] } }) });
+  const at = async (doc, when) => (await claim(colOf(doc), { userId: 'u1' }, itemById('santa-hat'), new Date(when)))[0];
+  const here = { clicks: 5, lifetime: { christmas2026: 1 } };
+  assert.equal(await at({ clicks: 5 }, '2026-12-23T17:00:00Z'), 403);
+  assert.equal(await at({ clicks: 5 }, '2026-12-25T17:00:00Z'), 200);
+  assert.equal(await at({ clicks: 5 }, '2026-12-28T17:00:00Z'), 403);
+  assert.equal(await at(here, '2026-12-28T17:00:00Z'), 200);
 });
 
 test('the bank counts what each bet lost, and a win never takes it back off', async () => {
