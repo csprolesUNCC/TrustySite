@@ -3135,11 +3135,11 @@ dialog.toon[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto 
 }
 /* Santa Hat (Christmas 2026): a little red hat with a white brim and pompom, tipped onto the first letter
    (decoration only, so screen readers skip it). */
-.uname[data-highlight="santa-hat"] { padding-left: .3em; }
+.uname[data-highlight="santa-hat"] { padding-left: .36em; }
 .uname[data-highlight="santa-hat"]::before {
   content: "";
   position: absolute;
-  left: -.02em;
+  left: .04em;
   bottom: calc(50% + .32em);
   width: 1em;
   height: .85em;
@@ -3149,6 +3149,11 @@ dialog.toon[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto 
 }
 /* paintName() in scripts/core/site.js says which names start with a short letter (data-low). */
 .uname[data-highlight="santa-hat"][data-low]::before { bottom: calc(50% + .13em); }
+/* The boxes that cut long names short only cut them sideways then, or they'd cut the hat too. A new one goes here. */
+:is(.account-name, .board-name, .podium-name, .player-name, .dm-row-name, .seat-name, .fever-who strong, .pk-who, .admin-drawing-name, .shop-sample, .profile-look-sample):has(.uname[data-highlight="santa-hat"]) {
+  overflow-x: clip;
+  overflow-y: visible;
+}
 /* Word Horse: a row of Trustle tiles, green, yellow and grey. */
 .uname[data-highlight="word-horse"] {
   padding: .04em .4em;
