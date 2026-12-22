@@ -46,13 +46,18 @@ export function timeSpeech(line, start) {
   return { ...line, start, end, parts, said, text: line.caption ?? parts.map((p) => p.text).join(' ') };
 }
 
+/** What someone says, for a scene's `say`: 'Is that who I|think it is?' is the next two pieces of handwriting (t1, t2). */
+export const says = (who, words, more = {}) => ({ who, words: words.split('|'), ...more });
+
 /** Every scene with its speeches and sounds timed, and when it starts in the whole episode. */
 export function buildTimeline(scenes) {
   let at = 0;
   const timed = scenes.map((scene, i) => {
     let from = scene.wait ?? FIRST_WORD;
+    let written = 0;
     const speech = (scene.say ?? []).map((line, k) => {
-      const one = timeSpeech(line, line.at ?? (k ? from + (line.after ?? 0.45) : from));
+      const lines = line.lines ?? Object.fromEntries(line.words.map((words) => [`t${written += 1}`, words]));
+      const one = timeSpeech({ ...line, lines }, line.at ?? (k ? from + (line.after ?? 0.45) : from));
       from = one.end;
       return one;
     });
@@ -60,7 +65,8 @@ export function buildTimeline(scenes) {
     const sounds = (typeof scene.sounds === 'function' ? scene.sounds(speech) : scene.sounds ?? [])
       .map(([t, name, options]) => ({ t, name, options }))
       .sort((a, b) => a.t - b.t);
-    const out = { ...scene, i, speech, sounds, start: at, dur };
+    const camera = typeof scene.camera === 'function' ? scene.camera(speech) : scene.camera;
+    const out = { ...scene, i, speech, sounds, camera, start: at, dur };
     at += dur;
     return out;
   });

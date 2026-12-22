@@ -7,7 +7,7 @@
 import { h } from '/scripts/core/site.js';
 import { mute } from '/scripts/games/game-kit.js';
 import { createSound } from '/scripts/content/comic-sound.js';
-import { WOBBLE_FPS, pose } from '/scripts/content/comic-pose.js';
+import { WOBBLE_FPS, dress, pose } from '/scripts/content/comic-pose.js';
 import { FLY, SKETCH, buildTimeline, clamp, lerp, smooth, chance } from '/scripts/content/comic-timing.js';
 
 const DESK = '#1e1f23';
@@ -63,12 +63,6 @@ function pencilFill(ctx, color) {
   return fill;
 }
 
-const boxOf = (points) => {
-  const xs = points.map((p) => p[0]);
-  const ys = points.map((p) => p[1]);
-  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-};
-
 /** Everything that draws: the pages, the camera and the scene that's playing. */
 function createStage(canvas, episode, timeline, art, still) {
   const ctx = canvas.getContext('2d');
@@ -88,14 +82,12 @@ function createStage(canvas, episode, timeline, art, still) {
   const pageOf = Object.fromEntries(pages.map((p) => [p.n, p]));
   const desk = [0, 0, pages.at(-1).x + pages.at(-1).size[0], Math.max(...pages.map((p) => p.size[1]))];
 
-  const scenes = timeline.scenes.map((scene, i) => {
-    const a = art.scenes[i];
-    const page = pageOf[a.page];
-    const box = boxOf(a.panel);
+  const scenes = timeline.scenes.map((scene) => {
+    const { box, panel } = scene;
     const mid = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
     // A little more than the panel, so its border is inside
     const grow = ([x, y]) => [x + Math.sign(x - mid[0]) * 3.5, y + Math.sign(y - mid[1]) * 3.5];
-    return { ...scene, ...a, page, box, mid, edge: a.panel.map(grow), sheets: null, loading: null };
+    return { ...scene, page: pageOf[scene.page], mid, edge: panel.map(grow), sheets: null, loading: null };
   });
 
   // ---- Loading: the scene that's playing and the ones just after it ----
@@ -654,7 +646,8 @@ export function createPlayer({ title, label, load, onRead, onClose }) {
         if (autoplay) sound.start(); // while the click that opened it still counts
         const episode = await load();
         const art = await fetch(`${episode.base}/art.json`).then((r) => { if (!r.ok) throw new Error('No art'); return r.json(); });
-        timeline = { ...buildTimeline(episode.scenes), names: episode.names };
+        const { scenes, total } = buildTimeline(episode.scenes);
+        timeline = { scenes: scenes.map((scene) => dress(scene, art.scenes[scene.i])), total, names: episode.names };
         stage = createStage(canvas, episode, timeline, art, still);
         bar.max = String(timeline.total);
       }

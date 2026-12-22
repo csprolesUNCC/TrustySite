@@ -569,6 +569,27 @@ await Promise.all([[375, 'no-preference'], [1280, 'no-preference'], [1280, 'redu
   await context.close();
   if (found.length) problems.push(`Da Tractor Crew, animated (${width}px${reducedMotion === 'reduce' ? ', reduced motion' : ''})\n    ${[...new Set(found)].join('\n    ')}`);
 }));
+// Every other animated episode: opened from its link and every panel looked at
+await Promise.all(fs.readdirSync(new URL('../scripts/content/toons/', import.meta.url)).map((file) => file.match(/^s(\d+)e(\d+)\.js$/)).filter((m) => m && m[0] !== 's1e1.js').map(async ([file, season, number]) => {
+  const found = [];
+  const page = await browser.newPage({ viewport: { width: 375, height: 700 } });
+  page.on('pageerror', (e) => found.push(`threw: ${e.message}`));
+  page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('/api/')) found.push(`HTTP ${r.status()}: ${r.url().replace(BASE, '')}`); });
+  const showing = (n) => page.waitForFunction((want) => document.querySelector('.toon-canvas')?.dataset.scene === want, String(n), { timeout: 15000 });
+  try {
+    await page.goto(`${BASE}/pages/comics/datractorcrew/season${season}.html#watch-${number}`);
+    await showing(0);
+    const { buildTimeline } = await import('../scripts/content/comic-timing.js');
+    for (const scene of buildTimeline((await import('../scripts/content/toons/' + file)).scenes).scenes) {
+      await page.$eval('.toon-bar', (bar, to) => { bar.value = to; bar.dispatchEvent(new Event('input')); }, String(scene.start + scene.dur * 0.6));
+      await showing(scene.i);
+    }
+  } catch (e) {
+    found.push(`didn't get through the episode: ${e.message.split('\n')[0]}`);
+  }
+  await page.close();
+  if (found.length) problems.push(`Da Tractor Crew, animated (${file})\n    ${[...new Set(found)].join('\n    ')}`);
+}));
 
 for (const href of links) {
   const res = await fetch(href);
@@ -577,7 +598,7 @@ for (const href of links) {
 
 await browser.close();
 server.close();
-console.log(`${PAGES.length} pages x 4 (phone/desktop, logged out/in) and in a dark theme, ${links.size} links, an online Trusty Fever game, hands of Blackjack for clicks (solo and at a table), Craps for clicks (solo and at a table), spins, a Golden Horse bonus and a Grand Jackpot on the Slots, Poker hands (against the bots and at a table), a conversation between two people, an animated comic${axePath ? '' : ' (axe-core not installed: no accessibility checks)'}`);
+console.log(`${PAGES.length} pages x 4 (phone/desktop, logged out/in) and in a dark theme, ${links.size} links, an online Trusty Fever game, hands of Blackjack for clicks (solo and at a table), Craps for clicks (solo and at a table), spins, a Golden Horse bonus and a Grand Jackpot on the Slots, Poker hands (against the bots and at a table), a conversation between two people, the animated comics${axePath ? '' : ' (axe-core not installed: no accessibility checks)'}`);
 if (problems.length) {
   console.log(`\n${problems.length} problem(s):\n\n${problems.join('\n\n')}`);
   process.exit(1);

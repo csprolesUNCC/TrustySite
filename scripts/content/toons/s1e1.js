@@ -8,72 +8,13 @@
 //   play(s) whatever else moves: s.p(piece) is where a piece is, s.group(pieces, ...) moves several as one
 //   sounds  [when, which, options], from comic-sound.js
 import { bounce, chance, clamp, lerp, pop, smooth } from '../comic-timing.js';
+import { LAND, TAU, air, drip, hearts, jump, rain, shine, splash, zoomLines } from '../comic-moves.js';
 
 export const base = '/images/comics/datractorcrew/s1/e1/motion';
 export const names = {
   jim: 'Jim', flint: 'Flint', lady: 'Lady', crowd: 'Crowd', narrator: 'Narrator',
   fan1: 'Someone in the crowd', fan2: 'Someone in the crowd', fan3: 'Someone in the crowd',
 };
-
-// ---- Moves more than one scene uses ----
-const TAU = Math.PI * 2;
-/** Something that keeps falling out of the top of the panel and in again. */
-const rain = (s, name, id, { x = 0, speed, start, spin = 0 }) => {
-  const [, y0, , y1] = s.box;
-  const deep = y1 - y0 + 90;
-  const it = s.copy(name, id);
-  const y = ((s.t * speed + start * deep) % deep) - 45;
-  return { it, y, deep, x, spin };
-};
-/** A tear running from where it starts, over and over. */
-const drip = (s, name, n, { x = 0, y = 26, every = 0.9 } = {}) => {
-  const k = ((s.t / every + chance(n)) % 1);
-  Object.assign(s.p(name), { x: x * (k - 0.5), y: y * (k - 0.5), alpha: clamp(Math.min(k * 6, (1 - k) * 4)) });
-};
-/** Air going up from someone's mouth. */
-const air = (s, x, y, { many = 6, up = 110, every = 2.4, size = 4 } = {}) => s.draw((c) => {
-  for (let i = 0; i < many; i += 1) {
-    const k = (s.t / every + i / many) % 1;
-    c.globalAlpha = clamp((1 - k) * 3) * clamp(k * 8);
-    c.lineWidth = 1.7;
-    c.beginPath();
-    c.arc(x + 6 * Math.sin(k * 9 + i * 2) + (chance(i) - 0.5) * 12, y - up * k, size * (0.5 + 0.6 * chance(i * 3)), 0, TAU);
-    c.stroke();
-  }
-});
-/** Water thrown up where something went in. k goes 0 to 1. */
-const splash = (s, x, y, k, size = 1) => { if (k > 0 && k < 1) s.draw((c) => {
-  for (let i = 0; i < 13; i += 1) {
-    const a = -Math.PI * (0.12 + 0.76 * (i / 12));
-    const v = (62 + 40 * chance(i * 7)) * size;
-    const px = x + Math.cos(a) * v * k * 1.1;
-    const py = y + Math.sin(a) * v * k * 1.9 + 105 * size * k * k;
-    if (py > y + 4) continue;
-    c.beginPath();
-    c.moveTo(px, py);
-    c.lineTo(px - Math.cos(a) * 7 * size, py - (Math.sin(a) + 1.6 * k) * 8 * size);
-    c.stroke();
-  }
-}); };
-/** Little lines around something that shines. */
-const shine = (s, x, y, r, { rays = 8, turn = 0.6 } = {}) => s.draw((c) => {
-  c.lineWidth = 2;
-  for (let i = 0; i < rays; i += 1) {
-    const a = (i / rays) * TAU + s.t * turn;
-    const near = r * (1 + 0.12 * Math.sin(s.t * 7 + i * 2));
-    const far = near + r * (0.28 + 0.16 * Math.sin(s.t * 9 + i * 3));
-    c.beginPath();
-    c.moveTo(x + Math.cos(a) * near, y + Math.sin(a) * near);
-    c.lineTo(x + Math.cos(a) * far, y + Math.sin(a) * far);
-    c.stroke();
-  }
-});
-/** The whole crowd, each on their own beat. */
-const jump = (s, names, high, speed, { still = false } = {}) => names.split(' ').forEach((name, i) => {
-  const beat = Math.abs(Math.sin(s.t * speed + (still ? 0 : chance(i * 3) * 3)));
-  s.group(name, { y: -high * beat * (0.7 + 0.6 * chance(i)), rot: 0.05 * Math.sin(s.t * speed + i) });
-});
-const LAND = 0.62;
 
 export const scenes = [
   // The cover
@@ -328,22 +269,7 @@ export const scenes = [
       const kneel = bounce(s.k(1.35, 0.5));
       s.group('jhead jbody', { at: [780, 960], y: -22 * (1 - kneel), x: -30 * (1 - smooth(s.k(1.1, 0.5))) });
       const after = s.said[0].end;
-      if (s.t > after) s.draw((c) => { // hearts
-        for (let i = 0; i < 4; i += 1) {
-          const k = clamp((s.t - after - i * 0.22) / 1.3);
-          if (k <= 0 || k >= 1) continue;
-          const x = 800 + (i - 1.5) * 13 + 5 * Math.sin(k * 7 + i);
-          const y = 884 - 52 * k;
-          const r = 5.5;
-          c.globalAlpha = clamp((1 - k) * 3);
-          c.lineWidth = 1.9;
-          c.beginPath();
-          c.moveTo(x, y + r);
-          c.bezierCurveTo(x - r * 2, y - r * 0.4, x - r * 0.8, y - r * 1.7, x, y - r * 0.5);
-          c.bezierCurveTo(x + r * 0.8, y - r * 1.7, x + r * 2, y - r * 0.4, x, y + r);
-          c.stroke();
-        }
-      });
+      hearts(s, 800, 884, after);
     },
     sounds: (said) => [[1.6, 'thud', { level: 0.35 }], [said[0].end, 'sparkle'], [said[0].end + 0.1, 'strum', { chord: 'Em', level: 0.16 }]],
   },
@@ -476,18 +402,7 @@ export const scenes = [
       s.p('t1').show = 1;
       s.group('t1', { at: [215, 182], sx: 1 + 0.5 * (1 - s.k(0.1, 0.18)), sy: 1 + 0.5 * (1 - s.k(0.1, 0.18)) });
       if (s.t < 0.1) s.hide('t1');
-      s.draw((c) => { // lines shooting out from her
-        const gone = 1 - s.k(0.9, 0.5);
-        c.globalAlpha = 0.55 * gone;
-        for (let i = 0; i < 26; i += 1) {
-          const a = (i / 26) * TAU + 0.1 * chance(s.frame * 31 + i);
-          const r = 92 + 22 * chance(s.frame * 17 + i * 3);
-          c.beginPath();
-          c.moveTo(284 + Math.cos(a) * r, 262 + Math.sin(a) * r);
-          c.lineTo(284 + Math.cos(a) * 260, 262 + Math.sin(a) * 260);
-          c.stroke();
-        }
-      }, true);
+      zoomLines(s, 284, 262, 1 - s.k(0.9, 0.5));
     },
     sounds: [[0.1, 'boom', {}], [0.1, 'thud', { level: 0.4 }]],
   },

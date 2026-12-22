@@ -9,6 +9,10 @@ const LOUD = 0.72; // everything together: the loudest moment of an episode has 
 export const VOICES = {
   jim: { pitch: 158, wander: 0.2, rough: 0.12, size: 1, twang: 1.16 },
   flint: { pitch: 104, wander: 0.26, rough: 0.42, size: 0.88, twang: 1.06 },
+  lin: { pitch: 122, wander: 0.14, rough: 0.2, size: 0.92, twang: 1.03 },
+  grandma: { pitch: 246, wander: 0.36, rough: 0.5, size: 1.12, twang: 1.22 },
+  corn: { pitch: 134, wander: 0.4, rough: 0.16, size: 1.04, twang: 0.9 },
+  jesus: { pitch: 112, wander: 0.08, rough: 0, size: 0.96, twang: 1 },
   lady: { pitch: 262, wander: 0.24, rough: 0.02, size: 1.22, twang: 1.08 },
   crowd: { pitch: 190, wander: 0.3, rough: 0.12, size: 1.05, twang: 1.04, many: 6 },
   fan1: { pitch: 300, wander: 0.3, rough: 0, size: 1.3, twang: 1.2 },
@@ -271,6 +275,25 @@ export function createSound() {
       o.start(t);
       o.stop(t + long + 0.05);
     }),
+    chug: (t, { long = 3, every = 0.14, level = 0.3 } = {}) => { // a tractor
+      for (let at = 0, i = 0; at < long; at += every, i += 1) { tone(t + at, 0.08, 'triangle', i % 4 ? 84 : 104, 46, level); hiss(t + at, 0.05, 'lowpass', 700, 200, level * 0.5); }
+    },
+    crackle: (t, { long = 3, level = 0.16 } = {}) => {
+      hiss(t, long, 'lowpass', 420, 520, level, 0.5, [[0.4, level], [long - 0.4, level], [long, 0]]);
+      for (let i = 0; i < long * 11; i += 1) hiss(t + chance(i * 7 + long) * long, 0.02 + 0.02 * chance(i), 'bandpass', 1400 + chance(i * 3) * 2600, 900, level * (0.6 + chance(i * 5)), 3);
+    },
+    clang: (t, { level = 0.12 } = {}) => {
+      for (const [m, l] of [[1, 1], [1.48, 0.8], [2.13, 0.7], [3.17, 0.5]]) tone(t, 1.3 / m, 'square', 196 * m, 194 * m, level * l);
+      hiss(t, 0.12, 'bandpass', 2600, 900, level * 3, 0.8);
+    },
+    siren: (t, { long = 3, level = 0.05 } = {}) => { for (let at = 0, i = 0; at < long; at += 0.45, i += 1) tone(t + at, 0.45, 'triangle', i % 2 ? 960 : 640, i % 2 ? 640 : 960, level); },
+    march: (t, { bars = 2, level = 0.2 } = {}) => { // a snare drum
+      for (let b = 0; b < bars; b += 1) [0, 0.22, 0.33, 0.44, 0.66, 0.77, 0.825, 0.88, 0.99, 1.1].forEach((d, i) => { hiss(t + b * 1.32 + d, 0.09, 'highpass', 1500, 2400, i % 3 ? level * 0.55 : level, 0.7); tone(t + b * 1.32 + d, 0.05, 'triangle', 210, 150, level * 0.6); });
+    },
+    boo: (t, { long = 1.6, level = 0.15 } = {}) => {
+      for (let i = 0; i < 9; i += 1) syllable(t + chance(i * 7) * 0.3, long * (0.7 + 0.3 * chance(i)), 'boo', VOICES.fan2, 120 + chance(i * 3) * 130, level);
+    },
+    flap: (t, { many = 4, every = 0.42, level = 0.22 } = {}) => { for (let i = 0; i < many; i += 1) hiss(t + i * every, 0.26, 'bandpass', 300, 900, level, 0.9, [[0.12, level], [0.26, 0]]); },
     // A fairground organ: oom-pah-pah under a tune
     carnival: (t, { bars = 4, beat = 0.24, level = 0.085 } = {}) => {
       const low = [48, 43, 48, 43, 53, 48, 43, 48];

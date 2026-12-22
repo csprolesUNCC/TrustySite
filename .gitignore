@@ -21,3 +21,6 @@ yarn-error.log
 /realtime/node_modules
 /realtime/.wrangler
 /realtime/.dev.vars
+
+# Python's leftovers (tools/comics/)
+__pycache__/

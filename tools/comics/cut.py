@@ -5,19 +5,25 @@
     python3 tools/comics/cut.py s1e1          # every scene
     python3 tools/comics/cut.py s1e1 4 22     # just these
 
+A new episode starts with sheets.py, which numbers every mark in every panel, so its pieces are lists of numbers.
+
 Reads tools/comics/<episode>.py (which pieces to cut, in the scans' own pixels) and writes, next to the scans, a
 motion/ folder: page-<n>.webp (each page's pencil lines on nothing), scene-<n>.webp (one sheet of pieces per scene)
 and art.json (where each piece sits on its sheet and on the page). scripts/content/comic-player.js draws them.
 """
 import importlib.util
 import json
+import os
 import sys
+import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
+
+import blobs
 
 HERE = Path(__file__).parent
 ROOT = HERE.parent.parent
@@ -168,11 +174,41 @@ def load(episode):
     return mod
 
 
+def page_ink(episode, mod, n):
+    """pencil() of a page, kept until the scan or this file changes."""
+    scan, kept = ROOT / mod.FOLDER / f'p{n}.jpg', Path(tempfile.gettempdir()) / f'comic-{episode}-{n}.npy'
+    if not kept.exists() or kept.stat().st_mtime < max(scan.stat().st_mtime, Path(__file__).stat().st_mtime):
+        part = kept.with_suffix(f'.{os.getpid()}.npy')
+        np.save(part, np.stack(pencil(scan)))
+        part.replace(kept)
+    return np.load(kept)
+
+
+def numbered(k, scene):
+    """A panel's marks, numbered (blobs.py), the box of the page they're in, the panel's outline and how dark its ink is. A scene with
+    rough "corners" has its drawn border found; "more" is where it sticks out of it (a hat, a cloud)."""
+    pts = blobs.snap(k, [list(p) for p in scene['corners']], scene.get('reach', blobs.REACH)) if 'corners' in scene else [list(p) for p in polygon(scene['panel'])]
+    more = as_list(scene['more']) if 'more' in scene else []
+    every = pts + [p for shape in more for p in polygon(shape)]
+    box = (max(0, int(min(p[0] for p in every)) - 2), max(0, int(min(p[1] for p in every)) - 2),
+           min(k.shape[1], int(max(p[0] for p in every)) + 3), min(k.shape[0], int(max(p[1] for p in every)) + 3))
+    inside = mask([pts, *more], box, 1)
+    border = None
+    if 'corners' in scene:
+        im = Image.new('L', (box[2] - box[0], box[3] - box[1]))
+        ImageDraw.Draw(im).line([(x - box[0], y - box[1]) for x, y in pts + pts[:1]], fill=255, width=round(blobs.BORDER * 2))
+        border = np.asarray(im) > 0
+    if 'omit' in scene:
+        inside = inside & ~mask(as_list(scene['omit']), box, 1)
+    part = k[box[1]:box[3], box[0]:box[2]]
+    ink = scene.get('ink') or blobs.pressed(part, inside if border is None else inside & ~border)
+    return blobs.number(part, inside, border, ink[0]), box, pts, ink
+
+
 def cut_page(args):
     episode, n = args
     mod = load(episode)
-    k, blue = pencil(ROOT / mod.FOLDER / f'p{n}.jpg')
-    np.save(f'/tmp/comic-{episode}-{n}.npy', k)
+    k, blue = page_ink(episode, mod, n)
     page = k.copy()
     omit = mod.PAGES[n].get('omit')
     if omit:
@@ -186,12 +222,18 @@ def cut_scene(args):
     episode, i = args
     mod = load(episode)
     scene = mod.SCENES[i]
-    k = np.load(f'/tmp/comic-{episode}-{scene["page"]}.npy')
-    pts = polygon(scene['panel'])
-    every = pts + [p for shapes in scene['cut'].values() for s in as_list(shapes) for p in polygon(s)]
-    box = (max(0, int(min(p[0] for p in every)) - 2), max(0, int(min(p[1] for p in every)) - 2),
-           min(k.shape[1], int(max(p[0] for p in every)) + 3), min(k.shape[0], int(max(p[1] for p in every)) + 3))
-    lo, hi = scene.get('ink', (.09, .25))
+    k = page_ink(episode, mod, scene['page'])[0]
+    by_number = any(isinstance(shapes, str) for shapes in scene['cut'].values())
+    if by_number:
+        marks, box, pts, ink = numbered(k, scene)
+        if scene.get('marks', marks.max()) != marks.max():
+            raise SystemExit(f'scene {i} has {marks.max()} marks now, not {scene["marks"]}: look at its sheet again')
+    else:
+        pts, ink = polygon(scene['panel']), scene.get('ink', (.09, .25))
+        every = pts + [p for shapes in scene['cut'].values() for s in as_list(shapes) for p in polygon(s)]
+        box = (max(0, int(min(p[0] for p in every)) - 2), max(0, int(min(p[1] for p in every)) - 2),
+               min(k.shape[1], int(max(p[0] for p in every)) + 3), min(k.shape[0], int(max(p[1] for p in every)) + 3))
+    lo, hi = ink
     size = scene.get('scale', SCALE)
     a = np.clip((bigger(k[box[1]:box[3], box[0]:box[2]], size) - lo) / (hi - lo), 0, 1)
     omit = scene.get('omit')
@@ -201,10 +243,10 @@ def cut_scene(args):
     pieces = {}
     left = np.ones(a.shape, bool)
     for name, shapes in scene['cut'].items():
-        m = mask(as_list(shapes), box, size) & left
+        m = (blobs.grown(blobs.area(shapes, marks, box[0], box[1]), size) if isinstance(shapes, str) else mask(as_list(shapes), box, size))[:a.shape[0], :a.shape[1]] & left
         left &= ~m
         pieces[name] = a * m
-    pieces = {'panel': a * (left & mask([scene['panel']], box, size)), **pieces}
+    pieces = {'panel': a * (left & mask([pts, *(as_list(scene['more']) if 'more' in scene else [])], box, size)), **pieces}
     # Pack them onto one sheet, tallest first, in rows.
     crops = []
     for name, p in pieces.items():
