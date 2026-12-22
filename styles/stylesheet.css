@@ -1805,9 +1805,42 @@ dialog.reader::backdrop { background: #1e1f23; }
   color: rgba(255, 255, 255, .75);
 }
 .reader-end p { margin: 0; font-family: var(--font-hand); font-size: 1.6rem; font-weight: 700; color: #fff; }
+/* An animated episode (scripts/content/comic-player.js): the reader's dark room with a stage in it */
+.card-link .watch-btn { position: relative; z-index: 2; align-self: flex-start; margin-top: 10px; }
+dialog.toon { overflow: hidden; }
+dialog.toon[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.toon-stage { position: relative; min-height: 0; overflow: hidden; }
+.toon-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.toon-start { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.toon-status { position: absolute; right: 0; bottom: 14px; left: 0; margin: 0 auto; width: fit-content; max-width: calc(100% - 32px); padding: 4px 14px; border-radius: 999px; background: rgba(18, 19, 23, .85); color: #fff; font-family: var(--font-hand); font-size: 1.25rem; font-weight: 700; text-align: center; }
+.toon-end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 16px; background: rgba(18, 19, 23, .62); text-align: center; }
+.toon-start[hidden], .toon-status[hidden], .toon-end[hidden] { display: none; }
+.toon-end p { margin: 0; font-family: var(--font-marker); font-size: clamp(1.6rem, 5vw, 2.6rem); color: #fff; }
+.toon-end .btn-row { justify-content: center; }
+/* Two lines' room, so the picture doesn't change size when the words do */
+.toon-caption { display: flex; align-items: center; justify-content: center; min-height: 3.1em; margin: 0; padding: 4px var(--gutter); font-family: var(--font-hand); font-size: clamp(1.3rem, 2.6vw, 1.7rem); font-weight: 700; line-height: 1.15; text-align: center; color: #fff; }
+.toon-caption b { color: var(--highlight); }
+.toon-controls { display: flex; align-items: center; gap: 6px; width: min(100%, 880px); margin: 0 auto; padding: 0 12px calc(12px + env(safe-area-inset-bottom)); }
+.toon-btn { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }
+.toon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .14); }
+.toon-btn:disabled { opacity: .35; cursor: default; }
+.toon-btn:focus-visible, .toon-bar:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
+.toon-btn svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.toon-bar { flex: 1; min-width: 0; height: 28px; margin: 0 6px; accent-color: var(--highlight); cursor: pointer; }
+.toon-time { flex: none; min-width: 6.2em; font-size: .85rem; font-variant-numeric: tabular-nums; text-align: right; color: rgba(255, 255, 255, .75); }
 @media (max-width: 560px) {
   .reader-bar { grid-template-columns: auto 1fr auto; }
   .reader-nav .btn-label { display: none; }
+  .toon-time { display: none; }
+}
+@media (max-height: 520px) { /* a phone on its side: the picture gets the room, with the words over it */
+  .toon .reader-bar { position: absolute; z-index: 3; right: 0; left: 0; padding-top: 6px; border: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; }
+  .toon .reader-bar button { pointer-events: auto; }
+  .toon .reader-title { visibility: hidden; }
+  .toon-stage { grid-row: 1 / 3; }
+  .toon-caption { position: absolute; z-index: 2; right: 0; bottom: calc(50px + env(safe-area-inset-bottom)); left: 0; width: fit-content; min-height: 0; max-width: calc(100% - 32px); margin: 0 auto; padding: 1px 14px; border-radius: 999px; background: rgba(18, 19, 23, .8); font-size: 1.15rem; }
+  .toon-caption:empty { display: none; }
+  .toon-controls { grid-row: 4; padding-bottom: calc(2px + env(safe-area-inset-bottom)); }
 }
 
 @media (max-width: 760px) {
