@@ -2477,6 +2477,7 @@ dialog.toon[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto 
   --squiggle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'%3E%3Cpath d='M0 5 Q 6 1 12 5 T 24 5' fill='none' stroke='%23f1efe6' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
   --pen-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='6' viewBox='0 0 600 6' preserveAspectRatio='none'%3E%3Cpath d='M1 3.4 C 60 1.9 130 4.3 210 3.1 S 340 1.8 430 3.5 S 545 4.2 599 2.7' fill='none' stroke='%23f1efe6' stroke-opacity='.7' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
   --name-red: #ff8a95; --name-blue: #9cc0ff; --name-green: #84e3a8;
+  --name-cane: #ff5f6e; --name-cane-edge: 0 transparent;
   --name-pink: #ff7cc0; --name-orange: #ffa552; --name-purple: #c79bff;
   --name-gray: #c3c7cd; --name-brown: #dba574; --name-violet: #c6a6ff;
   --name-outline: #000;
@@ -2600,6 +2601,7 @@ dialog.toon[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto 
   --on-ink: #fff;
   --squiggle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'%3E%3Cpath d='M0 5 Q 6 1 12 5 T 24 5' fill='none' stroke='%231b1b1f' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
   --name-red: #c62839; --name-blue: #1f4fbf; --name-green: #1f7a44;
+  --name-cane: #d6142a; --name-cane-edge: .045em #a30d1f;
   --name-pink: #ff4fa3; --name-orange: #ff8a1f; --name-purple: #ae6cf2;
   --name-gray: #5d6168; --name-brown: #8b4513; --name-violet: #6a2fb8;
   --name-outline: #1b1b1f;
@@ -2627,6 +2629,7 @@ dialog.toon[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto 
    ========================================================================= */
 :root {
   --name-red: #c62839; --name-blue: #1f4fbf; --name-green: #1f7a44;
+  --name-cane: #d6142a; --name-cane-edge: .045em #a30d1f;
   --name-pink: #ff4fa3; --name-orange: #ff8a1f; --name-purple: #ae6cf2;
   --name-gray: #5d6168; --name-brown: #8b4513; --name-violet: #6a2fb8;
   --name-outline: #1b1b1f;
@@ -2885,11 +2888,11 @@ dialog.toon[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto 
   --uname-ink: linear-gradient(180deg, #ff6b6b, #e0162b 50%, #9c0a1d);
   filter: drop-shadow(0 0 .6px var(--name-outline)) drop-shadow(0 0 .4px var(--name-outline));
 }
-/* Candy Cane (Christmas 2026): red and white peppermint stripes on a slant. The white is pale, so it keeps the
-   outline like the other pale inks. */
+/* Candy Cane (Christmas 2026): red and white peppermint stripes on a slant. On paper the white would cut the
+   letters apart, so they get a thin dark red edge; on dark it's the red that needs help, so it's brighter. */
 .uname[data-color="candy-cane"] .uname-ink {
-  --uname-ink: repeating-linear-gradient(-55deg, #d6142a 0 .22em, #fff .22em .4em, #e8505f .4em .46em, #fff .46em .58em);
-  filter: drop-shadow(0 0 .6px var(--name-outline)) drop-shadow(0 0 .4px var(--name-outline));
+  --uname-ink: repeating-linear-gradient(-55deg, var(--name-cane) 0 .34em, #fff .34em .54em);
+  -webkit-text-stroke: var(--name-cane-edge);
 }
 
 /* Highlights. The light ones put dark ink back on top, whatever the theme. */
@@ -2900,9 +2903,10 @@ dialog.toon[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto 
   box-decoration-break: clone;
 }
 .uname:is([data-highlight="yellow"], [data-highlight^="pastel-"], [data-highlight="scribble"], [data-highlight="washi"], [data-highlight="sparkle"],
-  [data-highlight="sticky-note"], [data-highlight="hay-bale"], [data-highlight="firecrackers"], [data-font="ransom"],
+  [data-highlight="sticky-note"], [data-highlight="hay-bale"], [data-highlight="firecrackers"], [data-font="ransom"]:where(:not([data-color="candy-cane"])),
   [data-highlight="old-timer"], [data-highlight="stallion-sash"], [data-highlight="word-horse"]) {
   --name-red: #c62839; --name-blue: #1f4fbf; --name-green: #1f7a44;
+  --name-cane: #d6142a; --name-cane-edge: .045em #a30d1f;
   --name-pink: #ff4fa3; --name-orange: #ff8a1f; --name-purple: #ae6cf2;
   --name-gray: #5d6168; --name-brown: #8b4513; --name-violet: #6a2fb8;
   --name-outline: #1b1b1f;
@@ -2994,6 +2998,7 @@ dialog.toon[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto 
    themes'. */
 .uname[data-highlight="spotlight"] {
   --name-red: #ff8a95; --name-blue: #9cc0ff; --name-green: #84e3a8;
+  --name-cane: #ff5f6e; --name-cane-edge: 0 transparent;
   --name-pink: #ff7cc0; --name-orange: #ffa552; --name-purple: #c79bff;
   --name-gray: #c3c7cd; --name-brown: #dba574; --name-violet: #c6a6ff;
   --name-outline: #000;
