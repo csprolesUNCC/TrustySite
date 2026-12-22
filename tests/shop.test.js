@@ -55,6 +55,12 @@ test('every name item has a stylesheet rule', () => {
   }
 });
 
+test('the founder badge has nothing inside it, which would still be drawn where a name is cut short', () => {
+  const css = fs.readFileSync(path.join(root, 'styles/stylesheet.css'), 'utf8');
+  assert.match(css, /\.founder-badge \{/);
+  assert.doesNotMatch(css, /\.founder-badge::?(before|after)/);
+});
+
 test('only owned items count as equipped, and the public style leaves out themes and defaults', () => {
   assert.deepEqual(equippedOf(null), DEFAULTS);
   const shop = { owned: ['chalkboard', 'red', 'bogus'], equipped: { theme: 'chalkboard', color: 'red', font: 'quill', highlight: 'none' } };
