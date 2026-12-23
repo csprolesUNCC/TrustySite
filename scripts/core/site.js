@@ -216,6 +216,7 @@ readOwnStyle();
 // face on red wax) is drawn by the stylesheet, so the name's text stays just the name; screen readers hear "Founder".
 const founderBadge = () => h('span', { class: 'founder-badge', role: 'img', 'aria-label': 'Founder', title: 'Founding member of Trusty da Horse' });
 
+const startsLow = (text, font) => font !== 'bingo' && /^[acegm-su-z]/.test(text);
 function paintName(el, name, style) {
   el.dataset.uname = name;
   const shown = el.dataset.unameText ?? name;
@@ -237,6 +238,8 @@ function paintName(el, name, style) {
   const drawn = swap ? swap(shown)
     : BY_LETTER.has(style.font) ? Array.from(shown, (ch, i) => h('span', { class: 'uname-ch', style: `--i: ${i}` }, ch))
       : null;
+  // The Santa Hat sits lower on a name that starts with a short letter ("carson") than a tall one ("Luke").
+  if (style.highlight === 'santa-hat' && startsLow(style.font === 'upside-down' ? drawn : shown, style.font)) look.low = '1';
   const text = drawn ? [h('span', { 'aria-hidden': 'true' }, drawn), h('span', { class: 'sr-only' }, shown)] : [shown];
   el.replaceChildren(h('span', { class: 'uname', dataset: look }, h('span', { class: 'uname-ink' }, text)), ...badge);
   el.dataset.styled = '1';

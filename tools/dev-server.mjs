@@ -33,7 +33,7 @@ import { GAME_REWARDS, payable } from '../scripts/games/game-rewards.js';
 import { isHouse } from '../utils/house.js';
 import { GAME_KEYS, POST_REWARD, parseShare, puzzleOn, rankOf, flagsFor } from '../scripts/games/daily-games.js';
 import { puzzleWord } from '../scripts/games/trustle.js';
-import { ITEMS, cleanOrder, equippedOf, nameStyleOf, ownedSet, isFree, goalsOf, unlocked, needText, earnedOf, itemById } from '../scripts/rewards/shop.js';
+import { ITEMS, cleanOrder, equippedOf, nameStyleOf, ownedSet, isFree, goalsOf, unlocked, needText, earnedOf, itemById, CHRISTMAS, isChristmas } from '../scripts/rewards/shop.js';
 import { cleanEvent, boostFor, isBannerOnly, hasBoosts, isOn, priceOf } from '../scripts/rewards/events.js';
 import { QUEST_REWARD, ALL_BONUS, factsOf, paidToday, questStatus, toClaim } from '../scripts/rewards/quests.js';
 import { GOLDEN, TOKEN, decide as goldenDecide, prize as goldenPrize, leftOf as goldenLeft } from '../scripts/rewards/golden.js';
@@ -746,6 +746,8 @@ async function api(req, url, body) {
     const account = bank.account(accountOf(req));
     if (action === 'golden') return goldenApi(req, body);
     if (req.method !== 'POST') {
+      // As api/clicks.js does: a look on Christmas Eve or Day 2026 unlocks the Christmas items.
+      if (isChristmas(dayOf())) lifetimeOf(account)[CHRISTMAS.goal] = 1;
       const shop = shopOf(account);
       return [200, { clicks: account.clicks, clicker: { day: dayOf(), n: pressesToday(account.clicker, dayOf()) }, daily: dailyStatus(account.daily, dayOf()), shop: { theme: themeCookie(req) || equippedOf(shop).theme, style: nameStyleOf(shop), founder: MOCK_FOUNDERS.has(mockUser(req)), avatar: avatars.avatarOf(mockUser(req)) } }];
     }

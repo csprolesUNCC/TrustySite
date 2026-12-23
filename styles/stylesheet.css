@@ -1808,9 +1808,42 @@ dialog.reader::backdrop { background: #1e1f23; }
   color: rgba(255, 255, 255, .75);
 }
 .reader-end p { margin: 0; font-family: var(--font-hand); font-size: 1.6rem; font-weight: 700; color: #fff; }
+/* An animated episode (scripts/content/comic-player.js): the reader's dark room with a stage in it */
+.card-link .watch-btn { position: relative; z-index: 2; align-self: flex-start; margin-top: 10px; }
+dialog.toon { overflow: hidden; }
+dialog.toon[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.toon-stage { position: relative; min-height: 0; overflow: hidden; }
+.toon-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.toon-start { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.toon-status { position: absolute; right: 0; bottom: 14px; left: 0; margin: 0 auto; width: fit-content; max-width: calc(100% - 32px); padding: 4px 14px; border-radius: 999px; background: rgba(18, 19, 23, .85); color: #fff; font-family: var(--font-hand); font-size: 1.25rem; font-weight: 700; text-align: center; }
+.toon-end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 16px; background: rgba(18, 19, 23, .62); text-align: center; }
+.toon-start[hidden], .toon-status[hidden], .toon-end[hidden] { display: none; }
+.toon-end p { margin: 0; font-family: var(--font-marker); font-size: clamp(1.6rem, 5vw, 2.6rem); color: #fff; }
+.toon-end .btn-row { justify-content: center; }
+/* Two lines' room, so the picture doesn't change size when the words do */
+.toon-caption { display: flex; align-items: center; justify-content: center; min-height: 3.1em; margin: 0; padding: 4px var(--gutter); font-family: var(--font-hand); font-size: clamp(1.3rem, 2.6vw, 1.7rem); font-weight: 700; line-height: 1.15; text-align: center; color: #fff; }
+.toon-caption b { color: var(--highlight); }
+.toon-controls { display: flex; align-items: center; gap: 6px; width: min(100%, 880px); margin: 0 auto; padding: 0 12px calc(12px + env(safe-area-inset-bottom)); }
+.toon-btn { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }
+.toon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .14); }
+.toon-btn:disabled { opacity: .35; cursor: default; }
+.toon-btn:focus-visible, .toon-bar:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
+.toon-btn svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.toon-bar { flex: 1; min-width: 0; height: 28px; margin: 0 6px; accent-color: var(--highlight); cursor: pointer; }
+.toon-time { flex: none; min-width: 6.2em; font-size: .85rem; font-variant-numeric: tabular-nums; text-align: right; color: rgba(255, 255, 255, .75); }
 @media (max-width: 560px) {
   .reader-bar { grid-template-columns: auto 1fr auto; }
   .reader-nav .btn-label { display: none; }
+  .toon-time { display: none; }
+}
+@media (max-height: 520px) { /* a phone on its side: the picture gets the room, with the words over it */
+  .toon .reader-bar { position: absolute; z-index: 3; right: 0; left: 0; padding-top: 6px; border: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; }
+  .toon .reader-bar button { pointer-events: auto; }
+  .toon .reader-title { visibility: hidden; }
+  .toon-stage { grid-row: 1 / 3; }
+  .toon-caption { position: absolute; z-index: 2; right: 0; bottom: calc(50px + env(safe-area-inset-bottom)); left: 0; width: fit-content; min-height: 0; max-width: calc(100% - 32px); margin: 0 auto; padding: 1px 14px; border-radius: 999px; background: rgba(18, 19, 23, .8); font-size: 1.15rem; }
+  .toon-caption:empty { display: none; }
+  .toon-controls { grid-row: 4; padding-bottom: calc(2px + env(safe-area-inset-bottom)); }
 }
 
 @media (max-width: 760px) {
@@ -2447,6 +2480,7 @@ dialog.reader::backdrop { background: #1e1f23; }
   --squiggle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'%3E%3Cpath d='M0 5 Q 6 1 12 5 T 24 5' fill='none' stroke='%23f1efe6' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
   --pen-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='6' viewBox='0 0 600 6' preserveAspectRatio='none'%3E%3Cpath d='M1 3.4 C 60 1.9 130 4.3 210 3.1 S 340 1.8 430 3.5 S 545 4.2 599 2.7' fill='none' stroke='%23f1efe6' stroke-opacity='.7' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
   --name-red: #ff8a95; --name-blue: #9cc0ff; --name-green: #84e3a8;
+  --name-cane: #ff5f6e; --name-cane-edge: 0 transparent;
   --name-pink: #ff7cc0; --name-orange: #ffa552; --name-purple: #c79bff;
   --name-gray: #c3c7cd; --name-brown: #dba574; --name-violet: #c6a6ff;
   --name-outline: #000;
@@ -2570,6 +2604,7 @@ dialog.reader::backdrop { background: #1e1f23; }
   --on-ink: #fff;
   --squiggle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'%3E%3Cpath d='M0 5 Q 6 1 12 5 T 24 5' fill='none' stroke='%231b1b1f' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
   --name-red: #c62839; --name-blue: #1f4fbf; --name-green: #1f7a44;
+  --name-cane: #d6142a; --name-cane-edge: .045em #a30d1f;
   --name-pink: #ff4fa3; --name-orange: #ff8a1f; --name-purple: #ae6cf2;
   --name-gray: #5d6168; --name-brown: #8b4513; --name-violet: #6a2fb8;
   --name-outline: #1b1b1f;
@@ -2597,6 +2632,7 @@ dialog.reader::backdrop { background: #1e1f23; }
    ========================================================================= */
 :root {
   --name-red: #c62839; --name-blue: #1f4fbf; --name-green: #1f7a44;
+  --name-cane: #d6142a; --name-cane-edge: .045em #a30d1f;
   --name-pink: #ff4fa3; --name-orange: #ff8a1f; --name-purple: #ae6cf2;
   --name-gray: #5d6168; --name-brown: #8b4513; --name-violet: #6a2fb8;
   --name-outline: #1b1b1f;
@@ -2606,32 +2642,27 @@ dialog.reader::backdrop { background: #1e1f23; }
 
 /* The founding members' badge (utils/founders.js; styleName() puts it after the name, outside its highlight): a
    red wax seal stamped with Trusty's face (issue #143). The face is traced from images/icons/mobile-icon.png into
-   the SVG mask below (his wobbly head, the stroke crossing itself at the top right, two eyes and the smile), with
-   thicker lines than the icon's so it still reads at the size of a name; the wax shows through the mask's cream.
+   the SVG below (his wobbly head, the stroke crossing itself at the top right, two eyes and the smile), with
+   thicker lines than the icon's so it still reads at the size of a name. It's the badge's own background, not a
+   box inside it: where a long name is cut short the browser leaves the badge out, but would still draw a box in it.
    It keeps its own colors on every theme, and it's red so it's never mistaken for the clicks board's gold $ or the
    Gilded ink. */
 [data-uname] > .founder-badge {
-  display: inline-grid;
-  place-items: center;
+  display: inline-block;
   width: 1.15em;
   height: 1.15em;
   margin-left: .3em;
   overflow: visible;
-  vertical-align: -.18em;
+  vertical-align: -.295em;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #d8473c, #a11d17 68%, #861510);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180' fill='none' stroke='%23fff6df' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='13' d='M150 22C132 10 118 8 100 8C52 8 18 42 18 94c0 46 32 78 74 78 44 0 74-36 74-84 0-34-14-58-38-74'/%3E%3Cpath stroke-width='17' d='M64 48v48M99 56v44M50 120c6 20 20 26 36 26 18 0 28-12 28-26'/%3E%3C/svg%3E") center / 80% no-repeat,
+    radial-gradient(circle at 35% 30%, #d8473c, #a11d17 68%, #861510);
   box-shadow: 0 0 0 1.5px #6f110d, inset 0 0 0 2px rgb(255 255 255 / .16);
   text-decoration: none;
   cursor: help;
 }
-[data-uname] > .founder-badge::before {
-  content: "";
-  width: 80%;
-  height: 80%;
-  background: #fff6df;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='13' d='M150 22C132 10 118 8 100 8C52 8 18 42 18 94c0 46 32 78 74 78 44 0 74-36 74-84 0-34-14-58-38-74'/%3E%3Cpath stroke-width='17' d='M64 48v48M99 56v44M50 120c6 20 20 26 36 26 18 0 28-12 28-26'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='13' d='M150 22C132 10 118 8 100 8C52 8 18 42 18 94c0 46 32 78 74 78 44 0 74-36 74-84 0-34-14-58-38-74'/%3E%3Cpath stroke-width='17' d='M64 48v48M99 56v44M50 120c6 20 20 26 36 26 18 0 28-12 28-26'/%3E%3C/svg%3E") center / contain no-repeat;
-}
+/* The header's name has little room: a smaller seal fits after more names, and isn't cut at the top. */
+.account-who [data-uname] > .founder-badge { font-size: .75em; vertical-align: -.2em; }
 
 /* Fonts */
 .uname[data-font="typewriter"] .uname-ink { font-family: "American Typewriter", "Courier New", Courier, ui-monospace, monospace; font-weight: 700; letter-spacing: .02em; }
@@ -2738,7 +2769,7 @@ dialog.reader::backdrop { background: #1e1f23; }
 .uname[data-font="ransom"] .uname-ch:nth-child(5n + 4) { font-family: var(--font-marker); font-weight: 400; background: #ffd1e0; rotate: 5deg; font-size: 1.05em; }
 .uname[data-font="ransom"] .uname-ch:nth-child(5n) { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 900; background: #cfe6ff; rotate: -6deg; font-size: .95em; font-style: italic; }
 .uname[data-font="ransom"]:is([data-color="two-tone"], [data-color="silver"], [data-color="gilded"], [data-color="rainbow"], [data-color="sunset-ombre"], [data-color="holographic"], [data-color="fire"], [data-color="galaxy"],
-  [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"], [data-color="watermelon"], [data-color="neapolitan"]) .uname-ch {
+  [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"], [data-color="watermelon"], [data-color="neapolitan"], [data-color="candy-cane"]) .uname-ch {
   background: none;
   box-shadow: none;
 }
@@ -2764,7 +2795,7 @@ dialog.reader::backdrop { background: #1e1f23; }
 /* The gradient inks are the background showing through the letters, so their outline is a drop shadow (a text
    shadow would cover the gradient). */
 .uname:is([data-color="two-tone"], [data-color="silver"], [data-color="gilded"], [data-color="rainbow"], [data-color="sunset-ombre"], [data-color="holographic"], [data-color="fire"], [data-color="galaxy"],
-  [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"], [data-color="watermelon"], [data-color="neapolitan"]) .uname-ink {
+  [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"], [data-color="watermelon"], [data-color="neapolitan"], [data-color="candy-cane"]) .uname-ink {
   background: var(--uname-ink) 0 0 / var(--uname-size, 100%) 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -2855,6 +2886,12 @@ dialog.reader::backdrop { background: #1e1f23; }
   --uname-ink: linear-gradient(180deg, #ff6b6b, #e0162b 50%, #9c0a1d);
   filter: drop-shadow(0 0 .6px var(--name-outline)) drop-shadow(0 0 .4px var(--name-outline));
 }
+/* Candy Cane (Christmas 2026): red and white peppermint stripes on a slant. On paper the white would cut the
+   letters apart, so they get a thin dark red edge; on dark it's the red that needs help, so it's brighter. */
+.uname[data-color="candy-cane"] .uname-ink {
+  --uname-ink: repeating-linear-gradient(-55deg, var(--name-cane) 0 .34em, #fff .34em .54em);
+  -webkit-text-stroke: var(--name-cane-edge);
+}
 
 /* Highlights. The light ones put dark ink back on top, whatever the theme. */
 .uname[data-highlight] {
@@ -2864,9 +2901,10 @@ dialog.reader::backdrop { background: #1e1f23; }
   box-decoration-break: clone;
 }
 .uname:is([data-highlight="yellow"], [data-highlight^="pastel-"], [data-highlight="scribble"], [data-highlight="washi"], [data-highlight="sparkle"],
-  [data-highlight="sticky-note"], [data-highlight="hay-bale"], [data-highlight="firecrackers"], [data-font="ransom"],
+  [data-highlight="sticky-note"], [data-highlight="hay-bale"], [data-highlight="firecrackers"], [data-font="ransom"]:where(:not([data-color="candy-cane"])),
   [data-highlight="old-timer"], [data-highlight="stallion-sash"], [data-highlight="word-horse"]) {
   --name-red: #c62839; --name-blue: #1f4fbf; --name-green: #1f7a44;
+  --name-cane: #d6142a; --name-cane-edge: .045em #a30d1f;
   --name-pink: #ff4fa3; --name-orange: #ff8a1f; --name-purple: #ae6cf2;
   --name-gray: #5d6168; --name-brown: #8b4513; --name-violet: #6a2fb8;
   --name-outline: #1b1b1f;
@@ -2958,6 +2996,7 @@ dialog.reader::backdrop { background: #1e1f23; }
    themes'. */
 .uname[data-highlight="spotlight"] {
   --name-red: #ff8a95; --name-blue: #9cc0ff; --name-green: #84e3a8;
+  --name-cane: #ff5f6e; --name-cane-edge: 0 transparent;
   --name-pink: #ff7cc0; --name-orange: #ffa552; --name-purple: #c79bff;
   --name-gray: #c3c7cd; --name-brown: #dba574; --name-violet: #c6a6ff;
   --name-outline: #000;
@@ -3096,6 +3135,27 @@ dialog.reader::backdrop { background: #1e1f23; }
 .uname[data-highlight="laurels"]::after {
   right: .05em;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 32'%3E%3Cg transform='matrix(-1 0 0 1 20 0)'%3E%3Cg fill='%23d9a521' stroke='%237a5418' stroke-width='.8'%3E%3Cpath d='M15 30 C 6 25 3 15 8 3' fill='none' stroke-width='1.4' stroke-linecap='round'/%3E%3Cellipse cx='3.6' cy='24' rx='1.8' ry='3.4' transform='rotate(-60 3.6 24)'/%3E%3Cellipse cx='12.4' cy='21.5' rx='1.6' ry='3' transform='rotate(40 12.4 21.5)'/%3E%3Cellipse cx='2.6' cy='16.5' rx='1.8' ry='3.4' transform='rotate(-35 2.6 16.5)'/%3E%3Cellipse cx='9.4' cy='13.5' rx='1.6' ry='3' transform='rotate(30 9.4 13.5)'/%3E%3Cellipse cx='4' cy='8.5' rx='1.7' ry='3.2' transform='rotate(-15 4 8.5)'/%3E%3Cellipse cx='10.6' cy='5.5' rx='1.5' ry='2.8' transform='rotate(35 10.6 5.5)'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+/* Santa Hat (Christmas 2026): a little red hat with a white brim and pompom, tipped onto the first letter
+   (decoration only, so screen readers skip it). */
+.uname[data-highlight="santa-hat"] { padding-left: .36em; }
+.uname[data-highlight="santa-hat"]::before {
+  content: "";
+  position: absolute;
+  left: .04em;
+  bottom: calc(50% + .32em);
+  width: 1em;
+  height: .85em;
+  rotate: -14deg;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 24'%3E%3Cg stroke='%231b1b1f' stroke-width='1.2' stroke-linejoin='round'%3E%3Cpath d='M4 18C6 9 11 3.5 17 3c3.5-.3 6 2 7.5 6.5-2.4-1.6-4.6-2-6.5-.8C16 10.5 15.5 14 15.5 18z' fill='%23d6142a'/%3E%3Crect x='2' y='17' width='16' height='5' rx='2.5' fill='%23fff'/%3E%3Ccircle cx='24.5' cy='11' r='2.8' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E");
+  pointer-events: none;
+}
+/* paintName() in scripts/core/site.js says which names start with a short letter (data-low). */
+.uname[data-highlight="santa-hat"][data-low]::before { bottom: calc(50% + .13em); }
+/* The boxes that cut long names short only cut them sideways then, or they'd cut the hat too. A new one goes here. */
+:is(.account-name, .board-name, .podium-name, .player-name, .dm-row-name, .seat-name, .fever-who strong, .pk-who, .admin-drawing-name, .shop-sample, .profile-look-sample):has(.uname[data-highlight="santa-hat"]) {
+  overflow-x: clip;
+  overflow-y: visible;
 }
 /* Word Horse: a row of Trustle tiles, green, yellow and grey. */
 .uname[data-highlight="word-horse"] {
