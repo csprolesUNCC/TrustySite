@@ -293,6 +293,13 @@ export function createSound() {
     boo: (t, { long = 1.6, level = 0.15 } = {}) => {
       for (let i = 0; i < 9; i += 1) syllable(t + chance(i * 7) * 0.3, long * (0.7 + 0.3 * chance(i)), 'boo', VOICES.fan2, 120 + chance(i * 3) * 130, level);
     },
+    bang: (t, { level = 0.5 } = {}) => { hiss(t, 0.35, 'lowpass', 5200, 240, level, 0.6); tone(t, 0.25, 'triangle', 150, 38, level); hiss(t + 0.12, 0.9, 'lowpass', 900, 160, level * 0.25, 0.5); },
+    burp: (t, { level = 0.3 } = {}) => { for (let i = 0; i < 26; i += 1) tone(t + i * 0.034, 0.05, 'sawtooth', 92 + 26 * chance(i) + 30 * Math.sin(i / 8), 58, level * (0.5 + 0.5 * chance(i * 3)) * (1 - i / 34)); },
+    ufo: (t, { long = 3, level = 0.07 } = {}) => { for (let at = 0, i = 0; at < long; at += 0.16, i += 1) { tone(t + at, 0.2, 'sine', 520 + 180 * Math.sin(i * 1.1), 520 + 180 * Math.sin((i + 1) * 1.1), level); tone(t + at, 0.2, 'triangle', 131, 128, level * 0.8); } },
+    angel: (t, { long = 2, level = 0.05 } = {}) => { // a light from above, for Trusty
+      [60, 64, 67, 72, 76, 79].forEach((note, i) => { const hz = 440 * 2 ** ((note - 69) / 12); tone(t + i * 0.07, long, 'triangle', hz, hz, level); tone(t + i * 0.07, long, 'sine', hz * 2.005, hz * 2.005, level * 0.6); });
+    },
+    lick: (t, { level = 0.3 } = {}) => { hiss(t, 0.3, 'bandpass', 500, 2400, level, 4); tone(t + 0.05, 0.22, 'sine', 240, 620, level * 0.4); },
     flap: (t, { many = 4, every = 0.42, level = 0.22 } = {}) => { for (let i = 0; i < many; i += 1) hiss(t + i * every, 0.26, 'bandpass', 300, 900, level, 0.9, [[0.12, level], [0.26, 0]]); },
     // A fairground organ: oom-pah-pah under a tune
     carnival: (t, { bars = 4, beat = 0.24, level = 0.085 } = {}) => {
