@@ -820,7 +820,9 @@ dialog.modal::backdrop { background: rgba(20, 20, 24, .6); backdrop-filter: blur
   border: 0;
 }
 
-/* ---------- Skip link ---------- */
+/* ---------- Skip link ----------
+   For keyboards: it only shows once Tab reaches it. Being above the page isn't enough to hide it, since pulling
+   the page down past its top (phones, trackpads) shows what's up there, so it's clipped away too. */
 .skip-link {
   position: absolute;
   left: 12px;
@@ -832,8 +834,9 @@ dialog.modal::backdrop { background: rgba(20, 20, 24, .6); backdrop-filter: blur
   border-radius: 8px;
   font-weight: 700;
   text-decoration: none;
+  clip-path: inset(50%);
 }
-.skip-link:focus { top: 12px; color: #fff; }
+.skip-link:focus { top: 12px; color: #fff; clip-path: none; }
 
 /* =========================================================================
    Site header
