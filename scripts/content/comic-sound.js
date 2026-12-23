@@ -13,6 +13,7 @@ export const VOICES = {
   grandma: { pitch: 246, wander: 0.36, rough: 0.5, size: 1.12, twang: 1.22 },
   corn: { pitch: 134, wander: 0.4, rough: 0.16, size: 1.04, twang: 0.9 },
   jesus: { pitch: 112, wander: 0.08, rough: 0, size: 0.96, twang: 1 },
+  trusty: { pitch: 96, wander: 0.12, rough: 0.04, size: 0.82, twang: 0.94 },
   lady: { pitch: 262, wander: 0.24, rough: 0.02, size: 1.22, twang: 1.08 },
   crowd: { pitch: 190, wander: 0.3, rough: 0.12, size: 1.05, twang: 1.04, many: 6 },
   fan1: { pitch: 300, wander: 0.3, rough: 0, size: 1.3, twang: 1.2 },

@@ -27,12 +27,12 @@ def draw_panel(args):
     mod = cut.load(episode)
     scene = mod.SCENES[i]
     k = cut.page_ink(episode, mod, scene['page'])[0]
-    marks, (x0, y0, x1, y1), pts, (lo, hi) = cut.numbered(k, scene)
+    marks, (x0, y0, x1, y1), pts, (lo, hi), border = cut.numbered(k, scene)
     names = [str(n) for n in range(1, marks.max() + 1)]
     if pieces:
         left, took, names = np.ones(marks.shape, bool), np.zeros(marks.shape, 'int32'), list(scene['cut'])
         for n, text in enumerate(scene['cut'].values(), 1):
-            m = blobs.area(text, marks, x0, y0) & left
+            m = blobs.area(text, marks, x0, y0, border) & left
             left &= ~m
             took[m & (k[y0:y1, x0:x1] > lo * .8)] = n
         marks = took
