@@ -185,7 +185,8 @@ def page_ink(episode, mod, n):
 
 
 def numbered(k, scene):
-    """A panel's marks, numbered (blobs.py), the box of the page they're in, the panel's outline and how dark its ink is. A scene with
+    """A panel's marks, numbered (blobs.py), the box of the page they're in, the panel's outline, how dark its ink is and where its
+    drawn border is. A scene with
     rough "corners" has its drawn border found; "more" is where it sticks out of it (a hat, a cloud)."""
     pts = blobs.snap(k, [list(p) for p in scene['corners']], scene.get('reach', blobs.REACH)) if 'corners' in scene else [list(p) for p in polygon(scene['panel'])]
     more = as_list(scene['more']) if 'more' in scene else []
@@ -202,7 +203,7 @@ def numbered(k, scene):
         inside = inside & ~mask(as_list(scene['omit']), box, 1)
     part = k[box[1]:box[3], box[0]:box[2]]
     ink = scene.get('ink') or blobs.pressed(part, inside if border is None else inside & ~border)
-    return blobs.number(part, inside, border, ink[0]), box, pts, ink
+    return blobs.number(part, inside, border, ink[0]), box, pts, ink, border
 
 
 def cut_page(args):
@@ -225,7 +226,7 @@ def cut_scene(args):
     k = page_ink(episode, mod, scene['page'])[0]
     by_number = any(isinstance(shapes, str) for shapes in scene['cut'].values())
     if by_number:
-        marks, box, pts, ink = numbered(k, scene)
+        marks, box, pts, ink, border = numbered(k, scene)
         if scene.get('marks', marks.max()) != marks.max():
             raise SystemExit(f'scene {i} has {marks.max()} marks now, not {scene["marks"]}: look at its sheet again')
     else:
@@ -243,9 +244,10 @@ def cut_scene(args):
     pieces = {}
     left = np.ones(a.shape, bool)
     for name, shapes in scene['cut'].items():
-        m = (blobs.grown(blobs.area(shapes, marks, box[0], box[1]), size) if isinstance(shapes, str) else mask(as_list(shapes), box, size))[:a.shape[0], :a.shape[1]] & left
+        m = (blobs.grown(blobs.area(shapes, marks, box[0], box[1], border), size) if isinstance(shapes, str) else mask(as_list(shapes), box, size))[:a.shape[0], :a.shape[1]] & left
         left &= ~m
         pieces[name] = a * m
+    pieces.pop('junk', None)  # what shows through from the back of the page, and the like: nobody's
     pieces = {'panel': a * (left & mask([pts, *(as_list(scene['more']) if 'more' in scene else [])], box, size)), **pieces}
     # Pack them onto one sheet, tallest first, in rows.
     crops = []

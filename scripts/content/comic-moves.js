@@ -97,6 +97,23 @@ export const walk = (s, names, { from = 0.95, over = 1.1, x = 0, y = 0, hop = 6,
   s.group(names, { x: x * (1 - k), y: y * (1 - k) - hop * Math.abs(beat), rot: 0.06 * beat });
   s.clip(names);
 };
+/** Comes gliding in from (x, y) away, or with `away`, goes there: a tractor, a UFO. */
+export const slide = (s, names, from, { x = 0, y = 0, over = 1.2, away = false } = {}) => {
+  const k = away ? smooth(s.k(from, over)) : 1 - smooth(s.k(from, over));
+  s.group(names, { x: x * k, y: y * k });
+  s.clip(names);
+};
+/** Shaking all over: scared, cold, or an engine running. */
+export const tremble = (s, names, much = 1.5) => s.group(names, { x: much * s.wob(31), y: much * 0.6 * s.wob(27, 1) });
+/** Floating up and down, tipping a little. */
+export const bob = (s, names, { high = 4, speed = 2.2, tip = 0.04, n = 0 } = {}) => s.group(names, { at: s.at(names), y: high * s.wob(speed, n), rot: tip * s.wob(speed * 0.7, n + 1) });
+/** Drawn in lines that pop out around something (rays that are a piece of their own), and keep shimmering. */
+export const beam = (s, names, from, at) => {
+  const k = s.k(from, 0.4);
+  const size = Math.max(0.01, pop(k)) * (1 + 0.04 * s.wob(5));
+  s.group(names, { at, sx: size, sy: size, rot: 0.05 * s.wob(2.3) });
+  s.fade(names, k > 0 ? 1 : 0);
+};
 /** Drops in from above and bounces. */
 export const drop = (s, names, from, { high = 300, over = LAND } = {}) => {
   const k = s.k(from, over);

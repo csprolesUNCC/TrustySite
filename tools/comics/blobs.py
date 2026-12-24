@@ -78,12 +78,15 @@ def number(k, inside, border=None, ink_from=.085):
     return out
 
 
-def area(text, marks, x0, y0):
+def area(text, marks, x0, y0, border=None):
     """The pixels a spec's text names, given the panel's numbered marks and where their corner is on the page:
     "12 14-16" are marks, "12/300,200,340,260" the part of mark 12 in a box, "/300,200,340,260" everything in a box
-    (more than four numbers are the corners of a shape), "!12" takes a mark away again. Marks are widened to the space nearest them, so their soft edges come along."""
+    (more than four numbers are the corners of a shape), "!12" takes a mark away again. Marks are widened to the space nearest them, so their soft edges come
+    along, but never onto the panel's border: that only goes to a piece whose box says so."""
     far, (iy, ix) = nd.distance_transform_edt(marks == 0, return_indices=True)
     near = np.where(far < 5, marks[iy, ix], 0)
+    if border is not None:
+        near[nd.binary_dilation(border, iterations=1)] = 0
     out = np.zeros(marks.shape, bool)
     top = marks.max()
     for bit in text.split():
