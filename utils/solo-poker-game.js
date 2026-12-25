@@ -127,6 +127,9 @@ export async function play(deps, userId, move) {
     bank = { clicks: answer.clicks, net: answer.net };
     const t = newTable(move.buyIn);
     sit(t, HERO, { id: userId, name: 'You' });
+    // The bots remember how you play from your last sit, so getting up and sitting back down doesn't make them forget.
+    const before = table && table.seats[HERO] && table.seats[HERO].read;
+    if (before) t.seats[HERO].read = before;
     for (let i = 1; i <= move.bots; i++) sit(t, i, pickBot(t, deps.random));
     t.button = Math.floor(deps.random() * (move.bots + 1)) - 1; // whoever's after it gets the button first
     startHand(t, deps.random);

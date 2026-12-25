@@ -169,7 +169,7 @@ export function bestFive(cards) {
 /* ---------- The table ---------- */
 
 // seats: SEATS places, each null or { id, name, bot (a style from scripts/casino/poker-bots.js, or null for a person),
-// stack, leaving (gets up after this hand) }.
+// stack, leaving (gets up after this hand), read (how they've been playing: tally()) }.
 export function newTable(buyIn) {
   const s = stakesFor(buyIn);
   if (!s) return null;
@@ -457,7 +457,91 @@ function finish(table) {
   h.toAct = -1;
   h.result = { pots: out, rake: raked, returned, won, shown: showdown ? shown : {} };
   table.hands += 1;
+  tally(table);
   return undefined;
+}
+
+/* ---------- How people play ---------- */
+
+// Goes back over a hand's log and calls each(seat, what) for every fold, check, call, bet and raise, and
+// deal(cards) for every street. `starts` is what each seat had when the hand was dealt. what: { do, pre (before the
+// flop), raises (how many so far this street), owes (there was a bet to answer), size (what they put in on top of any
+// call, as a share of the pot), bbs (what they bet to, in big blinds) and big (a shove, or as good as: before the flop, 40%
+// or more of all anyone can lose; after it, more than the pot) }. Only what the others could call counts, so a big stack
+// going all in against a small one is a small bet.
+export function replay(table, starts, each, deal = () => {}) {
+  const h = table.hand;
+  const spent = h.p.map(() => 0);
+  const bets = h.p.map(() => 0);
+  const out = h.p.map((p) => !p);
+  let top = 0;
+  let pot = 0;
+  let raises = 0;
+  for (const e of h.log) {
+    if (e.deal) {
+      bets.fill(0);
+      top = 0;
+      raises = 0;
+      deal(e.cards);
+      continue;
+    }
+    const i = e.seat;
+    const raised = e.do === 'bet' || e.do === 'raise';
+    const to = raised ? e.amount : bets[i] + (e.amount || 0);
+    if (e.do !== 'sb' && e.do !== 'bb') {
+      const pre = e.street === 'preflop';
+      const most = Math.max(0, ...starts.map((n, k) => (k === i || out[k] ? 0 : n - spent[k] + bets[k])));
+      const real = Math.min(to, most);
+      const owed = Math.max(0, top - bets[i]);
+      const size = (raised ? Math.max(0, real - top) : real - bets[i]) / Math.max(1, pot + (raised ? owed : 0));
+      const big = raised && (pre ? to > table.bb * 4 && real >= Math.min(starts[i], most) * 0.4 : size > 1.1);
+      each(i, { do: raised ? 'raise' : e.do, pre, raises, owes: owed > 0, size, bbs: real / table.bb, big });
+      if (e.do === 'fold') out[i] = true;
+      if (raised) raises++;
+    }
+    pot += to - bets[i];
+    spent[i] += to - bets[i];
+    bets[i] = to;
+    top = Math.max(top, to);
+  }
+}
+
+// Counts what each player did in the hand that just ended, in their seat's `read`: how often they raised, shoved, bet
+// and folded, out of the times they could have. The bots go by it (scripts/casino/poker-bots.js), the way anyone at
+// a table would: it's only what everybody saw, never cards. After READ_KEEP hands the old counts fade by half, so
+// someone who changes how they play is noticed.
+const READ_KEEP = 60;
+
+function tally(table) {
+  const h = table.hand;
+  const { won, returned } = h.result;
+  const starts = h.p.map((p, i) => (p ? table.seats[i].stack - (won[i] || 0) - (returned && returned.seat === i ? returned.amount : 0) + p.total : 0));
+  h.p.forEach((p, i) => {
+    if (!p) return;
+    const read = table.seats[i].read ||= { hands: 0 };
+    if (read.hands >= READ_KEEP) for (const k of Object.keys(read)) read[k] = Math.round(read[k] * 50) / 100;
+    read.hands += 1;
+  });
+  replay(table, starts, (i, a) => {
+    const { read } = table.seats[i];
+    const count = (could, did, yes) => {
+      read[could] = (read[could] || 0) + 1;
+      if (yes) read[did] = (read[did] || 0) + 1;
+    };
+    const raised = a.do === 'raise';
+    if (a.pre) {
+      if (a.raises) count('reraisable', 'reraised', raised);
+      else count('raisable', 'raised', raised);
+      count('shovable', 'shoved', a.big);
+      return;
+    }
+    count('jammable', 'jammed', a.big);
+    if (!a.owes) count('betable', 'bet', raised);
+    else {
+      count('faced', 'folded', a.do === 'fold');
+      if (raised) read.upped = (read.upped || 0) + 1;
+    }
+  });
 }
 
 /* ---------- Between hands ---------- */
