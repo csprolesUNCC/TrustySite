@@ -425,6 +425,9 @@ async function twoPeople(found) {
       await check(`${width}px, before sitting down`);
       await player.click('[data-buyin="100"]');
       await player.click('#sit-btn');
+      // With automatic dealing off, a finished hand stays until Next hand is pressed.
+      await player.waitForFunction(() => !document.querySelector('#auto-row').hidden, null, { timeout: 5000 });
+      await player.uncheck('#auto-deal');
       for (let i = 0; i < 80 && !handDone.test(await status()); i++) {
         const turn = await player.evaluate(() => !document.querySelector('#act-box').hidden && !document.querySelector('#call-btn').disabled);
         if (turn) {
@@ -434,6 +437,10 @@ async function twoPeople(found) {
         await player.waitForTimeout(400);
       }
       if (!handDone.test(await status())) found.push(`${width}px: the hand never finished: "${await status()}"`);
+      await player.waitForTimeout(4500);
+      if (!handDone.test(await status())) found.push(`${width}px: the next hand dealt itself with that turned off`);
+      const review = await player.evaluate(() => (document.querySelector('#review-panel').hidden ? '' : document.querySelector('#review').textContent));
+      if (!/You had.*Before the flop.*Result/.test(review)) found.push(`${width}px: no last hand to go back over: "${review}"`);
       await check(`${width}px, after a hand`);
       if (await player.evaluate(() => !document.querySelector('#between-box').hidden)) {
         // The next hand (unless it already dealt itself), then get up: folding, if it's in progress.

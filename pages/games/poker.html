@@ -110,6 +110,7 @@
                         <button class="btn btn-highlight" type="button" id="next-btn">Next hand</button>
                         <button class="btn btn-outline" type="button" id="up-btn">Get up</button>
                     </div>
+                    <label class="pk-auto" id="auto-row" hidden><input type="checkbox" id="auto-deal" checked> Deal the next hand automatically</label>
 
                     <div class="pk-sit" id="sit-box" hidden>
                         <span class="stat-label" id="buyin-label">Buy-in (blinds)</span>
@@ -142,6 +143,10 @@
                         </div>
                     </div>
                     <p class="side-note casino-today" id="today" hidden></p>
+                </div>
+                <div class="panel" id="review-panel" hidden>
+                    <h2 class="panel-title">Last hand</h2>
+                    <div class="pk-review" id="review"></div>
                 </div>
                 <div class="panel friends" id="friends-panel" hidden>
                     <h2 class="panel-title">Play with friends</h2>
@@ -207,6 +212,7 @@
         const STEP_MS = () => (reduceMotion.matches ? 120 : 600);
         const DEAL_MS = () => (reduceMotion.matches ? 200 : 850);
         const AUTO_NEXT_MS = 3500;
+        const AUTO_KEY = 'trusty:poker:auto'; // 'off': the next hand waits for the Next hand button
         const $ = (id) => document.getElementById(id);
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         const short = (name) => (name.length > 12 ? `${name.slice(0, 11)}…` : name);
@@ -464,6 +470,7 @@
             $('act-box').hidden = !(seated() && !handOver());
             $('between-box').hidden = !seated();
             $('next-btn').hidden = atTable() || !handOver();
+            $('auto-row').hidden = atTable() || !seated();
             const me = v && v.hand && mySeat() >= 0 ? v.hand.players[mySeat()] : null;
             const inIt = !handOver() && me && !me.folded;
             $('sit-box').hidden = !(g && !seated() && !g.waiting && session.loggedIn);
@@ -523,6 +530,62 @@
                 h('span', null, p.busy ? 'buying in…' : p.waiting ? 'sitting down next hand' : p.seat >= 0 ? `${fmt(msg.table.seats[p.seat].stack)} chips` : 'watching'))));
         }
 
+        // The hand that last finished, street by street, to go back over: it stays up while the next one is played.
+        // It only has what you saw: your cards, and those of whoever showed down.
+        function renderReview() {
+            const v = state.game && state.game.table;
+            const hd = v && v.hand;
+            if (hd && hd.result && !state.playing) {
+                const key = JSON.stringify([v.buyIn, v.dealt, v.you, hd.board, hd.log]);
+                if (state.reviewKey !== key) {
+                    state.reviewKey = key;
+                    $('review').replaceChildren(...reviewOf(v));
+                }
+            }
+            $('review-panel').hidden = !state.reviewKey;
+        }
+
+        function cardsText(cards) {
+            return h('span', { class: 'pk-text-cards' }, ...cards.map((c) => h('span', { class: c[1] === 'h' || c[1] === 'd' ? 'red' : '' },
+                h('span', { 'aria-hidden': 'true' }, `${RANK[c[0]] || c[0]}${SUIT[c[1]]}`),
+                h('span', { class: 'sr-only' }, `${RANK_WORD[c[0]]} of ${SUIT_NAME[c[1]]} `))));
+        }
+
+        function reviewOf(v) {
+            const hd = v.hand;
+            const me = v.you >= 0 && hd.players[v.you];
+            const mine = me && me.cards;
+            const streets = [{ name: 'Before the flop', cards: [], pot: 0, moves: [] }];
+            const bets = {};
+            const board = [];
+            let pot = 0;
+            for (const e of hd.log) {
+                if (e.deal) {
+                    board.push(...e.cards);
+                    for (const k of Object.keys(bets)) delete bets[k];
+                    streets.push({ name: { flop: 'Flop', turn: 'Turn', river: 'River' }[e.deal], cards: e.cards, pot, moves: [], have: mine && !me.folded ? describeScore(evaluate([...mine, ...board])) : '' });
+                    continue;
+                }
+                const was = bets[e.seat] || 0;
+                if (e.do === 'bet' || e.do === 'raise') bets[e.seat] = e.amount;
+                else bets[e.seat] = was + (e.amount || 0);
+                pot += bets[e.seat] - was;
+                streets.at(-1).moves.push(e);
+            }
+            const shown = Object.entries(hd.result.shown).filter(([i]) => Number(i) !== v.you);
+            return [
+                mine ? h('p', null, h('strong', null, 'You had '), cardsText(mine)) : null,
+                ...streets.map((s) => h('section', null,
+                    h('h3', null, s.name, s.cards.length ? ' ' : '', cardsText(s.cards), s.pot ? h('small', null, ` pot ${fmt(s.pot)}`) : ''),
+                    s.have ? h('p', { class: 'pk-have' }, `You have: ${s.have}`) : '',
+                    s.moves.length ? h('ul', null, ...s.moves.map((e) => h('li', { class: e.seat === v.you ? 'is-you' : '' }, actionSentence(v, e)))) : h('p', { class: 'pk-have' }, 'No betting.'))),
+                h('section', null,
+                    h('h3', null, 'Result'),
+                    shown.length ? h('ul', null, ...shown.map(([i, x]) => h('li', null, `${nameOf(v, Number(i))} showed `, cardsText(x.cards), ` (${x.name})`))) : '',
+                    h('p', null, resultSentence(v))),
+            ].filter(Boolean);
+        }
+
         function renderTimer() {
             const g = state.game;
             const v = view();
@@ -541,6 +604,7 @@
             renderMiddle();
             renderControls();
             renderTablePeople();
+            renderReview();
             renderTimer();
             $('bank').textContent = wallet.clicks != null ? fmt(wallet.clicks) : '…';
             $('today').hidden = wallet.today == null;
@@ -718,10 +782,10 @@
             }
         }
 
-        // Between hands on your own, the next one comes by itself (while you're looking).
+        // Between hands on your own, the next one comes by itself (while you're looking, and unless you turned that off).
         function autoNext() {
             clearTimeout(state.auto);
-            if (atTable() || !seated() || !handOver() || state.busy || document.hidden) return;
+            if (atTable() || !seated() || !handOver() || state.busy || document.hidden || !$('auto-deal').checked) return;
             state.auto = setTimeout(() => {
                 if (!atTable() && seated() && handOver() && !document.hidden) soloMove({ do: 'next' });
             }, AUTO_NEXT_MS);
@@ -898,6 +962,11 @@
         $('sit-btn').addEventListener('click', sitDown);
         $('next-btn').addEventListener('click', () => { if (!$('next-btn').disabled && seated() && handOver()) soloMove({ do: 'next' }); });
         $('up-btn').addEventListener('click', getUp);
+        try { $('auto-deal').checked = localStorage.getItem(AUTO_KEY) !== 'off'; } catch { /* no storage: on */ }
+        $('auto-deal').addEventListener('change', (e) => {
+            try { localStorage.setItem(AUTO_KEY, e.target.checked ? 'on' : 'off'); } catch { /* just for this visit */ }
+            autoNext();
+        });
         $('open-table').addEventListener('click', () => openTable(newCode(), { make: true }));
         $('table-code').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
         $('join-table').addEventListener('submit', (e) => {
@@ -915,8 +984,9 @@
         window.addEventListener('hashchange', checkHash);
 
         document.addEventListener('keydown', (e) => {
-            if (isForeignKey(e) || isActivationKey(e) || !session.loggedIn) return;
-            if (e.target && e.target.closest && e.target.closest('input, select')) return;
+            // The automatic dealing box keeps the focus once it's clicked: the letters still work from there.
+            const onBox = e.target === $('auto-deal') && !e.ctrlKey && !e.metaKey && !e.altKey;
+            if ((isForeignKey(e) && !onBox) || isActivationKey(e) || !session.loggedIn) return;
             const k = e.key.toLowerCase();
             if (k === 'f') fold();
             else if (k === 'c') callOrCheck();
@@ -941,6 +1011,7 @@
             if (!loggedIn) {
                 if (net) leaveTable();
                 state.game = null;
+                state.reviewKey = '';
                 Object.assign(wallet, { clicks: null, today: null });
             } else {
                 load();
