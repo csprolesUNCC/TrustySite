@@ -20,6 +20,7 @@ Fan site for "Trusty da Horse", a stick-figure horse drawn on notebook paper: st
 ## Shipping changes
 
 - Claude Code sessions push finished work straight to `main` without asking: commit on the session's branch, push it, then fast-forward `main` to it (`git push origin HEAD:main`). If `main` has moved, merge it into the branch first. Never force-push `main`.
+- Only `main` deploys: `git.deploymentEnabled` in `vercel.json` turns off Vercel's preview deployments for every other branch (`**`, since `*` doesn't match names with a slash), because each deployment's functions count towards the free plan's 10 GB of Function Storage. So a branch has no preview link: look at it with `npm run dev:mock`.
 - `main` deploys to the live site, so check your change before pushing: run `npm test` and `npm run smoke` (see **Tests**), and look at the pages you touched.
 - This doesn't apply to @claude on GitHub, which only pushes to `main` when explicitly asked (below).
 
