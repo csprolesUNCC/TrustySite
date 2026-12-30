@@ -1,5 +1,6 @@
 // Full-screen comic reader. Season pages list episodes as cards with data-episode / data-pages;
-// this turns them into a reader with deep links (#ep-2), back-button support and keyboard nav.
+// this turns them into a reader with deep links (#ep-2), back-button support and keyboard nav. An episode that's been
+// animated has a data-watch link too (#watch-1), which plays it in the comic player (comic-player.js).
 import { h } from '/scripts/core/site.js';
 
 export function mountSeason(root = document.querySelector('[data-comic]')) {
@@ -35,6 +36,7 @@ export function mountSeason(root = document.querySelector('[data-comic]')) {
 
   let current = null;
   let pushedHistory = false;
+  let player = null; // the animated episode's player, loaded the first time one is watched
 
   function render(ep) {
     const index = episodes.indexOf(ep);
@@ -71,6 +73,7 @@ export function mountSeason(root = document.querySelector('[data-comic]')) {
       history.pushState({ comicEpisode: ep.n }, '', `#ep-${ep.n}`);
       pushedHistory = true;
     }
+    player?.close();
     if (!dialog.open) {
       dialog.showModal();
       document.documentElement.classList.add('reader-open');
@@ -84,10 +87,36 @@ export function mountSeason(root = document.querySelector('[data-comic]')) {
     history.replaceState(history.state, '', `#ep-${ep.n}`);
   }
 
+  async function watch(ep, { push }) {
+    current = ep;
+    if (push) {
+      history.pushState({ comicEpisode: ep.n }, '', `#watch-${ep.n}`);
+      pushedHistory = true;
+    }
+    if (dialog.open) dialog.close();
+    if (player?.ep !== ep) {
+      const { createPlayer } = await import('/scripts/content/comic-player.js');
+      player?.close();
+      player = {
+        ep,
+        ...createPlayer({
+          title: `Episode ${ep.n}`,
+          label: `${seasonLabel}, animated`,
+          load: () => import(`/scripts/content/toons/${season}e${ep.n}.js`),
+          onRead: () => { open(ep, { push: false }); history.replaceState(history.state, '', `#ep-${ep.n}`); },
+          onClose: () => close(),
+        }),
+      };
+    }
+    if (current === ep) player.open({ autoplay: push });
+  }
+
   function hide() {
+    const from = player?.isOpen() ? '[data-watch]' : 'a';
+    player?.close();
     if (dialog.open) dialog.close();
     document.documentElement.classList.remove('reader-open');
-    if (current) current.card.querySelector('a')?.focus({ preventScroll: true });
+    if (current) current.card.querySelector(from)?.focus({ preventScroll: true });
     current = null;
   }
 
@@ -102,9 +131,10 @@ export function mountSeason(root = document.querySelector('[data-comic]')) {
   }
 
   function syncFromHash() {
-    const match = location.hash.match(/^#ep-(\d+)$/);
-    const ep = match && episodes.find((e) => e.n === Number(match[1]));
-    if (ep) open(ep, { push: false });
+    const match = location.hash.match(/^#(ep|watch)-(\d+)$/);
+    const ep = match && episodes.find((e) => e.n === Number(match[2]));
+    if (ep && match[1] === 'ep') open(ep, { push: false });
+    else if (ep?.card.querySelector('[data-watch]')) watch(ep, { push: false });
     else hide();
   }
 
@@ -112,6 +142,10 @@ export function mountSeason(root = document.querySelector('[data-comic]')) {
     ep.card.querySelector('a')?.addEventListener('click', (e) => {
       e.preventDefault();
       open(ep, { push: true });
+    });
+    ep.card.querySelector('[data-watch]')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      watch(ep, { push: true });
     });
   }
 

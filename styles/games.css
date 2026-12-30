@@ -1782,6 +1782,17 @@ kbd {
 .pk-bots { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .pk-bots .input { width: auto; }
 .pk-between { gap: 10px; }
+.pk-auto { display: flex; align-items: center; gap: 10px; min-height: 32px; font-weight: 700; cursor: pointer; }
+.pk-auto[hidden] { display: none; }
+.pk-auto input { flex: none; width: 20px; height: 20px; accent-color: var(--ink); }
+.pk-review { display: grid; gap: 10px; font-size: .95rem; }
+.pk-review p, .pk-review ul { margin: 0; }
+.pk-review ul { padding-left: 1.2em; }
+.pk-review h3 { margin: 0 0 2px; font-size: 1rem; }
+.pk-review h3 small { font-weight: 600; }
+.pk-review .is-you, .pk-review .pk-have { font-weight: 700; }
+.pk-text-cards { display: inline-flex; gap: 6px; font-weight: 800; white-space: nowrap; }
+.pk-text-cards .red { color: var(--red); }
 @media (max-width: 560px) {
   .pk-table { gap: 4px; }
   .pk-seat { min-height: 118px; padding: 4px 2px; }

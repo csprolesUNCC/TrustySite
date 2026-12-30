@@ -1,7 +1,7 @@
 import { connectToDatabase } from './db.js';
 
-// The admin audit log: every change an admin makes (taking things down, clearing reports, events and banners,
-// weekly prizes, the Latest Update, emails, announcements, feature requests, reported messages and account deletions) is written to `admin_log` with who did it and when,
+// The admin audit log: every change an admin makes (taking things down (drawings, pictures, bios), clearing reports, events and banners,
+// weekly prizes, the Latest Update, emails, announcements, feature requests, reported messages, username changes and account deletions) is written to `admin_log` with who did it and when,
 // so two admins never have to ask "who removed that?". The admin panel's Audit log (?action=admin&view=log in
 // utils/moderation.js) lists the newest LOG.shown. Entries are { by, action, detail, at }: `action` is one of
 // ACTIONS' keys (sent with its wording as `label`), `detail` a short line of plain text about what it was done to.
@@ -19,6 +19,7 @@ export const ACTIONS = {
     'dm.dismiss': 'Closed a report about messages',
     'dm.ban': 'Stopped an account sending messages',
     'dm.unban': 'Let an account send messages again',
+    'bio.remove': 'Removed a bio',
     'daily.remove': 'Took down a Daily Games result',
     'daily.dismiss': 'Cleared a Daily Games result',
     'event.start': 'Started an event',
@@ -31,6 +32,11 @@ export const ACTIONS = {
     'email.send': 'Emailed everyone',
     'announce.everyone': 'Sent a notification to everyone',
     'announce.player': 'Sent a notification to a player',
+    'info.ask': 'Asked a player for their real name',
+    'info.close': 'Closed a request for a player’s real name',
+    'rename.order': 'Asked a player to change their username',
+    'rename.now': 'Changed a player’s username',
+    'rename.cancel': 'Called off a username change',
     'request.tag': 'Tagged a feature request',
     'account.request': 'Asked to delete an account',
     'account.approve': 'Said yes to deleting an account',

@@ -33,13 +33,16 @@ import { GAME_REWARDS, payable } from '../scripts/games/game-rewards.js';
 import { isHouse } from '../utils/house.js';
 import { GAME_KEYS, POST_REWARD, parseShare, puzzleOn, rankOf, flagsFor } from '../scripts/games/daily-games.js';
 import { puzzleWord } from '../scripts/games/trustle.js';
-import { ITEMS, cleanOrder, equippedOf, nameStyleOf, ownedSet, isFree, goalsOf, unlocked, needText, earnedOf, itemById } from '../scripts/rewards/shop.js';
+import { ITEMS, cleanOrder, equippedOf, nameStyleOf, ownedSet, isFree, goalsOf, unlocked, needText, earnedOf, itemById, CHRISTMAS, isChristmas } from '../scripts/rewards/shop.js';
 import { cleanEvent, boostFor, isBannerOnly, hasBoosts, isOn, priceOf } from '../scripts/rewards/events.js';
 import { QUEST_REWARD, ALL_BONUS, factsOf, paidToday, questStatus, toClaim } from '../scripts/rewards/quests.js';
-import { GOLDEN, TOKEN, decide as goldenDecide, prize as goldenPrize } from '../scripts/rewards/golden.js';
+import { GOLDEN, TOKEN, decide as goldenDecide, prize as goldenPrize, leftOf as goldenLeft } from '../scripts/rewards/golden.js';
 import { WEEKLY_BOARDS, DEFAULT_SETTINGS as WEEKLY_DEFAULTS, cleanSettings as cleanWeekly, weekOf, weekBefore, weekEnds, winnersOf } from '../scripts/games/weekly.js';
 import { TRANSFER, cleanTransfer, sendableAt, sendLeft } from '../scripts/rewards/transfer.js';
 import { NOTES, ANNOUNCE_MAX } from '../scripts/core/notifications.js';
+import { INFO, DEFAULT_QUESTION, cleanAnswer } from '../scripts/core/info-requests.js';
+import { NAME_ORDER, DEFAULT_REASON, cleanDays, dueFrom } from '../scripts/core/name-orders.js';
+import { usernameProblem } from '../scripts/core/username.js';
 import { REQUEST, STATUSES, cleanRequest, cleanPayout, canTag } from '../scripts/core/feature-requests.js';
 import { DELETION, restoreUntil, daysLeft, cleanReason, waitingFor } from '../scripts/core/account-deletion.js';
 import { randomBytes } from 'node:crypto';
@@ -329,7 +332,7 @@ function questsApi(req, body) {
 }
 
 // Golden Trusties (utils/golden.js) with the real rules. The cookie mockgolden=now makes one due whenever a page
-// asks, to look at him without waiting.
+// asks (forgetting the day's limit), to look at him without waiting.
 function goldenApi(req, body) {
   const account = bank.account(accountOf(req));
   const today = dayOf();
@@ -338,8 +341,8 @@ function goldenApi(req, body) {
     const token = () => randomBytes(16).toString('hex');
     let next = goldenDecide(account.golden, today, now, Math.random, token);
     if (next.state) account.golden = next.state;
-    if (/(?:^|;\s*)mockgolden=now(?:;|$)/.test(req.headers.cookie || '') && !next.show && next.left) {
-      account.golden = { ...account.golden, next: now };
+    if (/(?:^|;\s*)mockgolden=now(?:;|$)/.test(req.headers.cookie || '') && !next.show) {
+      account.golden = { ...account.golden, n: 0, shown: 0, next: now };
       next = goldenDecide(account.golden, today, now, Math.random, token);
       if (next.state) account.golden = next.state;
     }
@@ -355,7 +358,7 @@ function goldenApi(req, body) {
   g.n += 1;
   account.clicks += added;
   lifetimeOf(account).golden = (lifetimeOf(account).golden || 0) + 1;
-  return [200, { added, clicks: account.clicks, left: GOLDEN.perDay - g.n }];
+  return [200, { added, clicks: account.clicks, left: goldenLeft(g) }];
 }
 
 // The weekly boards (utils/weekly.js): sample boards, with last week paid out by the same rules, and prizes
@@ -479,16 +482,134 @@ function notesOf(name) {
 function leaveNote(name, fields) {
   notesOf(name).push({ ...fields, id: noteId(), at: new Date().toISOString(), read: false });
 }
+// The admins asking a player for their real name (utils/info-requests.js), kept in memory: stickfig hasn't
+// answered theirs, hayhound has, and the cookie mockask=on gives whoever you are an open one to answer.
+const infoRequests = [
+  { name: 'hayhound', status: 'answered', answer: 'Hayden Hound', answeredAt: new Date(Date.now() - 3 * 36e5).toISOString() },
+  { name: 'stickfig', status: 'open' },
+].map((r, i) => ({ id: (0xa500 + i).toString(16).padStart(24, '0'), by: 'luke', message: DEFAULT_QUESTION, at: new Date(Date.now() - (i + 1) * 864e5).toISOString(), ...r }));
+const openAsksOf = (name) => infoRequests.filter((r) => r.name === name && r.status === 'open').reverse().slice(0, INFO.open)
+  .map((r) => ({ id: r.id, message: r.message, at: r.at }));
+function asksFor(req) {
+  const me = mockUser(req);
+  if (/(?:^|;\s*)mockask=on(?:;|$)/.test(req.headers.cookie || '') && !infoRequests.some((r) => r.name === me)) {
+    infoRequests.push({ id: (0xa500 + infoRequests.length).toString(16).padStart(24, '0'), name: me, by: 'luke', message: DEFAULT_QUESTION, status: 'open', at: new Date().toISOString() });
+  }
+  return openAsksOf(me);
+}
+function adminInfo(body, admin) {
+  if (body.do === 'ask') {
+    const message = typeof body.message === 'string' ? body.message.trim() : '';
+    if (!message || message.length > INFO.messageMax) return [400, { error: `Write a message of up to ${INFO.messageMax} characters.` }];
+    const name = NAMES.find((n) => typeof body.to === 'string' && n.toLowerCase() === body.to.trim().toLowerCase());
+    if (!name) return [404, { error: `Nobody is called ${body.to}.` }];
+    if (infoRequests.some((r) => r.name === name && r.status === 'open')) return [409, { error: `${name} hasn’t answered the last one yet.` }];
+    infoRequests.push({ id: (0xa500 + infoRequests.length).toString(16).padStart(24, '0'), name, by: admin, message, status: 'open', at: new Date().toISOString() });
+    logAdmin('info.ask', 'Asked a player for their real name', `Asked ${name}: “${message}”`);
+    return [200, { ok: true, to: name }];
+  }
+  if (body.do === 'close') {
+    const r = infoRequests.find((x) => x.id === body.id && x.status !== 'closed');
+    if (!r) return [409, { error: 'That one was already closed.' }];
+    logAdmin('info.close', 'Closed a request for a player’s real name', `${r.name}’s (${r.status === 'open' ? 'not answered' : 'answered'})`);
+    Object.assign(r, { status: 'closed', closedAt: new Date().toISOString(), closedBy: admin });
+    return [200, { ok: true }];
+  }
+  return [400, { error: 'Invalid request' }];
+}
+function adminInfoList() {
+  const order = { open: 0, answered: 1, closed: 2 };
+  return { max: INFO.messageMax, requests: [...infoRequests].reverse().sort((a, b) => order[a.status] - order[b.status]).map((r) => ({ answer: null, answeredAt: null, closedAt: null, closedBy: null, ...r })) };
+}
+
+// The admins making a player change their username (utils/name-orders.js), kept in memory: neigh_sayer has an open
+// one, gallop's ran out (they were old_gallop), and the cookie mockrename=on gives whoever you are an open one. Nothing
+// is really renamed or emailed: picking a name just closes the order, and the admins' changes only mark it done.
+const nameOrders = [
+  { name: 'neigh_sayer', from: 'neigh_sayer', fallback: 'friendly_horse_17', status: 'open', due: dueFrom(3).toISOString() },
+  { name: 'gallop', from: 'old_gallop', fallback: 'gallop', status: 'done', how: 'deadline', to: 'gallop', doneAt: new Date(Date.now() - 864e5).toISOString(), due: new Date(Date.now() - 864e5).toISOString() },
+].map((o, i) => ({ id: (0xb500 + i).toString(16).padStart(24, '0'), by: 'luke', reason: DEFAULT_REASON, at: new Date(Date.now() - (i + 2) * 864e5).toISOString(), ...o }));
+const orderId = () => (0xb500 + nameOrders.length).toString(16).padStart(24, '0');
+function renamesFor(req) {
+  const me = mockUser(req);
+  if (/(?:^|;\s*)mockrename=on(?:;|$)/.test(req.headers.cookie || '') && !nameOrders.some((o) => o.name === me)) {
+    nameOrders.push({ id: orderId(), name: me, from: me, fallback: `${me}_2`, by: 'luke', reason: DEFAULT_REASON, status: 'open', at: new Date().toISOString(), due: dueFrom(NAME_ORDER.defaultDays).toISOString() });
+  }
+  return nameOrders.filter((o) => o.name === me && o.status === 'open').slice(-1).map((o) => ({ id: o.id, reason: o.reason, due: o.due }));
+}
+function renameApi(req, body) {
+  if (!loggedIn(req)) return [401, { error: 'Authentication required' }];
+  const username = typeof body?.username === 'string' ? body.username.trim() : '';
+  const problem = usernameProblem(username);
+  if (problem) return [400, { error: problem }];
+  const order = nameOrders.find((o) => o.name === mockUser(req) && o.status === 'open');
+  if (!order) return [400, { error: 'The pretend API doesn’t rename accounts.' }];
+  Object.assign(order, { status: 'done', how: 'player', to: username, doneAt: new Date().toISOString() });
+  return [200, { username, nextRename: new Date(Date.now() + 90 * 864e5).toISOString() }];
+}
+function adminRenames(body, admin) {
+  if (body.do === 'order') {
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (!reason || reason.length > NAME_ORDER.reasonMax) return [400, { error: `Write a reason of up to ${NAME_ORDER.reasonMax} characters.` }];
+    const days = cleanDays(body.days);
+    if (days === null) return [400, { error: `Give them 0 to ${NAME_ORDER.maxDays} days.` }];
+    const fallback = typeof body.name === 'string' ? body.name.trim() : '';
+    const problem = usernameProblem(fallback);
+    if (problem) return [400, { error: `The new name: ${problem}` }];
+    const name = NAMES.find((n) => typeof body.to === 'string' && n.toLowerCase() === body.to.trim().toLowerCase());
+    if (!name) return [404, { error: `Nobody is called ${body.to}.` }];
+    if (NAMES.some((n) => n.toLowerCase() === fallback.toLowerCase())) return [409, { error: `${fallback} is taken. Pick another name for them.` }];
+    if (nameOrders.some((o) => o.name === name && o.status === 'open')) return [409, { error: `${name} already has to change their username. Cancel that one first.` }];
+    const now = new Date().toISOString();
+    const order = { id: orderId(), name, from: name, fallback, by: admin, reason, at: now, due: dueFrom(days).toISOString(), status: 'open' };
+    nameOrders.push(order);
+    if (days === 0) {
+      Object.assign(order, { status: 'done', how: 'now', to: fallback, doneAt: now });
+      leaveNote(name, { kind: 'rename', from: name, to: fallback, reason });
+      logAdmin('rename.now', 'Changed a player’s username', `${name} → ${fallback}: “${reason}”`);
+      return [200, { ok: true, to: name, renamed: fallback }];
+    }
+    logAdmin('rename.order', 'Asked a player to change their username', `${name}, ${days} day${days === 1 ? '' : 's'} (or ${fallback}): “${reason}”`);
+    return [200, { ok: true, to: name, due: order.due, emailed: true }];
+  }
+  const order = nameOrders.find((o) => o.id === body.id && o.status === 'open');
+  if (!order) return [409, { error: 'That one isn’t open any more.' }];
+  if (body.do === 'cancel') {
+    Object.assign(order, { status: 'cancelled', cancelledAt: new Date().toISOString(), cancelledBy: admin });
+    logAdmin('rename.cancel', 'Called off a username change', `${order.name}’s`);
+    return [200, { ok: true }];
+  }
+  if (body.do === 'now') {
+    Object.assign(order, { status: 'done', how: 'now', to: order.fallback, doneAt: new Date().toISOString() });
+    leaveNote(order.name, { kind: 'rename', from: order.from, to: order.fallback, reason: order.reason });
+    logAdmin('rename.now', 'Changed a player’s username', `${order.from} → ${order.fallback}: “${order.reason}”`);
+    return [200, { ok: true, renamed: order.fallback }];
+  }
+  return [400, { error: 'Invalid request' }];
+}
+function adminRenameList() {
+  const order = { open: 0, done: 1, cancelled: 2 };
+  return { max: NAME_ORDER.reasonMax, orders: [...nameOrders].reverse().sort((a, b) => order[a.status] - order[b.status]).map((o) => ({ how: null, to: null, doneAt: null, cancelledAt: null, cancelledBy: null, error: null, ...o })) };
+}
+
 function notificationsApi(req, body) {
   if (!loggedIn(req)) return [401, { error: 'Authentication required' }];
   const list = notesOf(mockUser(req));
   const unread = () => list.filter((n) => !n.read).length;
   if (req.method === 'POST') {
+    if (body && body.do === 'answer') {
+      const answer = cleanAnswer(body.answer);
+      if (!answer) return [400, { error: `Write your name (${INFO.answerMin} to ${INFO.answerMax} characters).` }];
+      const r = infoRequests.find((x) => x.id === body.id && x.name === mockUser(req) && x.status === 'open');
+      if (!r) return [409, { error: 'That question was already answered or closed.' }];
+      Object.assign(r, { status: 'answered', answer, answeredAt: new Date().toISOString() });
+      return [200, { ok: true, asks: openAsksOf(mockUser(req)) }];
+    }
     if (!body || body.do !== 'read') return [400, { error: 'Invalid request' }];
     for (const n of list) if (typeof body.upTo !== 'string' || n.id <= body.upTo) n.read = true;
     return [200, { unread: unread() }];
   }
-  return [200, { unread: unread(), notes: [...list].reverse().slice(0, NOTES.shown), messages: dms.unread(mockUser(req)) }];
+  return [200, { unread: unread(), notes: [...list].reverse().slice(0, NOTES.shown), messages: dms.unread(mockUser(req)), asks: asksFor(req), renames: renamesFor(req) }];
 }
 
 // Feature requests (utils/feature-requests.js) with the real rules, kept in memory: a couple of samples to start,
@@ -553,6 +674,12 @@ const adminLog = [];
 function logAdmin(action, label, detail = '') {
   adminLog.push({ by: 'carson', action, label, detail, at: new Date().toISOString() });
 }
+
+// Bios (utils/profile.js), forgotten on restart: everyone starts with the same one, and the admins can delete them
+// (utils/bios.js). One sample has a word from the bad-word list, so the Bios panel has something to check.
+const SAMPLE_BIO = 'Professional Trusty enjoyer.';
+const mockBios = new Map(NAMES.map((name, i) => [name, name === 'neigh_sayer' ? 'Trusty is a stupid horse and I hate him.' : SAMPLE_BIO]));
+const bioOf = (name) => (mockBios.has(name) ? mockBios.get(name) : SAMPLE_BIO);
 
 // Profile pictures (utils/avatars.js), in memory (tools/mock-avatars.mjs).
 const avatars = mockAvatars({ logAdmin });
@@ -746,6 +873,8 @@ async function api(req, url, body) {
     const account = bank.account(accountOf(req));
     if (action === 'golden') return goldenApi(req, body);
     if (req.method !== 'POST') {
+      // As api/clicks.js does: a look on Christmas Eve or Day 2026 unlocks the Christmas items.
+      if (isChristmas(dayOf())) lifetimeOf(account)[CHRISTMAS.goal] = 1;
       const shop = shopOf(account);
       return [200, { clicks: account.clicks, clicker: { day: dayOf(), n: pressesToday(account.clicker, dayOf()) }, daily: dailyStatus(account.daily, dayOf()), shop: { theme: themeCookie(req) || equippedOf(shop).theme, style: nameStyleOf(shop), founder: MOCK_FOUNDERS.has(mockUser(req)), avatar: avatars.avatarOf(mockUser(req)) } }];
     }
@@ -799,6 +928,7 @@ async function api(req, url, body) {
       return [200, { total, games, own: 0, balance: total }];
     }
     if (action === 'notifications') return notificationsApi(req, body);
+    if (action === 'rename') return renameApi(req, body);
     if (action === 'requests') return requestsApi(req, body);
     if (action === 'dms') return dms.api(req, url, body, me ? mockUser(req) : null);
     if (action === 'update') return [200, { date: today(), headline: 'Pretend update!', text: 'This is tools/dev-server.mjs talking, not the real API.' }];
@@ -903,12 +1033,18 @@ async function api(req, url, body) {
     if (action === 'trustis') return [200, url.searchParams.get('personal') ? { highScore: 5000 } : board('score', 'name', 90000)];
     if (action === 'snake') return [200, url.searchParams.get('personal') ? { highScore: 12 } : board('score', 'name', 140)];
     if (action === 'run') return [200, url.searchParams.get('personal') ? { highScore: 640 } : board('score', 'name', 2400)];
+    if (action === 'profile' && req.method === 'POST') {
+      if (!me) return [401, { error: 'Authentication required' }];
+      if (typeof body?.bio !== 'string' || body.bio.trim().length > 300) return [400, { error: 'Keep your bio to 300 characters.' }];
+      mockBios.set(mockUser(req), body.bio.trim());
+      return [200, { bio: body.bio.trim() }];
+    }
     if (action === 'profile' && req.method === 'GET') {
       const u = url.searchParams.get('u') || 'carson';
       return [200, {
         username: u, memberSince: '2025-11-20T00:00:00Z', isMe: me && u === 'carson', rename: me && u === 'carson' ? { next: null } : null,
         avatar: avatars.avatarOf(u), picture: me && u === 'carson' ? avatars.status(u) : null,
-        bio: 'Professional Trusty enjoyer.', clicks: isHouse(u) ? null : { total: 12345, rank: 3, streak: 4 }, flappy: { score: 42, rank: 2 }, draw: null,
+        bio: bioOf(u), clicks: isHouse(u) ? null : { total: 12345, rank: 3, streak: 4 }, flappy: { score: 42, rank: 2 }, draw: null,
         trustis: { score: 90000, rank: 1, lines: 120, level: 13 }, snake: { score: 40, rank: 4 }, run: { score: 1250, rank: 5 },
         trustle: { played: 20, won: 18, streak: 4, best: 9, dist: [0, 2, 5, 6, 4, 1] }, tv: { trusty: 3600, snn: 600 },
         daily: { wordle: { played: 30, streak: 6, won: 29, average: 3.9, best: 2 }, connections: { played: 12, streak: 2, won: 10, perfect: 4 }, krillion: { played: 5, streak: 0, average: 310, best: 455 }, rngdle: { played: 8, streak: 3, average: 3410, best: 6020 }, minutecryptic: { played: 14, streak: 4, average: 1.3, clean: 6, par: -0.6 } },
@@ -930,6 +1066,22 @@ async function api(req, url, body) {
           .filter((u) => !deletedNames().has(u.name));
         return [200, { total: users.length, users }];
       }
+      if (view === 'bios') {
+        const bios = [...mockBios].filter(([name, bio]) => bio && !deletedNames().has(name)).map(([name, bio], i) => ({
+          userId: `64f0c0ffee${String(NAMES.indexOf(name)).padStart(14, '0')}`, name, bio, at: new Date(Date.now() - i * 864e5).toISOString(),
+          flags: bio.includes('stupid') ? ['stupid'] : [],
+        }));
+        return [200, { total: bios.length, bios }];
+      }
+      if (req.method === 'POST' && body?.kind === 'bio') {
+        const name = typeof body.username === 'string' ? NAMES.find((n) => n.toLowerCase() === body.username.trim().toLowerCase())
+          : NAMES[Number(String(body.userId || '').slice(10))];
+        if (!name) return [404, { error: 'No one by that name' }];
+        if (body.do !== 'remove' || typeof body.bio !== 'string' || bioOf(name) !== body.bio) return [409, { error: 'That bio was changed or taken down since the page loaded.' }];
+        mockBios.set(name, '');
+        logAdmin('bio.remove', 'Removed a bio', `${name}’s bio: “${body.bio}”`);
+        return [200, { ok: true }];
+      }
       if (view === 'deletions') return [200, adminDeletions(mockUser(req))];
       if (view === 'avatars') return [200, avatars.list()];
       if (view === 'avatar') return avatars.adminPicture(url);
@@ -939,6 +1091,10 @@ async function api(req, url, body) {
       if (req.method === 'POST' && body?.kind === 'account') return adminAccount(body, mockUser(req));
       // The Email tab (utils/admin-email.js): nothing is really sent, it's just written down here.
       if (view === 'email') return [200, { recipients: NAMES.length, unsubscribed: 1, recent: adminEmails.slice(-10).reverse() }];
+      if (view === 'info') return [200, adminInfoList()];
+      if (req.method === 'POST' && body?.kind === 'info') return adminInfo(body, mockUser(req));
+      if (view === 'renames') return [200, adminRenameList()];
+      if (req.method === 'POST' && body?.kind === 'rename') return adminRenames(body, mockUser(req));
       if (view === 'announce') return [200, { max: ANNOUNCE_MAX, recent: adminLog.filter((e) => e.action.startsWith('announce.')).reverse().slice(0, 15) }];
       if (view === 'log') return [200, { log: [...adminLog].reverse() }];
       if (view === 'requests') return [200, { requests: [...featureRequests].reverse().map((r) => ({ ...shownRequest(r), name: r.name, history: r.history })) }];

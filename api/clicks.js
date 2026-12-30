@@ -3,7 +3,7 @@ import { authenticateUser } from '../utils/auth.js';
 import { CHANNELS } from '../scripts/media/tv-lineup.js';
 import { WATCH_REWARD } from '../scripts/media/tv-schedule.js';
 import { dayOf, dailyClaim, dailyStatus, CLICKER, pressesPaid, pressesToday, PRESSES, PRESS_MS, BURST_MS, cleanPresses } from '../scripts/rewards/milestones.js';
-import { equippedOf, nameStyleOf } from '../scripts/rewards/shop.js';
+import { equippedOf, nameStyleOf, CHRISTMAS, isChristmas } from '../scripts/rewards/shop.js';
 import { isFounder } from '../utils/founders.js';
 import { cleanAvatarId } from '../scripts/core/avatars.js';
 import { boost } from '../utils/events.js';
@@ -162,9 +162,17 @@ export default async (req, res) => {
         }
 
         if (req.method === 'GET') {
-            const userData = await collection.findOne({ userId: user.userId }, { projection: { clicks: 1, daily: 1, clicker: 1, 'shop.owned': 1, 'shop.equipped': 1, avatar: 1 } });
+            const userData = await collection.findOne({ userId: user.userId }, { projection: { clicks: 1, daily: 1, clicker: 1, 'shop.owned': 1, 'shop.equipped': 1, avatar: 1, [`lifetime.${CHRISTMAS.goal}`]: 1 } });
             const shop = userData && userData.shop;
             const today = dayOf(new Date());
+            // Logged in on Christmas Eve or Day 2026: the Item Shop's Christmas items can be claimed (CHRISTMAS in
+            // scripts/rewards/shop.js). Written once per account, and never fails the header.
+            if (userData && isChristmas(today) && !(userData.lifetime && userData.lifetime[CHRISTMAS.goal])) {
+                await collection.updateOne(
+                    { userId: user.userId, [`lifetime.${CHRISTMAS.goal}`]: { $exists: false } },
+                    { $set: { [`lifetime.${CHRISTMAS.goal}`]: 1 } }
+                ).catch((error) => console.error('Christmas flag error:', error));
+            }
             const daily = dailyStatus(userData && userData.daily, today);
             // While it's waiting, the bonus shown is what today's event (if any) makes it.
             if (daily.ready) daily.next *= await boost('daily');

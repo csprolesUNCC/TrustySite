@@ -5,7 +5,7 @@ import {
   SEATS, STAKES, CASH_OUT_TIMES, MAX_RETURN, RAKE, evaluate, describeScore, bestFive, newTable, sit, startHand, act,
   legal, potsOf, mustLeave, view, cleanAction, inHand, freeSeats,
 } from '../scripts/casino/poker.js';
-import { STYLES, ROSTER, chen, equity, decide, pickBot } from '../scripts/casino/poker-bots.js';
+import { STYLES, ROSTER, topShare, equity, decide, pickBot } from '../scripts/casino/poker-bots.js';
 import { MAX_RETURN as BANK_MAX, GAMES, LIMITS } from '../utils/bank-rules.js';
 import { seeded } from './seeded.js';
 
@@ -227,10 +227,10 @@ test('bots only ever make legal moves, chips add up, and every stack stays under
 });
 
 test('the bots know a good hand from a bad one', () => {
-  assert.equal(chen(['Ah', 'Ad']), 20);
-  assert.equal(chen(['Ah', 'Kh']), 12);
-  assert.equal(chen(['7h', '2d']), -1);
-  assert.equal(chen(['2h', '2d']), 5);
+  assert.equal(topShare(['Ah', 'Ad']), 0, 'nothing beats Aces');
+  assert.ok(topShare(['Ah', 'Kh']) < 0.05);
+  assert.ok(topShare(['Ah', 'Kh']) < topShare(['Ah', 'Kd']), 'suited is better');
+  assert.ok(topShare(['7h', '2d']) > 0.9);
   const random = seeded(7);
   assert.ok(Math.abs(equity(['Ah', 'Ad'], [], 1, random, 4000) - 0.85) < 0.03, 'Aces win about 85% heads up');
   assert.ok(equity(['7h', '2d'], [], 1, random, 4000) < 0.4);
@@ -255,4 +255,103 @@ test('the bots know a good hand from a bad one', () => {
   }
   assert.ok(ROSTER.some((b) => b.name === 'Trusty'));
   assert.ok(ROSTER.length >= SEATS, 'enough bots to fill a table');
+});
+
+// Someone in seat 0 who plays `hero` (what they do, from the table and what's legal) against bots for `hands` hands,
+// everyone starting each one with `deep` big blinds. How many big blinds they won, per 100 hands.
+function exploit(hero, { bots, deep, hands, seed, table = newTable(100) }) {
+  const random = seeded(seed);
+  sit(table, 0, { id: 'you', name: 'You' });
+  for (let i = 1; i <= bots; i++) sit(table, i, pickBot(table, random));
+  let won = 0;
+  for (let n = 0; n < hands; n++) {
+    for (const s of table.seats) if (s) s.stack = deep * table.bb;
+    startHand(table, random);
+    while (inHand(table)) {
+      const i = table.hand.toAct;
+      const can = legal(table, i);
+      const move = i ? decide(table, i, random) : hero(table, can);
+      assert.ok(act(table, i, move), JSON.stringify(move));
+    }
+    won += (table.seats[0].stack - deep * table.bb) / table.bb;
+  }
+  return (won / hands) * 100;
+}
+const shove = (table, can) => (can.raise ? { do: 'raise', to: can.raise.max } : can.check ? { do: 'check' } : { do: 'call' });
+
+test('no simple trick beats the bots', () => {
+  // Going all in every hand with short stacks used to win over 60 big blinds per 100 hands, and against one bot, so
+  // did betting the pot (about 35) or half of it (about 45) whatever the cards.
+  const fold = (can) => (can.check ? { do: 'check' } : { do: 'fold' });
+  const betPot = (share, streets) => (table, can) => {
+    const h = table.hand;
+    const raised = h.currentBet > (h.street === 'preflop' ? table.bb : 0);
+    if (raised || !can.raise || !streets.includes(h.street)) return fold(can);
+    const pot = h.p.reduce((sum, p) => sum + (p ? p.total : 0), 0) + can.call;
+    const to = h.currentBet + Math.round(pot * (h.street === 'preflop' ? 1 : share));
+    return { do: 'raise', to: Math.max(can.raise.min, Math.min(can.raise.max, to)) };
+  };
+  const tricks = {
+    'all in every hand, 1 bot, short': [shove, 1, 10],
+    'all in every hand, 2 bots, short': [shove, 2, 10],
+    'all in every hand, 1 bot': [shove, 1, 50],
+    'all in every hand, 5 bots': [shove, 5, 50],
+    'raise, then half the pot once, 1 bot': [betPot(0.5, ['preflop', 'flop']), 1, 50],
+    'raise, then the pot every street, 1 bot': [betPot(1, ['preflop', 'flop', 'turn', 'river']), 1, 50],
+  };
+  for (const [what, [hero, bots, deep]] of Object.entries(tricks)) {
+    const won = exploit(hero, { bots, deep, hands: 3000, seed: 11 });
+    assert.ok(won < 0, `${what}: won ${won.toFixed(0)} big blinds per 100 hands`);
+  }
+});
+
+test('the bots notice someone who shoves every hand, and someone who hardly ever does', () => {
+  const random = seeded(5);
+  // How often the big blind calls a shove from the small blind (two players, so the button) with K-8, for someone
+  // who's been playing like `read`.
+  const calls = (read, to = 100) => {
+    let n = 0;
+    for (let k = 0; k < 60; k++) {
+      const { table, start } = rigged(100, ['a', 'b'], ['7h', 'Kc', '2d', '8d']);
+      start();
+      table.seats[1].bot = 'shark';
+      if (read) table.seats[0].read = read;
+      act(table, 0, { do: 'raise', to });
+      if (decide(table, 1, random).do !== 'fold') n++;
+    }
+    return n;
+  };
+  assert.equal(calls(null), 0, 'a stranger who shoves 50 big blinds gets the benefit of the doubt');
+  assert.equal(calls(null, 98), 0, 'and so does one who raises all but the last chips');
+  assert.ok(calls({ hands: 30, shovable: 30, shoved: 30 }) > 50, 'someone who shoves everything doesn’t');
+  assert.equal(calls({ hands: 30, shovable: 30, shoved: 0 }), 0);
+  // The counts come from playing, and nobody else is sent them.
+  const table = newTable(100);
+  exploit(shove, { bots: 1, deep: 50, hands: 20, seed: 3, table });
+  assert.equal(table.seats[0].read.hands, 20);
+  assert.ok(table.seats[0].read.shoved >= 10);
+  assert.ok(!JSON.stringify(view(table, 0)).includes('shoved'));
+});
+
+test('the bots only go by what everyone can see', () => {
+  // Change everyone else's cards and the deck, and a bot does exactly the same.
+  const random = seeded(9);
+  const table = newTable(100);
+  for (let i = 0; i < 4; i++) sit(table, i, pickBot(table, random));
+  let looked = 0;
+  for (let n = 0; n < 60; n++) {
+    for (const s of table.seats) if (s) s.stack = 100;
+    startHand(table, random);
+    while (inHand(table)) {
+      const i = table.hand.toAct;
+      const other = structuredClone(table);
+      other.hand.deck.reverse();
+      other.hand.p.forEach((p, j) => { if (p && j !== i) p.cards = other.hand.deck.splice(0, 2); });
+      const move = decide(table, i, seeded(n));
+      assert.deepEqual(decide(other, i, seeded(n)), move);
+      looked++;
+      act(table, i, move);
+    }
+  }
+  assert.ok(looked > 200);
 });

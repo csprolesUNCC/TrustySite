@@ -2,6 +2,8 @@ import bcrypt from 'bcryptjs';
 import connectToDatabase from '../../utils/connect.js';
 import { authenticateUser, isAdmin, setAuthCookie, clearAuthCookie, shouldRenew } from '../../utils/auth.js';
 import { copyName, currentAccount } from '../../utils/rename.js';
+import { applyDue } from '../../utils/name-orders.js';
+import { siteOrigin } from '../../utils/email.js';
 import { countHit, overLimit, clientIp } from '../../utils/rate-limit.js';
 
 // Wrong passwords allowed per FAIL_WINDOW_MS (utils/rate-limit.js): from one IP address, and for one account from
@@ -22,6 +24,11 @@ export default async (req, res) => {
         const account = user && await currentAccount(user);
         if (account && account.revoked) clearAuthCookie(res);
         if (account && !account.revoked) {
+            // The admins' username change ran out (utils/name-orders.js): the account gets the admins' name now.
+            if (account.renameDue && account.renameDue <= new Date()) {
+                const renamed = await applyDue(user.userId, siteOrigin(req));
+                if (renamed) account.username = renamed;
+            }
             // A token from before a rename (made on another device, see utils/rename.js) still has the old name,
             // and anything saved with it since then went out under that name. Copy the new one again and swap
             // the token; if the copying fails, keep the old token so the next page load tries again.

@@ -150,3 +150,16 @@ test('the endpoint turns away strangers and junk before touching the database', 
   await soloApi({ method: 'DELETE', headers: {}, query: {} }, r);
   assert.equal(r.code, 405);
 });
+
+test('the bots remember how you play when you get up and sit back down', async () => {
+  const g = game({ clicks: 5000 });
+  const read = async () => (await g.store.load(ME)).table.seats[HERO].read;
+  let shown = await g.move({ do: 'sit', buyIn: 100, bots: 2 });
+  shown = await playHand(g, shown);
+  assert.equal((await read()).hands, 1);
+  await g.move({ do: 'leave' });
+  shown = await g.move({ do: 'sit', buyIn: 200, bots: 1 });
+  shown = await playHand(g, shown);
+  assert.equal((await read()).hands, 2);
+  assert.ok(!JSON.stringify(shown).includes('raisable'), 'and the page isn’t told');
+});

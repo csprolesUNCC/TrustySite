@@ -1,7 +1,7 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { boost } from './events.js';
 import { dayOf } from '../scripts/rewards/milestones.js';
-import { GOLDEN, TOKEN, decide, prize } from '../scripts/rewards/golden.js';
+import { GOLDEN, TOKEN, decide, prize, leftOf } from '../scripts/rewards/golden.js';
 
 // Golden Trusties (rules in scripts/rewards/golden.js), served from api/clicks.js as ?action=golden. Logged in only.
 //   GET: whether one is out for you now: { show: { token, ms } | null, wait, left }. `wait` is how long until the
@@ -48,7 +48,7 @@ async function catchOne(collection, user, body) {
     );
     const doc = result && 'value' in result ? result.value : result;
     if (!doc) return [410, { error: 'Too slow! That Golden Trusty got away.' }];
-    return [200, { added, clicks: doc.clicks, left: Math.max(0, GOLDEN.perDay - doc.golden.n) }];
+    return [200, { added, clicks: doc.clicks, left: leftOf(doc.golden) }];
 }
 
 export default async function golden(collection, user, method, body) {

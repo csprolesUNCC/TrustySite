@@ -425,6 +425,9 @@ async function twoPeople(found) {
       await check(`${width}px, before sitting down`);
       await player.click('[data-buyin="100"]');
       await player.click('#sit-btn');
+      // With automatic dealing off, a finished hand stays until Next hand is pressed.
+      await player.waitForFunction(() => !document.querySelector('#auto-row').hidden, null, { timeout: 5000 });
+      await player.uncheck('#auto-deal');
       for (let i = 0; i < 80 && !handDone.test(await status()); i++) {
         const turn = await player.evaluate(() => !document.querySelector('#act-box').hidden && !document.querySelector('#call-btn').disabled);
         if (turn) {
@@ -434,6 +437,10 @@ async function twoPeople(found) {
         await player.waitForTimeout(400);
       }
       if (!handDone.test(await status())) found.push(`${width}px: the hand never finished: "${await status()}"`);
+      await player.waitForTimeout(4500);
+      if (!handDone.test(await status())) found.push(`${width}px: the next hand dealt itself with that turned off`);
+      const review = await player.evaluate(() => (document.querySelector('#review-panel').hidden ? '' : document.querySelector('#review').textContent));
+      if (!/You had.*Before the flop.*Result/.test(review)) found.push(`${width}px: no last hand to go back over: "${review}"`);
       await check(`${width}px, after a hand`);
       if (await player.evaluate(() => !document.querySelector('#between-box').hidden)) {
         // The next hand (unless it already dealt itself), then get up: folding, if it's in progress.
@@ -532,6 +539,65 @@ async function twoPeople(found) {
   if (found.length) problems.push(`Direct messages\n    ${[...new Set(found)].join('\n    ')}`);
 }
 
+// The animated comic: Da Tractor Crew's first episode opened from its card at both widths and for someone who asked for
+// less motion, played for a moment, then every panel looked at, up to the end card.
+await Promise.all([[375, 'no-preference'], [1280, 'no-preference'], [1280, 'reduce']].map(async ([width, reducedMotion]) => {
+  const found = [];
+  const context = await browser.newContext({ viewport: { width, height: 800 }, reducedMotion });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => found.push(`threw: ${e.message}`));
+  page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('/api/')) found.push(`HTTP ${r.status()}: ${r.url().replace(BASE, '')}`); });
+  const showing = (n) => page.waitForFunction((want) => document.querySelector('.toon-canvas')?.dataset.scene === want, String(n), { timeout: 15000 });
+  const seek = (t) => page.$eval('.toon-bar', (bar, to) => { bar.value = to; bar.dispatchEvent(new Event('input')); }, String(t));
+  try {
+    await page.goto(`${BASE}/pages/comics/datractorcrew/season1.html`, { waitUntil: 'networkidle' });
+    await page.click('[data-episode="1"] [data-watch]');
+    await showing(0);
+    await page.waitForFunction(() => Number(document.querySelector('.toon-bar').value) > 0.5, null, { timeout: 15000 });
+    found.push(...(await axeProblems(page)).map((v) => `playing: ${v}`));
+    await page.click('.toon-btn[aria-label="Pause"]');
+    const { buildTimeline } = await import('../scripts/content/comic-timing.js');
+    const timeline = buildTimeline((await import('../scripts/content/toons/s1e1.js')).scenes);
+    for (const scene of timeline.scenes) {
+      await seek(scene.start + scene.dur * 0.6);
+      await showing(scene.i);
+    }
+    await seek(timeline.total - 0.1);
+    await page.click('.toon-btn[aria-label="Play"]');
+    await page.waitForFunction(() => !document.querySelector('.toon-end').hidden, null, { timeout: 15000 });
+    found.push(...(await axeProblems(page)).map((v) => `at the end: ${v}`));
+    await page.click('.toon-end >> text=Read the comic');
+    await page.waitForFunction(() => document.querySelector('dialog.reader:not(.toon)').open && !document.querySelector('.toon').open, null, { timeout: 5000 });
+    await page.goBack();
+    await page.waitForFunction(() => !document.querySelector('dialog[open]') && !location.hash, null, { timeout: 5000 });
+  } catch (e) {
+    found.push(`didn't get through the episode: ${e.message.split('\n')[0]}`);
+  }
+  await context.close();
+  if (found.length) problems.push(`Da Tractor Crew, animated (${width}px${reducedMotion === 'reduce' ? ', reduced motion' : ''})\n    ${[...new Set(found)].join('\n    ')}`);
+}));
+// Every other animated episode: opened from its link and every panel looked at
+await Promise.all(fs.readdirSync(new URL('../scripts/content/toons/', import.meta.url)).map((file) => file.match(/^s(\d+)e(\d+)\.js$/)).filter((m) => m && m[0] !== 's1e1.js').map(async ([file, season, number]) => {
+  const found = [];
+  const page = await browser.newPage({ viewport: { width: 375, height: 700 } });
+  page.on('pageerror', (e) => found.push(`threw: ${e.message}`));
+  page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('/api/')) found.push(`HTTP ${r.status()}: ${r.url().replace(BASE, '')}`); });
+  const showing = (n) => page.waitForFunction((want) => document.querySelector('.toon-canvas')?.dataset.scene === want, String(n), { timeout: 15000 });
+  try {
+    await page.goto(`${BASE}/pages/comics/datractorcrew/season${season}.html#watch-${number}`);
+    await showing(0);
+    const { buildTimeline } = await import('../scripts/content/comic-timing.js');
+    for (const scene of buildTimeline((await import('../scripts/content/toons/' + file)).scenes).scenes) {
+      await page.$eval('.toon-bar', (bar, to) => { bar.value = to; bar.dispatchEvent(new Event('input')); }, String(scene.start + scene.dur * 0.6));
+      await showing(scene.i);
+    }
+  } catch (e) {
+    found.push(`didn't get through the episode: ${e.message.split('\n')[0]}`);
+  }
+  await page.close();
+  if (found.length) problems.push(`Da Tractor Crew, animated (${file})\n    ${[...new Set(found)].join('\n    ')}`);
+}));
+
 for (const href of links) {
   const res = await fetch(href);
   if (res.status >= 400) problems.push(`broken link: ${href.replace(BASE, '')} (${res.status})`);
@@ -539,7 +605,7 @@ for (const href of links) {
 
 await browser.close();
 server.close();
-console.log(`${PAGES.length} pages x 4 (phone/desktop, logged out/in) and in a dark theme, ${links.size} links, an online Trusty Fever game, hands of Blackjack for clicks (solo and at a table), Craps for clicks (solo and at a table), spins, a Golden Horse bonus and a Grand Jackpot on the Slots, Poker hands (against the bots and at a table), a conversation between two people${axePath ? '' : ' (axe-core not installed: no accessibility checks)'}`);
+console.log(`${PAGES.length} pages x 4 (phone/desktop, logged out/in) and in a dark theme, ${links.size} links, an online Trusty Fever game, hands of Blackjack for clicks (solo and at a table), Craps for clicks (solo and at a table), spins, a Golden Horse bonus and a Grand Jackpot on the Slots, Poker hands (against the bots and at a table), a conversation between two people, the animated comics${axePath ? '' : ' (axe-core not installed: no accessibility checks)'}`);
 if (problems.length) {
   console.log(`\n${problems.length} problem(s):\n\n${problems.join('\n\n')}`);
   process.exit(1);

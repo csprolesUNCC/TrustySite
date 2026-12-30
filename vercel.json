@@ -1,5 +1,8 @@
 {
   "outputDirectory": ".",
+  "git": {
+    "deploymentEnabled": { "**": false, "main": true }
+  },
   "headers": [
     {
       "source": "/(.*)",
