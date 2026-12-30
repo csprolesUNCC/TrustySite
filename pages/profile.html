@@ -82,6 +82,7 @@
                     <div class="profile-bio-head">
                         <h2 id="bio-title">About me</h2>
                         <button class="btn btn-outline btn-sm" type="button" id="bio-edit" hidden>Edit bio</button>
+                        <button class="btn btn-danger btn-sm" type="button" id="bio-remove" hidden>Delete bio</button>
                     </div>
                     <p class="profile-bio-text" id="bio-text"></p>
                     <form class="profile-bio-form" id="bio-form" hidden>
@@ -293,6 +294,8 @@
                 : profile.bio;
             $('bio-edit').hidden = !profile.isMe || !session.loggedIn;
             $('bio-edit').textContent = empty ? 'Write a bio' : 'Edit bio';
+            // Admins can take down someone else's bio (utils/bios.js); the admin panel's Bios panel lists them all.
+            $('bio-remove').hidden = empty || profile.isMe || !session.loggedIn || !session.isAdmin;
         }
 
         // The favorite channel is the one they've watched the longest (ties go to the lower channel number).
@@ -961,6 +964,29 @@
         $('bio-cancel').addEventListener('click', () => setEditing(false));
         $('bio-input').addEventListener('input', updateCount);
         $('bio-form').addEventListener('keydown', (e) => { if (e.key === 'Escape') setEditing(false); });
+
+        $('bio-remove').addEventListener('click', async () => {
+            if (!profile || !profile.bio || !confirm(`Delete ${profile.username}’s bio? They can write a new one.`)) return;
+            const button = $('bio-remove');
+            button.disabled = true;
+            try {
+                const res = await fetch('/api/leaderboard?action=admin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'bio', do: 'remove', username: profile.username, bio: profile.bio }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 401) { sessionExpired(); toast('Your login expired. Log in again to do that.', 'error'); return; }
+                if (!res.ok) { toast(data.error || 'Couldn’t delete that bio. Try again?', 'error'); return; }
+                profile.bio = '';
+                renderBio();
+                toast('Bio deleted.', 'success');
+            } catch {
+                toast('Couldn’t reach the server. Check your connection and try again.', 'error');
+            } finally {
+                button.disabled = false;
+            }
+        });
 
         $('bio-form').addEventListener('submit', async (e) => {
             e.preventDefault();
