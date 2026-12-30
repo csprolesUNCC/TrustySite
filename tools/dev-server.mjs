@@ -554,6 +554,12 @@ function logAdmin(action, label, detail = '') {
   adminLog.push({ by: 'carson', action, label, detail, at: new Date().toISOString() });
 }
 
+// Bios (utils/profile.js), forgotten on restart: everyone starts with the same one, and the admins can delete them
+// (utils/bios.js). One sample has a word from the bad-word list, so the Bios panel has something to check.
+const SAMPLE_BIO = 'Professional Trusty enjoyer.';
+const mockBios = new Map(NAMES.map((name, i) => [name, name === 'neigh_sayer' ? 'Trusty is a stupid horse and I hate him.' : SAMPLE_BIO]));
+const bioOf = (name) => (mockBios.has(name) ? mockBios.get(name) : SAMPLE_BIO);
+
 // Profile pictures (utils/avatars.js), in memory (tools/mock-avatars.mjs).
 const avatars = mockAvatars({ logAdmin });
 
@@ -905,12 +911,18 @@ async function api(req, url, body) {
     if (action === 'trustis') return [200, url.searchParams.get('personal') ? { highScore: 5000 } : board('score', 'name', 90000)];
     if (action === 'snake') return [200, url.searchParams.get('personal') ? { highScore: 12 } : board('score', 'name', 140)];
     if (action === 'run') return [200, url.searchParams.get('personal') ? { highScore: 640 } : board('score', 'name', 2400)];
+    if (action === 'profile' && req.method === 'POST') {
+      if (!me) return [401, { error: 'Authentication required' }];
+      if (typeof body?.bio !== 'string' || body.bio.trim().length > 300) return [400, { error: 'Keep your bio to 300 characters.' }];
+      mockBios.set(mockUser(req), body.bio.trim());
+      return [200, { bio: body.bio.trim() }];
+    }
     if (action === 'profile' && req.method === 'GET') {
       const u = url.searchParams.get('u') || 'carson';
       return [200, {
         username: u, memberSince: '2025-11-20T00:00:00Z', isMe: me && u === 'carson', rename: me && u === 'carson' ? { next: null } : null,
         avatar: avatars.avatarOf(u), picture: me && u === 'carson' ? avatars.status(u) : null,
-        bio: 'Professional Trusty enjoyer.', clicks: isHouse(u) ? null : { total: 12345, rank: 3, streak: 4 }, flappy: { score: 42, rank: 2 }, draw: null,
+        bio: bioOf(u), clicks: isHouse(u) ? null : { total: 12345, rank: 3, streak: 4 }, flappy: { score: 42, rank: 2 }, draw: null,
         trustis: { score: 90000, rank: 1, lines: 120, level: 13 }, snake: { score: 40, rank: 4 }, run: { score: 1250, rank: 5 },
         trustle: { played: 20, won: 18, streak: 4, best: 9, dist: [0, 2, 5, 6, 4, 1] }, tv: { trusty: 3600, snn: 600 },
         daily: { wordle: { played: 30, streak: 6, won: 29, average: 3.9, best: 2 }, connections: { played: 12, streak: 2, won: 10, perfect: 4 }, krillion: { played: 5, streak: 0, average: 310, best: 455 }, rngdle: { played: 8, streak: 3, average: 3410, best: 6020 }, minutecryptic: { played: 14, streak: 4, average: 1.3, clean: 6, par: -0.6 } },
@@ -931,6 +943,22 @@ async function api(req, url, body) {
         const users = NAMES.map((name, i) => ({ id: `64f0c0ffee${String(i).padStart(14, '0')}`, name, email: `${name}@example.com`, joined: new Date(Date.now() - i * 864e5).toISOString(), flags: [] }))
           .filter((u) => !deletedNames().has(u.name));
         return [200, { total: users.length, users }];
+      }
+      if (view === 'bios') {
+        const bios = [...mockBios].filter(([name, bio]) => bio && !deletedNames().has(name)).map(([name, bio], i) => ({
+          userId: `64f0c0ffee${String(NAMES.indexOf(name)).padStart(14, '0')}`, name, bio, at: new Date(Date.now() - i * 864e5).toISOString(),
+          flags: bio.includes('stupid') ? ['stupid'] : [],
+        }));
+        return [200, { total: bios.length, bios }];
+      }
+      if (req.method === 'POST' && body?.kind === 'bio') {
+        const name = typeof body.username === 'string' ? NAMES.find((n) => n.toLowerCase() === body.username.trim().toLowerCase())
+          : NAMES[Number(String(body.userId || '').slice(10))];
+        if (!name) return [404, { error: 'No one by that name' }];
+        if (body.do !== 'remove' || typeof body.bio !== 'string' || bioOf(name) !== body.bio) return [409, { error: 'That bio was changed or taken down since the page loaded.' }];
+        mockBios.set(name, '');
+        logAdmin('bio.remove', 'Removed a bio', `${name}’s bio: “${body.bio}”`);
+        return [200, { ok: true }];
       }
       if (view === 'deletions') return [200, adminDeletions(mockUser(req))];
       if (view === 'avatars') return [200, avatars.list()];

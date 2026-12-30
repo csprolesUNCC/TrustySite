@@ -45,7 +45,7 @@
             <header class="page-head container">
                 <p class="eyebrow">Admins only</p>
                 <h1>Admin Panel</h1>
-                <p class="lead">Everything the admins look after, sorted into four drawers on the left: <strong>Moderation</strong> (drawings, profile pictures, reported messages, usernames, Daily Games results, deleting accounts), <strong>Communication</strong> (notifications, events and banners, emails), <strong>Economy</strong> (HayPay payments, weekly prizes, what the shop sells) and <strong>Site</strong> (web analytics, sign-ups, a health check and a log of what every admin did).</p>
+                <p class="lead">Everything the admins look after, sorted into four drawers on the left: <strong>Moderation</strong> (drawings, profile pictures, reported messages, usernames, bios, Daily Games results, deleting accounts), <strong>Communication</strong> (notifications, events and banners, emails), <strong>Economy</strong> (HayPay payments, weekly prizes, what the shop sells) and <strong>Site</strong> (web analytics, sign-ups, a health check and a log of what every admin did).</p>
             </header>
 
             <section class="section-tight container admin-layout" aria-label="Admin tools">
@@ -60,6 +60,7 @@
                             <li><a href="#pictures" data-tab="pictures">Profile pictures</a></li>
                             <li><a href="#dms" data-tab="dms">Reported messages</a></li>
                             <li><a href="#users" data-tab="users">Usernames</a></li>
+                            <li><a href="#bios" data-tab="bios">Bios</a></li>
                             <li><a href="#daily" data-tab="daily">Daily Games</a></li>
                             <li><a href="#deletions" data-tab="deletions">Account deletions</a></li>
                         </ul>
@@ -153,6 +154,14 @@
                         <p class="admin-summary" id="users-summary" role="status"></p>
                     </div>
                     <div id="users"></div>
+                </section>
+
+                <section class="admin-panel" id="panel-bios" aria-labelledby="title-bios" data-tab="bios" hidden>
+                    <h2 class="admin-panel-title" id="title-bios">Bios</h2>
+                    <div class="admin-head">
+                        <p class="admin-summary" id="bios-summary" role="status"></p>
+                    </div>
+                    <div id="bios"></div>
                 </section>
 
                 <section class="admin-panel" id="panel-daily" aria-labelledby="title-daily" data-tab="daily" hidden>
@@ -885,6 +894,93 @@
                 loaded.delete('users');
                 $('users').replaceChildren();
                 summary.replaceChildren('Couldn’t load the usernames. ', retryButton('users'));
+            }
+        }
+
+        /* ---------- Bios ---------- */
+
+        // Every bio that isn't empty (utils/bios.js), with the ones holding a word from the bad-word list on top.
+        // Delete empties it (the player can write a new one); bios are only ever set as text.
+        let bios = [];
+        let bioTotal = 0;
+
+        function summarizeBios() {
+            const flagged = bios.filter((b) => b.flags.length).length;
+            const some = bios.length < bioTotal ? ` Showing the newest ${fmt(bios.length)}.` : '';
+            $('bios-summary').textContent = bioTotal
+                ? `${plural(bioTotal, 'bio')}, ${flagged ? `${fmt(flagged)} with ${flagged === 1 ? 'a word that might not belong' : 'words that might not belong'}` : 'none with a word from the bad-word list'}.${some}`
+                : 'Nobody has written a bio yet.';
+        }
+
+        function bioItem(b) {
+            const item = h('li', null,
+                nameLink(b.name, 'admin-user-name'),
+                h('span', { class: 'admin-log-detail admin-bio-text' }, b.bio),
+                b.flags.length ? h('span', { class: 'admin-flags' }, 'Has ', b.flags.map((word, i) => [i ? ', ' : '', h('mark', null, word)])) : null,
+                h('span', { class: 'admin-user-joined' }, formatDate(b.at) && `Written ${formatDate(b.at)}`),
+                h('span', { class: 'btn-row' },
+                    h('button', { type: 'button', class: 'btn btn-danger btn-sm', onclick: () => removeBio(b, item) }, 'Delete bio')));
+            return item;
+        }
+
+        function renderBios() {
+            const flagged = bios.filter((b) => b.flags.length);
+            const rest = bios.filter((b) => !b.flags.length);
+            const groups = [];
+            if (flagged.length) {
+                groups.push(h('section', { class: 'admin-users', 'aria-labelledby': 'bios-flagged-title' },
+                    h('h3', { class: 'admin-subhead', id: 'bios-flagged-title' }, `Check these (${fmt(flagged.length)})`),
+                    h('ul', { class: 'admin-flagged' }, flagged.map(bioItem))));
+            }
+            if (rest.length) {
+                groups.push(h('section', { class: 'admin-users', 'aria-labelledby': 'bios-everyone-title' },
+                    h('h3', { class: 'admin-subhead', id: 'bios-everyone-title' }, `${flagged.length ? 'Everyone else' : 'Everyone'} (${fmt(rest.length)})`),
+                    h('p', { class: 'muted' }, 'Newest first. Names link to profiles.'),
+                    h('ul', { class: 'admin-flagged admin-bios' }, rest.map(bioItem))));
+            }
+            $('bios').replaceChildren(...groups);
+            summarizeBios();
+        }
+
+        async function removeBio(b, item) {
+            if (!confirm(`Delete ${b.name || 'this player'}’s bio? They can write a new one.`)) return;
+            const button = item.querySelector('button');
+            button.disabled = true;
+            try {
+                const { res, data, denied } = await request('', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'bio', do: 'remove', userId: b.userId, bio: b.bio }),
+                });
+                if (denied) return;
+                if (!res.ok && res.status !== 409) throw new Error(data.error);
+                bios = bios.filter((x) => x !== b);
+                bioTotal = Math.max(0, bioTotal - 1);
+                renderBios();
+                toast(res.status === 409 ? (data.error || 'That bio already changed.') : 'Bio deleted.', 'success');
+                if (res.status === 409) loadBios();
+            } catch {
+                button.disabled = false;
+                toast('Couldn’t do that. Try again?', 'error');
+            }
+        }
+
+        async function loadBios() {
+            const summary = $('bios-summary');
+            summary.textContent = 'Loading bios…';
+            try {
+                const { res, data, denied } = await request('&view=bios');
+                if (denied) return;
+                if (!res.ok || !Array.isArray(data.bios)) throw new Error(`HTTP ${res.status}`);
+                bios = data.bios
+                    .filter((b) => typeof b.bio === 'string' && b.bio)
+                    .map((b) => ({ ...b, name: typeof b.name === 'string' ? b.name : '', flags: Array.isArray(b.flags) ? b.flags : [] }));
+                bioTotal = Math.max(Number(data.total) || 0, bios.length);
+                renderBios();
+            } catch {
+                loaded.delete('bios');
+                $('bios').replaceChildren();
+                summary.replaceChildren('Couldn’t load the bios. ', retryButton('bios'));
             }
         }
 
@@ -2042,7 +2138,7 @@
         const links = [...document.querySelectorAll('.admin-nav a[data-tab]')];
         const panels = Object.fromEntries([...document.querySelectorAll('.admin-panel')].map((p) => [p.dataset.tab, p]));
         const loaders = {
-            drawings: loadDrawings, pictures: loadPictures, dms: loadDms, users: loadUsers, daily: loadDaily, deletions: loadDeletions,
+            drawings: loadDrawings, pictures: loadPictures, dms: loadDms, users: loadUsers, bios: loadBios, daily: loadDaily, deletions: loadDeletions,
             announce: loadAnnounce, events: loadEvents, email: loadEmail, requests: loadRequests,
             payments: loadPayments, weekly: loadWeekly, shop: loadShop,
             analytics: loadAnalytics, stats: loadStats, health: loadHealth, log: loadLog,
