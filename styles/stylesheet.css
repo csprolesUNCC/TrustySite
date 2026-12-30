@@ -2719,7 +2719,8 @@ dialog.reader::backdrop { background: #1e1f23; }
 }
 /* Ransom Note: every letter cut out of a different magazine, in five looks that take turns. The scraps are light
    paper, so the name goes back to dark ink on every theme (with the highlights' light ones, below). Under a gradient
-   ink the scraps are left out, since a scrap would cover the gradient showing through the letters. */
+   ink the scraps are left out, since a scrap would cover the gradient showing through the letters (the rule after the
+   gradient inks, below). */
 .uname[data-font="ransom"] .uname-ink { font-weight: 700; }
 .uname[data-font="ransom"] .uname-ch {
   margin: 0 .04em;
@@ -2734,11 +2735,6 @@ dialog.reader::backdrop { background: #1e1f23; }
 .uname[data-font="ransom"] .uname-ch:nth-child(5n + 3) { font-family: "Courier New", Courier, monospace; background: #d9c3a0; rotate: -2deg; font-size: .9em; }
 .uname[data-font="ransom"] .uname-ch:nth-child(5n + 4) { font-family: var(--font-marker); font-weight: 400; background: #ffd1e0; rotate: 5deg; font-size: 1.05em; }
 .uname[data-font="ransom"] .uname-ch:nth-child(5n) { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 900; background: #cfe6ff; rotate: -6deg; font-size: .95em; font-style: italic; }
-.uname[data-font="ransom"]:is([data-color="two-tone"], [data-color="silver"], [data-color="gilded"], [data-color="rainbow"], [data-color="sunset-ombre"], [data-color="holographic"], [data-color="fire"], [data-color="galaxy"],
-  [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"], [data-color="watermelon"], [data-color="neapolitan"]) .uname-ch {
-  background: none;
-  box-shadow: none;
-}
 
 /* Colors */
 .uname[data-color="red"] .uname-ink { color: var(--name-red); }
@@ -2851,6 +2847,17 @@ dialog.reader::backdrop { background: #1e1f23; }
 .uname[data-color="lucky-sevens"] .uname-ink {
   --uname-ink: linear-gradient(180deg, #ff6b6b, #e0162b 50%, #9c0a1d);
   filter: drop-shadow(0 0 .6px var(--name-outline)) drop-shadow(0 0 .4px var(--name-outline));
+}
+
+/* Wobbly and Ransom Note put each letter in an inline-block box of its own, and background-clip: text on the name
+   doesn't reach into those boxes, so a gradient ink painted nothing and the name vanished. Each letter takes the
+   gradient instead (inheriting the name's, animation included), and Ransom Note's paper scraps are left out. */
+.uname:is([data-font="wobbly"], [data-font="ransom"]):is([data-color="two-tone"], [data-color="silver"], [data-color="gilded"], [data-color="rainbow"], [data-color="sunset-ombre"], [data-color="holographic"], [data-color="fire"], [data-color="galaxy"],
+  [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"], [data-color="watermelon"], [data-color="neapolitan"]) .uname-ch {
+  background: inherit;
+  -webkit-background-clip: text;
+  background-clip: text;
+  box-shadow: none;
 }
 
 /* Highlights. The light ones put dark ink back on top, whatever the theme. */
