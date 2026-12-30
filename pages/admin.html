@@ -61,6 +61,7 @@
                             <li><a href="#dms" data-tab="dms">Reported messages</a></li>
                             <li><a href="#users" data-tab="users">Usernames</a></li>
                             <li><a href="#names" data-tab="names">Name requests</a></li>
+                            <li><a href="#renames" data-tab="renames">Username changes</a></li>
                             <li><a href="#bios" data-tab="bios">Bios</a></li>
                             <li><a href="#daily" data-tab="daily">Daily Games</a></li>
                             <li><a href="#deletions" data-tab="deletions">Account deletions</a></li>
@@ -179,6 +180,39 @@
                         <h3 class="admin-subhead" id="names-list-title">Asked</h3>
                         <p class="admin-summary" id="names-summary" role="status"></p>
                         <ul class="admin-flagged" id="names" aria-label="Requests for a player’s real name, open ones first"></ul>
+                    </section>
+                </section>
+
+                <section class="admin-panel" id="panel-renames" aria-labelledby="title-renames" data-tab="renames" hidden>
+                    <h2 class="admin-panel-title" id="title-renames">Username changes</h2>
+                    <form class="panel admin-event-form" id="renames-form" novalidate>
+                        <p class="muted" id="renames-rule">Make a player change their username. Give them up to <span data-rename-days>7</span> days to pick a new one themselves: they get an email and a banner at the top of every page (pinned to the top of their mail too) with your reason and a box for the new name. If they haven’t picked one when the time’s up, their username becomes the one you choose here. Or change it right away. Either way they’re emailed the reason and their new name, and nobody can take the old name again. Their clicks, scores and everything else stay with the account.</p>
+                        <div class="field">
+                            <label for="renames-to">Their username</label>
+                            <input type="text" id="renames-to" maxlength="100" autocomplete="off" spellcheck="false" placeholder="neigh_sayer" required>
+                        </div>
+                        <div class="field">
+                            <label for="renames-name">The username they get if they don’t pick one</label>
+                            <input type="text" id="renames-name" maxlength="32" autocomplete="off" spellcheck="false" placeholder="horse_fan_4821" required>
+                        </div>
+                        <div class="field">
+                            <label for="renames-days">Time to pick their own</label>
+                            <select id="renames-days"></select>
+                        </div>
+                        <div class="field">
+                            <label for="renames-reason">Reason (they see it)</label>
+                            <textarea id="renames-reason" rows="3" maxlength="300" required></textarea>
+                            <p class="muted admin-email-count" id="renames-count" aria-live="polite"></p>
+                        </div>
+                        <div class="btn-row">
+                            <button class="btn" type="submit" id="renames-send">Ask them to change it</button>
+                        </div>
+                        <p class="form-status" id="renames-status" role="status"></p>
+                    </form>
+                    <section class="admin-users" aria-labelledby="renames-list-title">
+                        <h3 class="admin-subhead" id="renames-list-title">Asked</h3>
+                        <p class="admin-summary" id="renames-summary" role="status"></p>
+                        <ul class="admin-flagged" id="renames" aria-label="Username changes, open ones first"></ul>
                     </section>
                 </section>
 
@@ -482,6 +516,8 @@
         import { AVATAR } from '/scripts/core/avatars.js';
         import { DM } from '/scripts/core/dms.js';
         import { INFO, DEFAULT_QUESTION, INFO_STATUSES } from '/scripts/core/info-requests.js';
+        import { NAME_ORDER, DEFAULT_REASON, ORDER_STATUSES, ORDER_HOW, leftLine } from '/scripts/core/name-orders.js';
+        import { usernameProblem } from '/scripts/core/username.js';
 
         // Everything here comes from utils/moderation.js (?action=admin on api/leaderboard.js), which checks
         // that you're an admin on every request. Names come from other users, so they're only ever set as text.
@@ -900,6 +936,7 @@
                         h('span', { class: 'admin-user-joined' }, formatDate(u.joined) && `Joined ${formatDate(u.joined)}`),
                         h('span', { class: 'btn-row' },
                             h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => askForName(u.name) }, 'Ask who they are…'),
+                            h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => askToRename(u.name) }, 'Make them change it…'),
                             h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => askToDelete(u.name) }, 'Delete account…')))))));
             }
             groups.push(h('section', { class: 'admin-users', 'aria-labelledby': 'everyone-title' },
@@ -1027,6 +1064,148 @@
                 status.textContent = error.message;
             } finally {
                 $('names-send').disabled = false;
+            }
+        });
+
+        /* ---------- Username changes ---------- */
+
+        // Making a player change their username (utils/name-orders.js, issue #168). Names come from players, so
+        // they're only ever set as text.
+        function countRenameReason() {
+            $('renames-count').textContent = `${fmt($('renames-reason').value.length)} / ${fmt(NAME_ORDER.reasonMax)} characters`;
+        }
+        $('renames-reason').maxLength = NAME_ORDER.reasonMax;
+        $('renames-reason').value = DEFAULT_REASON;
+        $('renames-reason').addEventListener('input', countRenameReason);
+        countRenameReason();
+        document.querySelectorAll('[data-rename-days]').forEach((el) => { el.textContent = String(NAME_ORDER.maxDays); });
+        $('renames-days').replaceChildren(...Array.from({ length: NAME_ORDER.maxDays + 1 }, (_, days) => h('option', { value: String(days) },
+            days === 0 ? 'None: change it right away' : `${days} day${days === 1 ? '' : 's'}`)));
+        $('renames-days').value = String(NAME_ORDER.defaultDays);
+        const syncRenameButton = () => {
+            $('renames-send').textContent = $('renames-days').value === '0' ? 'Change it now' : 'Ask them to change it';
+        };
+        $('renames-days').addEventListener('change', syncRenameButton);
+        syncRenameButton();
+
+        function askToRename(name) {
+            select('renames', { focus: false });
+            $('renames-to').value = name || '';
+            $('renames-status').textContent = '';
+            $('renames-name').focus();
+        }
+
+        function renameItem(o) {
+            const buttons = [];
+            if (o.status === 'open') {
+                const now = h('button', { type: 'button', class: 'btn btn-outline btn-sm' }, `Change it to ${o.fallback} now`);
+                now.addEventListener('click', () => renameNow(o, now));
+                const cancel = h('button', { type: 'button', class: 'btn btn-outline btn-sm' }, 'Call it off');
+                cancel.addEventListener('click', () => cancelRename(o, cancel));
+                buttons.push(now, cancel);
+            }
+            const tag = o.status === 'done' ? 'done' : o.status === 'open' ? 'review' : 'not-planned';
+            return h('li', null,
+                h('span', { class: 'tag feature-status', dataset: { status: tag } }, ORDER_STATUSES[o.status] || o.status),
+                nameLink(o.name, 'admin-user-name'),
+                h('span', { class: 'admin-flags' }, o.status === 'done'
+                    ? ['Was ', h('strong', null, o.from), ', now ', h('strong', null, o.to || o.name), o.how ? ` (${ORDER_HOW[o.how] || o.how})` : '']
+                    : ['Was ', h('strong', null, o.from), ' · gets ', h('strong', null, o.fallback), o.status === 'open' ? ` ${leftLine(o.due)} if they don’t pick one` : '']),
+                h('span', { class: 'admin-log-detail' }, `Why: ${o.reason}`),
+                o.error && o.status === 'open' ? h('span', { class: 'form-status', dataset: { tone: 'error' } }, `Couldn’t change it: ${o.error}`) : null,
+                h('span', { class: 'admin-user-joined' }, [
+                    `Asked by ${o.by} ${formatTime(o.at)}`,
+                    o.status === 'open' ? ` · due ${formatTime(o.due)}` : '',
+                    o.doneAt ? ` · changed ${formatTime(o.doneAt)}` : '',
+                    o.cancelledAt ? ` · called off${o.cancelledBy ? ` by ${o.cancelledBy}` : ''} ${formatTime(o.cancelledAt)}` : '',
+                ].join('')),
+                buttons.length ? h('span', { class: 'btn-row' }, buttons) : null);
+        }
+
+        async function loadRenames() {
+            const summary = $('renames-summary');
+            summary.textContent = 'Loading…';
+            try {
+                const { res, data, denied } = await request('&view=renames');
+                if (denied) return;
+                if (!res.ok || !Array.isArray(data.orders)) throw new Error(`HTTP ${res.status}`);
+                const open = data.orders.filter((o) => o.status === 'open').length;
+                const done = data.orders.filter((o) => o.status === 'done').length;
+                summary.textContent = data.orders.length
+                    ? `${fmt(open)} waiting for a new name, ${fmt(done)} changed.`
+                    : 'Nobody has been asked to change their username yet.';
+                $('renames').replaceChildren(...data.orders.map(renameItem));
+            } catch {
+                loaded.delete('renames');
+                $('renames').replaceChildren();
+                summary.replaceChildren('Couldn’t load the username changes. ', retryButton('renames'));
+            }
+        }
+
+        async function renamePost(body, button, done) {
+            button.disabled = true;
+            try {
+                const { res, data, denied } = await request('', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'rename', ...body }),
+                });
+                if (denied) return;
+                if (!res.ok) throw new Error(data.error || 'Couldn’t do that. Try again?');
+                toast(done(data), 'success');
+            } catch (error) {
+                toast(error.message, 'error');
+            }
+            loadRenames();
+        }
+
+        function renameNow(o, button) {
+            if (!confirm(`Change ${o.name}’s username to ${o.fallback} now? They’ll be emailed the reason and their new name.`)) return;
+            renamePost({ do: 'now', id: o.id }, button, (data) => `${o.name} is now ${data.renamed || o.fallback}.`);
+        }
+
+        function cancelRename(o, button) {
+            if (!confirm(`Call off ${o.name}’s username change? They stop seeing it and keep their name.`)) return;
+            renamePost({ do: 'cancel', id: o.id }, button, () => 'Called off.');
+        }
+
+        $('renames-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const status = $('renames-status');
+            const to = $('renames-to').value.trim();
+            const name = $('renames-name').value.trim();
+            const days = Number($('renames-days').value);
+            const reason = $('renames-reason').value.trim();
+            status.dataset.tone = 'error';
+            if (!to) { status.textContent = 'Type the username to change.'; $('renames-to').focus(); return; }
+            const problem = name ? usernameProblem(name) : 'Type the username they get if they don’t pick one.';
+            if (problem) { status.textContent = problem; $('renames-name').focus(); return; }
+            if (!reason) { status.textContent = 'Write the reason: they see it.'; $('renames-reason').focus(); return; }
+            if (reason.length > NAME_ORDER.reasonMax) { status.textContent = `Keep it to ${fmt(NAME_ORDER.reasonMax)} characters.`; return; }
+            if (days === 0 && !confirm(`Change ${to}’s username to ${name} right away? They’ll be emailed the reason and their new name.`)) return;
+            $('renames-send').disabled = true;
+            delete status.dataset.tone;
+            status.textContent = days === 0 ? 'Changing it…' : 'Sending…';
+            try {
+                const { res, data, denied } = await request('', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'rename', do: 'order', to, name, days, reason }),
+                });
+                if (denied) return;
+                if (!res.ok) throw new Error(data.error || 'Couldn’t do that.');
+                status.dataset.tone = 'success';
+                status.textContent = data.renamed
+                    ? `${data.to} is now ${data.renamed}. They’ve been emailed why.`
+                    : `Asked ${data.to} to change their username${data.emailed === false ? ' (the email didn’t go out, but they’ll see the banner)' : ''}. If they haven’t by ${formatTime(data.due)}, they’ll be ${name}.`;
+                $('renames-to').value = '';
+                $('renames-name').value = '';
+                loadRenames();
+            } catch (error) {
+                status.dataset.tone = 'error';
+                status.textContent = error.message;
+            } finally {
+                $('renames-send').disabled = false;
             }
         });
 
@@ -2271,7 +2450,7 @@
         const links = [...document.querySelectorAll('.admin-nav a[data-tab]')];
         const panels = Object.fromEntries([...document.querySelectorAll('.admin-panel')].map((p) => [p.dataset.tab, p]));
         const loaders = {
-            drawings: loadDrawings, pictures: loadPictures, dms: loadDms, users: loadUsers, names: loadNames, bios: loadBios, daily: loadDaily, deletions: loadDeletions,
+            drawings: loadDrawings, pictures: loadPictures, dms: loadDms, users: loadUsers, names: loadNames, renames: loadRenames, bios: loadBios, daily: loadDaily, deletions: loadDeletions,
             announce: loadAnnounce, events: loadEvents, email: loadEmail, requests: loadRequests,
             payments: loadPayments, weekly: loadWeekly, shop: loadShop,
             analytics: loadAnalytics, stats: loadStats, health: loadHealth, log: loadLog,

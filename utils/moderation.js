@@ -18,6 +18,7 @@ import { listAvatars, sendAvatarToAdmin, moderateAvatar } from './avatars.js';
 import { listDmReports, moderateDm } from './dms.js';
 import { listBios, moderateBio } from './bios.js';
 import { listInfoRequests, infoAction } from './info-requests.js';
+import { listRenames, renameAction } from './name-orders.js';
 
 // Reporting Draw Trusty drawings, and the admin panel (pages/admin.html). Both are served from existing
 // functions so they don't take up more Vercel functions:
@@ -44,6 +45,8 @@ import { listInfoRequests, infoAction } from './info-requests.js';
 //     POST { kind: 'announce', to: 'everyone' | <username>, text }: a notification under the mail button.
 //     GET &view=info: requests to players for their real name, with their answers (utils/info-requests.js).
 //     POST { kind: 'info', do: 'ask', to, message } or { kind: 'info', do: 'close', id }: ask a player, or close one.
+//     GET &view=renames: username changes the admins asked for (utils/name-orders.js); applies any that ran out.
+//     POST { kind: 'rename', do: 'order', to, reason, days, name } or { kind: 'rename', do: 'now' | 'cancel', id }.
 //     GET &view=requests: every feature request, newest first (utils/feature-requests.js).
 //     POST { kind: 'request', id, status, payout }: tag one, which notifies its player (and pays them once it's built).
 //     GET &view=deletions: account deletions waiting for an OK, and recently deleted accounts (utils/account-deletion.js).
@@ -236,6 +239,8 @@ export default async function adminApi(req, res) {
         if (req.method === 'GET' && view === 'announce') return await announceOverview(res);
         if (req.method === 'GET' && view === 'info') return await listInfoRequests(await connectToDatabase(), res);
         if (req.method === 'POST' && req.body?.kind === 'info') return await infoAction(await connectToDatabase(), req, res, user);
+        if (req.method === 'GET' && view === 'renames') return await listRenames(req, res);
+        if (req.method === 'POST' && req.body?.kind === 'rename') return await renameAction(req, res, user);
         if (req.method === 'GET' && view === 'requests') {
             res.setHeader('Cache-Control', 'no-store');
             return res.status(200).json({ requests: await listRequests() });

@@ -4,6 +4,7 @@ import { authenticateUser } from './auth.js';
 import { NOTES, BOARD_TOP, passedOn } from '../scripts/core/notifications.js';
 import { unreadCount } from './dms.js';
 import { openAsks, answerAsk } from './info-requests.js';
+import { openRenames } from './name-orders.js';
 
 // Notifications for the header's mail button (rules and shapes in scripts/core/notifications.js), served from
 // api/leaderboard.js as ?action=notifications so they don't take up another Vercel function.
@@ -12,6 +13,8 @@ import { openAsks, answerAsk } from './info-requests.js';
 //   POST { do: 'read' } (logged in): marks them all seen (the header does it when the list is opened).
 //   GET also says `asks`: the admins' open requests for the player's real name (utils/info-requests.js), which the
 //   header shows as a priority banner; POST { do: 'answer', id, answer } answers one.
+//   GET also says `renames`: the admins' open order for the player to change their username (utils/name-orders.js),
+//   another priority banner, answered with a normal POST ?action=rename.
 // They're written by the things they're about: HayPay (utils/transfer.js) when a payment comes in, the weekly
 // boards (utils/weekly.js) when a prize is paid, and the score endpoints when a new best passes someone on a
 // board's top 10 (notifyPassed()). `notifications` keeps { userId, kind, ...fields, at, read }, and a TTL index in
@@ -82,13 +85,14 @@ export default async function notifications(req, res) {
     const col = db.collection(COLLECTION);
 
     if (req.method === 'GET') {
-      const [unread, notes, messages, asks] = await Promise.all([
+      const [unread, notes, messages, asks, renames] = await Promise.all([
         col.countDocuments({ userId, read: false }),
         col.find({ userId }).sort({ at: -1, _id: -1 }).limit(NOTES.shown).toArray(),
         unreadCount(db, userId),
         openAsks(db, userId),
+        openRenames(db, userId),
       ]);
-      return res.status(200).json({ unread, notes: notes.map(shown), messages, asks });
+      return res.status(200).json({ unread, notes: notes.map(shown), messages, asks, renames });
     }
 
     if (req.method === 'POST') {

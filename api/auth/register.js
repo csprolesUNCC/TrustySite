@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import connectToDatabase from '../../utils/connect.js';
 import { usernameProblem, passwordProblem } from '../../scripts/core/username.js';
 import { countHit, clientIp } from '../../utils/rate-limit.js';
+import { nameBlocked } from '../../utils/name-orders.js';
 const SALT_ROUNDS = 10;
 
 export default async (req, res) => {
@@ -46,6 +47,10 @@ export default async (req, res) => {
         );
         if (existingUser) {
             return res.status(409).json({ message: 'Email or username already in use.' });
+        }
+        // A name the admins made an account give up (utils/name-orders.js) stays retired.
+        if (await nameBlocked(username)) {
+            return res.status(409).json({ message: 'That username can’t be used. Pick another one.' });
         }
 
         const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
