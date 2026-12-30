@@ -1,5 +1,6 @@
 import { MongoClient } from 'mongodb';
 import { NOTES } from '../scripts/core/notifications.js';
+import { INFO } from '../scripts/core/info-requests.js';
 import { KEEP_DAYS as ANALYTICS_KEEP_DAYS } from '../scripts/core/analytics.js';
 import { DM } from '../scripts/core/dms.js';
 
@@ -36,6 +37,8 @@ const INDEXES = {
     admin_emails: [{ at: -1 }], // the admin panel's emails to everyone (utils/admin-email.js)
     admin_log: [{ at: -1 }, { action: 1, at: -1 }], // the admin panel's audit log (utils/admin-log.js)
     feature_requests: [{ userId: 1, at: -1 }, { at: -1 }], // feature requests (utils/feature-requests.js)
+    // The admins' requests for a player's real name (utils/info-requests.js): deleted INFO.keepDays after being closed.
+    info_requests: [{ userId: 1, status: 1, at: -1 }, { at: -1 }, [{ closedAt: 1 }, { expireAfterSeconds: INFO.keepDays * 24 * 60 * 60 }]],
     // Deleting accounts (utils/account-deletion.js): one open request per account, and the moved-out data.
     account_deletions: [[{ open: 1 }, { unique: true, partialFilterExpression: { open: { $exists: true } } }], { status: 1, at: -1 }],
     deleted_data: [{ deletion: 1, coll: 1 }, [{ purgeAt: 1 }, { expireAfterSeconds: 0 }]],

@@ -17,6 +17,7 @@ import { listDeletions, accountAction } from './account-deletion.js';
 import { listAvatars, sendAvatarToAdmin, moderateAvatar } from './avatars.js';
 import { listDmReports, moderateDm } from './dms.js';
 import { listBios, moderateBio } from './bios.js';
+import { listInfoRequests, infoAction } from './info-requests.js';
 
 // Reporting Draw Trusty drawings, and the admin panel (pages/admin.html). Both are served from existing
 // functions so they don't take up more Vercel functions:
@@ -41,6 +42,8 @@ import { listBios, moderateBio } from './bios.js';
 //     POST { kind: 'email', do: 'test' | 'send', subject, message }: email yourself a test, or every account.
 //     GET &view=announce: the last notifications sent from the panel (utils/announce.js).
 //     POST { kind: 'announce', to: 'everyone' | <username>, text }: a notification under the mail button.
+//     GET &view=info: requests to players for their real name, with their answers (utils/info-requests.js).
+//     POST { kind: 'info', do: 'ask', to, message } or { kind: 'info', do: 'close', id }: ask a player, or close one.
 //     GET &view=requests: every feature request, newest first (utils/feature-requests.js).
 //     POST { kind: 'request', id, status, payout }: tag one, which notifies its player (and pays them once it's built).
 //     GET &view=deletions: account deletions waiting for an OK, and recently deleted accounts (utils/account-deletion.js).
@@ -231,6 +234,8 @@ export default async function adminApi(req, res) {
         }
         if (req.method === 'GET' && view === 'email') return await emailOverview(res);
         if (req.method === 'GET' && view === 'announce') return await announceOverview(res);
+        if (req.method === 'GET' && view === 'info') return await listInfoRequests(await connectToDatabase(), res);
+        if (req.method === 'POST' && req.body?.kind === 'info') return await infoAction(await connectToDatabase(), req, res, user);
         if (req.method === 'GET' && view === 'requests') {
             res.setHeader('Cache-Control', 'no-store');
             return res.status(200).json({ requests: await listRequests() });

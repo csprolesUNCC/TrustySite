@@ -33,6 +33,7 @@ const NAME_COPIES = [
     ['daily_scores', 'name'],
     ['weekly_scores', 'name'],
     ['feature_requests', 'name'],
+    ['info_requests', 'name'], // the admins' requests for their real name (utils/info-requests.js)
 ];
 
 /**

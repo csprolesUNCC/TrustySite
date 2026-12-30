@@ -60,6 +60,7 @@
                             <li><a href="#pictures" data-tab="pictures">Profile pictures</a></li>
                             <li><a href="#dms" data-tab="dms">Reported messages</a></li>
                             <li><a href="#users" data-tab="users">Usernames</a></li>
+                            <li><a href="#names" data-tab="names">Name requests</a></li>
                             <li><a href="#bios" data-tab="bios">Bios</a></li>
                             <li><a href="#daily" data-tab="daily">Daily Games</a></li>
                             <li><a href="#deletions" data-tab="deletions">Account deletions</a></li>
@@ -154,6 +155,31 @@
                         <p class="admin-summary" id="users-summary" role="status"></p>
                     </div>
                     <div id="users"></div>
+                </section>
+
+                <section class="admin-panel" id="panel-names" aria-labelledby="title-names" data-tab="names" hidden>
+                    <h2 class="admin-panel-title" id="title-names">Name requests</h2>
+                    <form class="panel admin-event-form" id="names-form" novalidate>
+                        <p class="muted">When you can’t tell who an account belongs to, ask its player for their real name. They get a priority notification: a banner at the top of every page and a question pinned to the top of their mail, with a box to answer in, until they answer it. Only admins see the answer, here. A player can only have one open question at a time, and a closed one (with its answer) is deleted after 30 days.</p>
+                        <div class="field">
+                            <label for="names-to">Their username</label>
+                            <input type="text" id="names-to" maxlength="32" autocomplete="off" spellcheck="false" placeholder="hayhound" required>
+                        </div>
+                        <div class="field">
+                            <label for="names-text">Message</label>
+                            <textarea id="names-text" rows="3" maxlength="300" required></textarea>
+                            <p class="muted admin-email-count" id="names-count" aria-live="polite"></p>
+                        </div>
+                        <div class="btn-row">
+                            <button class="btn" type="submit" id="names-send">Ask them</button>
+                        </div>
+                        <p class="form-status" id="names-status" role="status"></p>
+                    </form>
+                    <section class="admin-users" aria-labelledby="names-list-title">
+                        <h3 class="admin-subhead" id="names-list-title">Asked</h3>
+                        <p class="admin-summary" id="names-summary" role="status"></p>
+                        <ul class="admin-flagged" id="names" aria-label="Requests for a player’s real name, open ones first"></ul>
+                    </section>
                 </section>
 
                 <section class="admin-panel" id="panel-bios" aria-labelledby="title-bios" data-tab="bios" hidden>
@@ -455,6 +481,7 @@
         import { RANGES, DEFAULT_RANGE, DIMENSIONS, NONE, KEEP_DAYS, change } from '/scripts/core/analytics.js';
         import { AVATAR } from '/scripts/core/avatars.js';
         import { DM } from '/scripts/core/dms.js';
+        import { INFO, DEFAULT_QUESTION, INFO_STATUSES } from '/scripts/core/info-requests.js';
 
         // Everything here comes from utils/moderation.js (?action=admin on api/leaderboard.js), which checks
         // that you're an admin on every request. Names come from other users, so they're only ever set as text.
@@ -872,6 +899,7 @@
                         h('span', { class: 'admin-flags' }, 'Has ', u.flags.map((word, i) => [i ? ', ' : '', h('mark', null, word)])),
                         h('span', { class: 'admin-user-joined' }, formatDate(u.joined) && `Joined ${formatDate(u.joined)}`),
                         h('span', { class: 'btn-row' },
+                            h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => askForName(u.name) }, 'Ask who they are…'),
                             h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => askToDelete(u.name) }, 'Delete account…')))))));
             }
             groups.push(h('section', { class: 'admin-users', 'aria-labelledby': 'everyone-title' },
@@ -896,6 +924,111 @@
                 summary.replaceChildren('Couldn’t load the usernames. ', retryButton('users'));
             }
         }
+
+        /* ---------- Name requests ---------- */
+
+        // Asking a player who they are (utils/info-requests.js, issue #166). The player answers from a banner and their
+        // mail; their answer (a real name) is only ever shown here, and only as text.
+        function countNames() {
+            $('names-count').textContent = `${fmt($('names-text').value.length)} / ${fmt(INFO.messageMax)} characters`;
+        }
+        $('names-text').maxLength = INFO.messageMax;
+        $('names-text').value = DEFAULT_QUESTION;
+        $('names-text').addEventListener('input', countNames);
+        countNames();
+
+        function askForName(name) {
+            select('names', { focus: false });
+            $('names-to').value = name || '';
+            $('names-status').textContent = '';
+            $('names-send').focus();
+        }
+
+        function nameRequestItem(r) {
+            const close = h('button', { type: 'button', class: 'btn btn-outline btn-sm' }, r.status === 'open' ? 'Cancel it' : 'Close');
+            close.addEventListener('click', () => closeNameRequest(r, close));
+            return h('li', null,
+                h('span', { class: 'tag feature-status', dataset: { status: r.status === 'answered' ? 'done' : r.status === 'open' ? 'review' : 'not-planned' } }, INFO_STATUSES[r.status] || r.status),
+                nameLink(r.name, 'admin-user-name'),
+                h('span', { class: 'admin-log-detail' }, r.message),
+                r.answer ? h('span', { class: 'admin-flags' }, 'Real name: ', h('strong', null, r.answer)) : null,
+                h('span', { class: 'admin-user-joined' }, [
+                    `Asked by ${r.by} ${formatTime(r.at)}`,
+                    r.answeredAt ? ` · answered ${formatTime(r.answeredAt)}` : '',
+                    r.closedAt ? ` · closed${r.closedBy ? ` by ${r.closedBy}` : ''} ${formatTime(r.closedAt)}` : '',
+                ].join('')),
+                r.status !== 'closed' ? h('span', { class: 'btn-row' }, close) : null);
+        }
+
+        async function loadNames() {
+            const summary = $('names-summary');
+            summary.textContent = 'Loading…';
+            try {
+                const { res, data, denied } = await request('&view=info');
+                if (denied) return;
+                if (!res.ok || !Array.isArray(data.requests)) throw new Error(`HTTP ${res.status}`);
+                const open = data.requests.filter((r) => r.status === 'open').length;
+                const answered = data.requests.filter((r) => r.status === 'answered').length;
+                summary.textContent = data.requests.length
+                    ? `${fmt(open)} waiting for an answer, ${fmt(answered)} answered.`
+                    : 'Nobody has been asked yet.';
+                $('names').replaceChildren(...data.requests.map(nameRequestItem));
+            } catch {
+                loaded.delete('names');
+                $('names').replaceChildren();
+                summary.replaceChildren('Couldn’t load the requests. ', retryButton('names'));
+            }
+        }
+
+        async function closeNameRequest(r, button) {
+            if (r.status === 'open' && !confirm(`Cancel the question to ${r.name}? They stop seeing it.`)) return;
+            button.disabled = true;
+            try {
+                const { res, data, denied } = await request('', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'info', do: 'close', id: r.id }),
+                });
+                if (denied) return;
+                if (!res.ok) throw new Error(data.error || 'Couldn’t do that. Try again?');
+                toast('Closed.', 'success');
+            } catch (error) {
+                toast(error.message, 'error');
+            }
+            loadNames();
+        }
+
+        $('names-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const status = $('names-status');
+            const to = $('names-to').value.trim();
+            const message = $('names-text').value.trim();
+            status.dataset.tone = 'error';
+            if (!to) { status.textContent = 'Type the username of the player to ask.'; return; }
+            if (!message) { status.textContent = 'Write a message.'; return; }
+            if (message.length > INFO.messageMax) { status.textContent = `Keep it to ${fmt(INFO.messageMax)} characters.`; return; }
+            $('names-send').disabled = true;
+            delete status.dataset.tone;
+            status.textContent = 'Sending…';
+            try {
+                const { res, data, denied } = await request('', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'info', do: 'ask', to, message }),
+                });
+                if (denied) return;
+                if (!res.ok) throw new Error(data.error || 'Couldn’t send it.');
+                status.dataset.tone = 'success';
+                status.textContent = `Asked ${data.to}. Their answer will show up here.`;
+                $('names-to').value = '';
+                loadNames();
+            } catch (error) {
+                status.dataset.tone = 'error';
+                status.textContent = error.message;
+            } finally {
+                $('names-send').disabled = false;
+            }
+        });
 
         /* ---------- Bios ---------- */
 
@@ -2138,7 +2271,7 @@
         const links = [...document.querySelectorAll('.admin-nav a[data-tab]')];
         const panels = Object.fromEntries([...document.querySelectorAll('.admin-panel')].map((p) => [p.dataset.tab, p]));
         const loaders = {
-            drawings: loadDrawings, pictures: loadPictures, dms: loadDms, users: loadUsers, bios: loadBios, daily: loadDaily, deletions: loadDeletions,
+            drawings: loadDrawings, pictures: loadPictures, dms: loadDms, users: loadUsers, names: loadNames, bios: loadBios, daily: loadDaily, deletions: loadDeletions,
             announce: loadAnnounce, events: loadEvents, email: loadEmail, requests: loadRequests,
             payments: loadPayments, weekly: loadWeekly, shop: loadShop,
             analytics: loadAnalytics, stats: loadStats, health: loadHealth, log: loadLog,
