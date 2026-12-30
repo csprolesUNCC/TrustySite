@@ -3,6 +3,7 @@ import connectToUsersDatabase from './connect.js';
 import { authenticateUser } from './auth.js';
 import { cleanText } from './text.js';
 import { nextRename } from './rename.js';
+import { openOrderFor } from './name-orders.js';
 import { GRADER_VERSION } from '../scripts/games/draw-grader.js';
 import { puzzleNumber, cleanGame, statsFrom } from '../scripts/games/trustle.js';
 import { CHANNELS } from '../scripts/media/tv-lineup.js';
@@ -121,8 +122,9 @@ async function getProfile(req, res) {
         // Their profile picture's id (utils/avatars.js), and on your own profile whether you can put one up.
         avatar: cleanAvatarId(clickDoc && clickDoc.avatar),
         picture: isMe ? await pictureStatus(db, userId, memberSince, clickDoc) : null,
-        // Trusty's account can't change its username; `next` is when everyone else can again (null: now).
-        rename: isMe ? { house: isHouse(account.username), next: nextRename(account) } : null,
+        // Trusty's account can't change its username; `next` is when everyone else can again (null: now). While the
+        // admins have asked them to change it (`ordered`, utils/name-orders.js), they can now.
+        rename: isMe ? await renameStatus(account, userId) : null,
         bio: profileDoc && typeof profileDoc.bio === 'string' ? profileDoc.bio : '',
         // `streak`: days in a row they've collected the header clicker's daily bonus (api/clicks.js), 0 once one's missed.
         clicks: hasClicks ? { total: clickDoc.clicks, rank: clickRank, streak: dailyStatus(clickDoc.daily, dayOf(new Date())).streak } : null,
@@ -164,6 +166,11 @@ async function saveBio(req, res) {
         { upsert: true }
     );
     return res.status(200).json({ bio });
+}
+
+async function renameStatus(account, userId) {
+    const ordered = Boolean(await openOrderFor(userId));
+    return { house: isHouse(account.username), next: ordered ? null : nextRename(account), ordered };
 }
 
 export default async function profile(req, res) {

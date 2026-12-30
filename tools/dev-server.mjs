@@ -41,6 +41,8 @@ import { WEEKLY_BOARDS, DEFAULT_SETTINGS as WEEKLY_DEFAULTS, cleanSettings as cl
 import { TRANSFER, cleanTransfer, sendableAt, sendLeft } from '../scripts/rewards/transfer.js';
 import { NOTES, ANNOUNCE_MAX } from '../scripts/core/notifications.js';
 import { INFO, DEFAULT_QUESTION, cleanAnswer } from '../scripts/core/info-requests.js';
+import { NAME_ORDER, DEFAULT_REASON, cleanDays, dueFrom } from '../scripts/core/name-orders.js';
+import { usernameProblem } from '../scripts/core/username.js';
 import { REQUEST, STATUSES, cleanRequest, cleanPayout, canTag } from '../scripts/core/feature-requests.js';
 import { DELETION, restoreUntil, daysLeft, cleanReason, waitingFor } from '../scripts/core/account-deletion.js';
 import { randomBytes } from 'node:crypto';
@@ -520,6 +522,76 @@ function adminInfoList() {
   return { max: INFO.messageMax, requests: [...infoRequests].reverse().sort((a, b) => order[a.status] - order[b.status]).map((r) => ({ answer: null, answeredAt: null, closedAt: null, closedBy: null, ...r })) };
 }
 
+// The admins making a player change their username (utils/name-orders.js), kept in memory: neigh_sayer has an open
+// one, gallop's ran out (they were old_gallop), and the cookie mockrename=on gives whoever you are an open one. Nothing
+// is really renamed or emailed: picking a name just closes the order, and the admins' changes only mark it done.
+const nameOrders = [
+  { name: 'neigh_sayer', from: 'neigh_sayer', fallback: 'friendly_horse_17', status: 'open', due: dueFrom(3).toISOString() },
+  { name: 'gallop', from: 'old_gallop', fallback: 'gallop', status: 'done', how: 'deadline', to: 'gallop', doneAt: new Date(Date.now() - 864e5).toISOString(), due: new Date(Date.now() - 864e5).toISOString() },
+].map((o, i) => ({ id: (0xb500 + i).toString(16).padStart(24, '0'), by: 'luke', reason: DEFAULT_REASON, at: new Date(Date.now() - (i + 2) * 864e5).toISOString(), ...o }));
+const orderId = () => (0xb500 + nameOrders.length).toString(16).padStart(24, '0');
+function renamesFor(req) {
+  const me = mockUser(req);
+  if (/(?:^|;\s*)mockrename=on(?:;|$)/.test(req.headers.cookie || '') && !nameOrders.some((o) => o.name === me)) {
+    nameOrders.push({ id: orderId(), name: me, from: me, fallback: `${me}_2`, by: 'luke', reason: DEFAULT_REASON, status: 'open', at: new Date().toISOString(), due: dueFrom(NAME_ORDER.defaultDays).toISOString() });
+  }
+  return nameOrders.filter((o) => o.name === me && o.status === 'open').slice(-1).map((o) => ({ id: o.id, reason: o.reason, due: o.due }));
+}
+function renameApi(req, body) {
+  if (!loggedIn(req)) return [401, { error: 'Authentication required' }];
+  const username = typeof body?.username === 'string' ? body.username.trim() : '';
+  const problem = usernameProblem(username);
+  if (problem) return [400, { error: problem }];
+  const order = nameOrders.find((o) => o.name === mockUser(req) && o.status === 'open');
+  if (!order) return [400, { error: 'The pretend API doesn’t rename accounts.' }];
+  Object.assign(order, { status: 'done', how: 'player', to: username, doneAt: new Date().toISOString() });
+  return [200, { username, nextRename: new Date(Date.now() + 90 * 864e5).toISOString() }];
+}
+function adminRenames(body, admin) {
+  if (body.do === 'order') {
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (!reason || reason.length > NAME_ORDER.reasonMax) return [400, { error: `Write a reason of up to ${NAME_ORDER.reasonMax} characters.` }];
+    const days = cleanDays(body.days);
+    if (days === null) return [400, { error: `Give them 0 to ${NAME_ORDER.maxDays} days.` }];
+    const fallback = typeof body.name === 'string' ? body.name.trim() : '';
+    const problem = usernameProblem(fallback);
+    if (problem) return [400, { error: `The new name: ${problem}` }];
+    const name = NAMES.find((n) => typeof body.to === 'string' && n.toLowerCase() === body.to.trim().toLowerCase());
+    if (!name) return [404, { error: `Nobody is called ${body.to}.` }];
+    if (NAMES.some((n) => n.toLowerCase() === fallback.toLowerCase())) return [409, { error: `${fallback} is taken. Pick another name for them.` }];
+    if (nameOrders.some((o) => o.name === name && o.status === 'open')) return [409, { error: `${name} already has to change their username. Cancel that one first.` }];
+    const now = new Date().toISOString();
+    const order = { id: orderId(), name, from: name, fallback, by: admin, reason, at: now, due: dueFrom(days).toISOString(), status: 'open' };
+    nameOrders.push(order);
+    if (days === 0) {
+      Object.assign(order, { status: 'done', how: 'now', to: fallback, doneAt: now });
+      leaveNote(name, { kind: 'rename', from: name, to: fallback, reason });
+      logAdmin('rename.now', 'Changed a player’s username', `${name} → ${fallback}: “${reason}”`);
+      return [200, { ok: true, to: name, renamed: fallback }];
+    }
+    logAdmin('rename.order', 'Asked a player to change their username', `${name}, ${days} day${days === 1 ? '' : 's'} (or ${fallback}): “${reason}”`);
+    return [200, { ok: true, to: name, due: order.due, emailed: true }];
+  }
+  const order = nameOrders.find((o) => o.id === body.id && o.status === 'open');
+  if (!order) return [409, { error: 'That one isn’t open any more.' }];
+  if (body.do === 'cancel') {
+    Object.assign(order, { status: 'cancelled', cancelledAt: new Date().toISOString(), cancelledBy: admin });
+    logAdmin('rename.cancel', 'Called off a username change', `${order.name}’s`);
+    return [200, { ok: true }];
+  }
+  if (body.do === 'now') {
+    Object.assign(order, { status: 'done', how: 'now', to: order.fallback, doneAt: new Date().toISOString() });
+    leaveNote(order.name, { kind: 'rename', from: order.from, to: order.fallback, reason: order.reason });
+    logAdmin('rename.now', 'Changed a player’s username', `${order.from} → ${order.fallback}: “${order.reason}”`);
+    return [200, { ok: true, renamed: order.fallback }];
+  }
+  return [400, { error: 'Invalid request' }];
+}
+function adminRenameList() {
+  const order = { open: 0, done: 1, cancelled: 2 };
+  return { max: NAME_ORDER.reasonMax, orders: [...nameOrders].reverse().sort((a, b) => order[a.status] - order[b.status]).map((o) => ({ how: null, to: null, doneAt: null, cancelledAt: null, cancelledBy: null, error: null, ...o })) };
+}
+
 function notificationsApi(req, body) {
   if (!loggedIn(req)) return [401, { error: 'Authentication required' }];
   const list = notesOf(mockUser(req));
@@ -537,7 +609,7 @@ function notificationsApi(req, body) {
     for (const n of list) if (typeof body.upTo !== 'string' || n.id <= body.upTo) n.read = true;
     return [200, { unread: unread() }];
   }
-  return [200, { unread: unread(), notes: [...list].reverse().slice(0, NOTES.shown), messages: dms.unread(mockUser(req)), asks: asksFor(req) }];
+  return [200, { unread: unread(), notes: [...list].reverse().slice(0, NOTES.shown), messages: dms.unread(mockUser(req)), asks: asksFor(req), renames: renamesFor(req) }];
 }
 
 // Feature requests (utils/feature-requests.js) with the real rules, kept in memory: a couple of samples to start,
@@ -856,6 +928,7 @@ async function api(req, url, body) {
       return [200, { total, games, own: 0, balance: total }];
     }
     if (action === 'notifications') return notificationsApi(req, body);
+    if (action === 'rename') return renameApi(req, body);
     if (action === 'requests') return requestsApi(req, body);
     if (action === 'dms') return dms.api(req, url, body, me ? mockUser(req) : null);
     if (action === 'update') return [200, { date: today(), headline: 'Pretend update!', text: 'This is tools/dev-server.mjs talking, not the real API.' }];
@@ -1020,6 +1093,8 @@ async function api(req, url, body) {
       if (view === 'email') return [200, { recipients: NAMES.length, unsubscribed: 1, recent: adminEmails.slice(-10).reverse() }];
       if (view === 'info') return [200, adminInfoList()];
       if (req.method === 'POST' && body?.kind === 'info') return adminInfo(body, mockUser(req));
+      if (view === 'renames') return [200, adminRenameList()];
+      if (req.method === 'POST' && body?.kind === 'rename') return adminRenames(body, mockUser(req));
       if (view === 'announce') return [200, { max: ANNOUNCE_MAX, recent: adminLog.filter((e) => e.action.startsWith('announce.')).reverse().slice(0, 15) }];
       if (view === 'log') return [200, { log: [...adminLog].reverse() }];
       if (view === 'requests') return [200, { requests: [...featureRequests].reverse().map((r) => ({ ...shownRequest(r), name: r.name, history: r.history })) }];

@@ -39,6 +39,9 @@ const INDEXES = {
     feature_requests: [{ userId: 1, at: -1 }, { at: -1 }], // feature requests (utils/feature-requests.js)
     // The admins' requests for a player's real name (utils/info-requests.js): deleted INFO.keepDays after being closed.
     info_requests: [{ userId: 1, status: 1, at: -1 }, { at: -1 }, [{ closedAt: 1 }, { expireAfterSeconds: INFO.keepDays * 24 * 60 * 60 }]],
+    // The admins' username changes (utils/name-orders.js): each player's open one, the ones that ran out, the admin
+    // panel's list, and the names they took away (looked up ignoring capitals).
+    name_orders: [{ userId: 1, status: 1 }, { status: 1, due: 1 }, { at: -1 }, [{ from: 1, status: 1 }, { collation: { locale: 'en', strength: 2 } }]],
     // Deleting accounts (utils/account-deletion.js): one open request per account, and the moved-out data.
     account_deletions: [[{ open: 1 }, { unique: true, partialFilterExpression: { open: { $exists: true } } }], { status: 1, at: -1 }],
     deleted_data: [{ deletion: 1, coll: 1 }, [{ purgeAt: 1 }, { expireAfterSeconds: 0 }]],

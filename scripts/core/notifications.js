@@ -10,6 +10,7 @@
 //                                              panel's Notifications, utils/announce.js): plain text they wrote
 //   { kind: 'request', title, status, payout } an admin tagged your feature request (utils/feature-requests.js,
 //                                              STATUSES in scripts/core/feature-requests.js); `payout` once built
+//   { kind: 'rename', from, to, reason }       the admins changed your username (utils/name-orders.js), with why
 // plus `id`, `at` (ISO time) and `read`.
 
 import { ADMIN_STATUSES } from './feature-requests.js';
@@ -37,7 +38,7 @@ export const ANNOUNCE_MAX = 300;
 // What a feature request can be tagged.
 const REQUEST_STATUSES = new Set(ADMIN_STATUSES);
 
-const KINDS = new Set(['payment', 'weekly', 'passed', 'announce', 'request']);
+const KINDS = new Set(['payment', 'weekly', 'passed', 'announce', 'request', 'rename']);
 
 /**
  * The players a new best of `score` by `userId` passes on a board, from that board's top BOARD_TOP as it was just
@@ -84,6 +85,10 @@ export function cleanNote(raw) {
     const payout = Number.isSafeInteger(raw.payout) && raw.payout > 0 ? raw.payout : 0;
     return { ...base, title: raw.title.slice(0, 80), status: raw.status, payout };
   }
+  if (raw.kind === 'rename') {
+    if (!isName(raw.from) || !isName(raw.to) || typeof raw.reason !== 'string') return null;
+    return { ...base, from: raw.from, to: raw.to, reason: raw.reason.slice(0, 300) };
+  }
   if (raw.kind === 'payment') {
     if (!isName(raw.from) || !isCount(raw.amount)) return null;
     return { ...base, from: raw.from, amount: raw.amount, note: typeof raw.note === 'string' ? raw.note.slice(0, 200) : '' };
@@ -108,6 +113,7 @@ export const ordinal = (n) => {
  */
 export function noteHref(note) {
   if (note.kind === 'announce' || note.kind === 'request') return null;
+  if (note.kind === 'rename') return '/pages/profile.html';
   if (note.kind === 'payment') return '/pages/profile.html#haypay';
   if (note.kind === 'weekly') return '/pages/leaderboard.html#weekly';
   return `/pages/leaderboard.html#${note.game}`;
