@@ -45,6 +45,7 @@ export const ARCHIVED = [
     'daily_scores',
     'weekly_scores',
     'feature_requests',
+    'info_requests', // the admins' requests for their real name (utils/info-requests.js)
     'notifications',
     'dm_settings', // direct messages: who they blocked, whether they take requests (utils/dms.js)
 ];

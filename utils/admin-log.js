@@ -32,6 +32,8 @@ export const ACTIONS = {
     'email.send': 'Emailed everyone',
     'announce.everyone': 'Sent a notification to everyone',
     'announce.player': 'Sent a notification to a player',
+    'info.ask': 'Asked a player for their real name',
+    'info.close': 'Closed a request for a player’s real name',
     'request.tag': 'Tagged a feature request',
     'account.request': 'Asked to delete an account',
     'account.approve': 'Said yes to deleting an account',

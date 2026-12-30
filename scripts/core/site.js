@@ -3,6 +3,7 @@ import { rankFor, nextRank, rankProgress, dailyBonus, dayOf, CLICKER, pressPays,
 import { DEFAULTS as SHOP_DEFAULTS, itemById, cleanStyle, LETTER_FONTS, BY_LETTER } from '/scripts/rewards/shop.js';
 import { cleanEvent, isOn, perksLine, whenLine, isBannerOnly } from '/scripts/rewards/events.js';
 import { NOTES, BOARD_LABELS, BOARD_TOP, cleanNote, noteHref, agoLine, ordinal } from '/scripts/core/notifications.js';
+import { INFO, cleanAsks, cleanAnswer } from '/scripts/core/info-requests.js';
 import { statusLine } from '/scripts/core/feature-requests.js';
 import { startSketch } from '/scripts/core/sketch.js';
 import { avatarSrc, cleanAvatarId, defaultColors } from '/scripts/core/avatars.js';
@@ -946,6 +947,85 @@ function noteBody(note) {
     : ` passed you on the ${board} board. You’re ${ordinal(note.rank)} now.`)];
 }
 
+/* ---------- The admins asking who you are (scripts/core/info-requests.js, issue #166) ---------- */
+
+// An open request for the player's real name is a priority: it's a banner at the top of every page and pinned to the
+// top of the mail panel until it's answered (POST ?action=notifications { do: 'answer' }, utils/info-requests.js).
+// "Not now" hides the banner for the rest of the visit; the mail button keeps counting it.
+const SS_ASK_LATER = 'trusty:ask:later';
+
+function askForm(ask, where, onAnswered) {
+  const inputId = `ask-${where}-${ask.id}`;
+  const input = h('input', {
+    type: 'text', id: inputId, class: 'input', maxlength: INFO.answerMax, autocomplete: 'name', required: true,
+    placeholder: 'First and last name',
+  });
+  const send = h('button', { class: 'btn btn-sm', type: 'submit' }, 'Send');
+  const status = h('p', { class: 'form-status ask-status', role: 'status' });
+  const form = h('form', { class: 'ask-form', novalidate: true },
+    h('label', { for: inputId }, 'Your real name'),
+    h('span', { class: 'ask-row' }, input, send),
+    status);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const answer = cleanAnswer(input.value);
+    status.dataset.tone = 'error';
+    if (!answer) { status.textContent = `Write your name (${INFO.answerMin} to ${INFO.answerMax} characters).`; input.focus(); return; }
+    send.disabled = true;
+    delete status.dataset.tone;
+    status.textContent = 'Sending…';
+    try {
+      const res = await fetch('/api/leaderboard?action=notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ do: 'answer', id: ask.id, answer }),
+      });
+      if (res.status === 401) { sessionExpired(); return; }
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409) { onAnswered(null, ask.id); return; }
+      if (!res.ok) throw new Error(data.error || 'Couldn’t send it. Try again in a bit.');
+      toast('Thanks! The Trusty team got your answer.', 'success');
+      onAnswered(data.asks, ask.id);
+    } catch (error) {
+      status.dataset.tone = 'error';
+      status.textContent = error.message;
+      send.disabled = false;
+    }
+  });
+  return form;
+}
+
+function askMessage(ask) {
+  return [
+    h('strong', null, 'The Trusty team needs to know who you are'),
+    h('span', { class: 'mail-message' }, ask.message),
+  ];
+}
+
+function showAskBanner(asks, onAnswered) {
+  const main = document.getElementById('main');
+  if (!main) return;
+  main.querySelector(':scope > .ask-banner')?.remove();
+  const ask = asks[0];
+  let later = null;
+  try { later = sessionStorage.getItem(SS_ASK_LATER); } catch { /* storage blocked */ }
+  if (!ask || later === ask.id) return;
+  const banner = h('section', { class: 'ask-banner', 'aria-label': 'A question from the Trusty team' },
+    h('div', { class: 'container ask-inner' },
+      h('span', { class: 'ask-icon', 'aria-hidden': 'true' }, '❗'),
+      h('div', { class: 'ask-text' }, askMessage(ask), askForm(ask, 'banner', onAnswered)),
+      h('button', {
+        type: 'button', class: 'btn btn-outline btn-sm ask-later',
+        onclick: () => {
+          try { sessionStorage.setItem(SS_ASK_LATER, ask.id); } catch { /* it just shows again */ }
+          banner.remove();
+        },
+      }, 'Not now')));
+  // Under the event banner, if there is one.
+  const event = main.querySelector(':scope > .event-banner');
+  if (event) event.after(banner); else main.prepend(banner);
+}
+
 // The mail button next to the clicker: a count of what's new, and a list that opens under it. Opening it marks
 // everything seen (POST ?action=notifications, utils/notifications.js); what was new stays marked until it closes.
 // It counts direct message conversations with something new too (the API's `messages`, and the Messages page's
@@ -960,9 +1040,12 @@ function setupMail(box, toggle, panel) {
     h('span', { class: 'mail-icon', 'aria-hidden': 'true' }, '💬'),
     h('span', { class: 'mail-text' }, h('strong', null, 'Messages'), h('span', { class: 'mail-when' }, 'Talk to other players one on one')),
     messagesCount);
-  panel.append(h('p', { class: 'mail-title' }, 'Notifications'), messagesLink, empty, list);
+  // The admins' open questions for the player (above), pinned to the top.
+  const askList = h('ol', { class: 'mail-list mail-asks', hidden: true });
+  panel.append(h('p', { class: 'mail-title' }, 'Notifications'), askList, messagesLink, empty, list);
 
   let notes = [];
+  let asks = [];
   let loaded = false;
   let asked = 0;
   let poller = null;
@@ -972,7 +1055,7 @@ function setupMail(box, toggle, panel) {
   const count = (n) => Math.max(0, Math.floor(Number(n) || 0));
 
   const paintUnread = () => {
-    const total = noteUnread + messageUnread;
+    const total = noteUnread + messageUnread + asks.length;
     badge.hidden = !total;
     badge.textContent = total > 9 ? '9+' : String(total);
     // The label starts with the number the badge shows, so what's read out matches what's seen.
@@ -984,6 +1067,23 @@ function setupMail(box, toggle, panel) {
     messagesLink.dataset.unread = messageUnread ? '1' : '';
   };
   const setUnread = (n) => { noteUnread = count(n); paintUnread(); };
+  const paintAsks = () => {
+    askList.hidden = !asks.length;
+    askList.replaceChildren(...asks.map((ask) => h('li', { class: 'mail-item mail-ask', dataset: { kind: 'ask', unread: '1' } },
+      h('div', { class: 'mail-link' },
+        h('span', { class: 'mail-icon', 'aria-hidden': 'true' }, '❗'),
+        h('span', { class: 'mail-text' },
+          askMessage(ask),
+          ask.at ? h('span', { class: 'mail-when' }, agoLine(ask.at)) : null,
+          askForm(ask, 'mail', onAnswered))))));
+    showAskBanner(asks, onAnswered);
+    paintUnread();
+  };
+  // After an answer: the API's list of what's still open (or, if it didn't say, the list without that one).
+  function onAnswered(open, id) {
+    asks = Array.isArray(open) ? cleanAsks(open) : asks.filter((a) => a.id !== id);
+    paintAsks();
+  }
   const setMessages = (n) => { messageUnread = count(n); paintUnread(); };
   document.addEventListener('trusty:messages', (e) => setMessages(e.detail));
 
@@ -1023,6 +1123,12 @@ function setupMail(box, toggle, panel) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       notes = (Array.isArray(data && data.notes) ? data.notes : []).map(cleanNote).filter(Boolean);
+      // Not while the player is typing an answer: that would throw away what they typed.
+      const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.ask-form');
+      if (!typing) {
+        const next = cleanAsks(data && data.asks);
+        if (next.map((a) => a.id).join() !== asks.map((a) => a.id).join()) { asks = next; paintAsks(); }
+      }
       loaded = true;
       setUnread(data.unread);
       if (data.messages !== undefined) setMessages(data.messages);
@@ -1070,6 +1176,8 @@ function setupMail(box, toggle, panel) {
     clearInterval(poller);
     poller = null;
     notes = [];
+    asks = [];
+    paintAsks();
     loaded = false;
     setUnread(0);
     setMessages(0);

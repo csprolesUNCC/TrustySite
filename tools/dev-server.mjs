@@ -40,6 +40,7 @@ import { GOLDEN, TOKEN, decide as goldenDecide, prize as goldenPrize, leftOf as 
 import { WEEKLY_BOARDS, DEFAULT_SETTINGS as WEEKLY_DEFAULTS, cleanSettings as cleanWeekly, weekOf, weekBefore, weekEnds, winnersOf } from '../scripts/games/weekly.js';
 import { TRANSFER, cleanTransfer, sendableAt, sendLeft } from '../scripts/rewards/transfer.js';
 import { NOTES, ANNOUNCE_MAX } from '../scripts/core/notifications.js';
+import { INFO, DEFAULT_QUESTION, cleanAnswer } from '../scripts/core/info-requests.js';
 import { REQUEST, STATUSES, cleanRequest, cleanPayout, canTag } from '../scripts/core/feature-requests.js';
 import { DELETION, restoreUntil, daysLeft, cleanReason, waitingFor } from '../scripts/core/account-deletion.js';
 import { randomBytes } from 'node:crypto';
@@ -479,16 +480,64 @@ function notesOf(name) {
 function leaveNote(name, fields) {
   notesOf(name).push({ ...fields, id: noteId(), at: new Date().toISOString(), read: false });
 }
+// The admins asking a player for their real name (utils/info-requests.js), kept in memory: stickfig hasn't
+// answered theirs, hayhound has, and the cookie mockask=on gives whoever you are an open one to answer.
+const infoRequests = [
+  { name: 'hayhound', status: 'answered', answer: 'Hayden Hound', answeredAt: new Date(Date.now() - 3 * 36e5).toISOString() },
+  { name: 'stickfig', status: 'open' },
+].map((r, i) => ({ id: (0xa500 + i).toString(16).padStart(24, '0'), by: 'luke', message: DEFAULT_QUESTION, at: new Date(Date.now() - (i + 1) * 864e5).toISOString(), ...r }));
+const openAsksOf = (name) => infoRequests.filter((r) => r.name === name && r.status === 'open').reverse().slice(0, INFO.open)
+  .map((r) => ({ id: r.id, message: r.message, at: r.at }));
+function asksFor(req) {
+  const me = mockUser(req);
+  if (/(?:^|;\s*)mockask=on(?:;|$)/.test(req.headers.cookie || '') && !infoRequests.some((r) => r.name === me)) {
+    infoRequests.push({ id: (0xa500 + infoRequests.length).toString(16).padStart(24, '0'), name: me, by: 'luke', message: DEFAULT_QUESTION, status: 'open', at: new Date().toISOString() });
+  }
+  return openAsksOf(me);
+}
+function adminInfo(body, admin) {
+  if (body.do === 'ask') {
+    const message = typeof body.message === 'string' ? body.message.trim() : '';
+    if (!message || message.length > INFO.messageMax) return [400, { error: `Write a message of up to ${INFO.messageMax} characters.` }];
+    const name = NAMES.find((n) => typeof body.to === 'string' && n.toLowerCase() === body.to.trim().toLowerCase());
+    if (!name) return [404, { error: `Nobody is called ${body.to}.` }];
+    if (infoRequests.some((r) => r.name === name && r.status === 'open')) return [409, { error: `${name} hasn’t answered the last one yet.` }];
+    infoRequests.push({ id: (0xa500 + infoRequests.length).toString(16).padStart(24, '0'), name, by: admin, message, status: 'open', at: new Date().toISOString() });
+    logAdmin('info.ask', 'Asked a player for their real name', `Asked ${name}: “${message}”`);
+    return [200, { ok: true, to: name }];
+  }
+  if (body.do === 'close') {
+    const r = infoRequests.find((x) => x.id === body.id && x.status !== 'closed');
+    if (!r) return [409, { error: 'That one was already closed.' }];
+    logAdmin('info.close', 'Closed a request for a player’s real name', `${r.name}’s (${r.status === 'open' ? 'not answered' : 'answered'})`);
+    Object.assign(r, { status: 'closed', closedAt: new Date().toISOString(), closedBy: admin });
+    return [200, { ok: true }];
+  }
+  return [400, { error: 'Invalid request' }];
+}
+function adminInfoList() {
+  const order = { open: 0, answered: 1, closed: 2 };
+  return { max: INFO.messageMax, requests: [...infoRequests].reverse().sort((a, b) => order[a.status] - order[b.status]).map((r) => ({ answer: null, answeredAt: null, closedAt: null, closedBy: null, ...r })) };
+}
+
 function notificationsApi(req, body) {
   if (!loggedIn(req)) return [401, { error: 'Authentication required' }];
   const list = notesOf(mockUser(req));
   const unread = () => list.filter((n) => !n.read).length;
   if (req.method === 'POST') {
+    if (body && body.do === 'answer') {
+      const answer = cleanAnswer(body.answer);
+      if (!answer) return [400, { error: `Write your name (${INFO.answerMin} to ${INFO.answerMax} characters).` }];
+      const r = infoRequests.find((x) => x.id === body.id && x.name === mockUser(req) && x.status === 'open');
+      if (!r) return [409, { error: 'That question was already answered or closed.' }];
+      Object.assign(r, { status: 'answered', answer, answeredAt: new Date().toISOString() });
+      return [200, { ok: true, asks: openAsksOf(mockUser(req)) }];
+    }
     if (!body || body.do !== 'read') return [400, { error: 'Invalid request' }];
     for (const n of list) if (typeof body.upTo !== 'string' || n.id <= body.upTo) n.read = true;
     return [200, { unread: unread() }];
   }
-  return [200, { unread: unread(), notes: [...list].reverse().slice(0, NOTES.shown), messages: dms.unread(mockUser(req)) }];
+  return [200, { unread: unread(), notes: [...list].reverse().slice(0, NOTES.shown), messages: dms.unread(mockUser(req)), asks: asksFor(req) }];
 }
 
 // Feature requests (utils/feature-requests.js) with the real rules, kept in memory: a couple of samples to start,
@@ -969,6 +1018,8 @@ async function api(req, url, body) {
       if (req.method === 'POST' && body?.kind === 'account') return adminAccount(body, mockUser(req));
       // The Email tab (utils/admin-email.js): nothing is really sent, it's just written down here.
       if (view === 'email') return [200, { recipients: NAMES.length, unsubscribed: 1, recent: adminEmails.slice(-10).reverse() }];
+      if (view === 'info') return [200, adminInfoList()];
+      if (req.method === 'POST' && body?.kind === 'info') return adminInfo(body, mockUser(req));
       if (view === 'announce') return [200, { max: ANNOUNCE_MAX, recent: adminLog.filter((e) => e.action.startsWith('announce.')).reverse().slice(0, 15) }];
       if (view === 'log') return [200, { log: [...adminLog].reverse() }];
       if (view === 'requests') return [200, { requests: [...featureRequests].reverse().map((r) => ({ ...shownRequest(r), name: r.name, history: r.history })) }];
