@@ -2768,23 +2768,37 @@ dialog.toon[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto 
 .uname[data-font="ransom"] .uname-ch:nth-child(5n + 3) { font-family: "Courier New", Courier, monospace; background: #d9c3a0; rotate: -2deg; font-size: .9em; }
 .uname[data-font="ransom"] .uname-ch:nth-child(5n + 4) { font-family: var(--font-marker); font-weight: 400; background: #ffd1e0; rotate: 5deg; font-size: 1.05em; }
 .uname[data-font="ransom"] .uname-ch:nth-child(5n) { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 900; background: #cfe6ff; rotate: -6deg; font-size: .95em; font-style: italic; }
-/* A gradient ink is the .uname-ink's background clipped to its text, and browsers (Chrome, at least) leave a letter
-   out of that clip when it's turned or moved by a transform (or positioned, which makes it a layer of its own), so the
-   letter draws nothing at all (issue #171: Wobbly with a gradient ink showed no name). Under one, Wobbly's letters bob
-   with vertical-align instead (no tilt) and Ransom Note's stand straight. Wobbly's animation-name is swapped; Ransom
-   Note has no animation, so name-bob never runs there. */
+/* A gradient ink is the .uname-ink's background clipped to its text, and browsers leave a letter out of that clip
+   when it's a box of its own: Chrome when it's turned or moved by a transform (or positioned), Safari (so every
+   browser on an iPhone) whenever it's an inline-block at all. Either way the letter draws nothing (issue #171, and
+   #173: Wobbly with a gradient ink showed no name on phones). Under one, the letters go back to plain inline text,
+   so Ransom Note's stand straight without their scraps, and Wobbly wobbles the whole name instead (.uname-ink, the
+   box that owns the clip, which a transform doesn't break). It's a transform, never vertical-align or a margin:
+   those change the height of the line, so everything around the name shook along with it (#173). The gradient
+   inks that move have their own animation on .uname-ink, so they're listed again with both. */
 .uname:is([data-font="wobbly"], [data-font="ransom"]):is([data-color="two-tone"], [data-color="silver"], [data-color="gilded"], [data-color="rainbow"], [data-color="sunset-ombre"], [data-color="holographic"], [data-color="fire"], [data-color="galaxy"],
   [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"], [data-color="watermelon"], [data-color="neapolitan"], [data-color="candy-cane"]) .uname-ch {
+  display: inline;
   rotate: none;
   transform: none;
-  animation-name: name-bob;
+  animation: none;
   background: none;
   box-shadow: none;
 }
-@keyframes name-bob {
-  0%, 100% { vertical-align: 0; }
-  25% { vertical-align: .07em; }
-  75% { vertical-align: -.05em; }
+.uname[data-font="wobbly"]:is([data-color="two-tone"], [data-color="silver"], [data-color="gilded"], [data-color="rainbow"], [data-color="sunset-ombre"], [data-color="holographic"], [data-color="fire"], [data-color="galaxy"],
+  [data-color="morning-routine"], [data-color="gold-rush"], [data-color="lucky-sevens"], [data-color="watermelon"], [data-color="neapolitan"], [data-color="candy-cane"]) .uname-ink {
+  display: inline-block;
+  animation: name-wobble-word 1.4s ease-in-out infinite;
+}
+.uname[data-font="wobbly"][data-color="gilded"] .uname-ink { animation: uname-shine 4s linear infinite, name-wobble-word 1.4s ease-in-out infinite; }
+.uname[data-font="wobbly"][data-color="rainbow"] .uname-ink { animation: uname-shine 3s linear infinite, name-wobble-word 1.4s ease-in-out infinite; }
+.uname[data-font="wobbly"][data-color="holographic"] .uname-ink { animation: uname-shine 5s linear infinite, name-wobble-word 1.4s ease-in-out infinite; }
+.uname[data-font="wobbly"][data-color="fire"] .uname-ink { animation: fire-rise 1.4s linear infinite, fire-flicker 1.1s steps(1) infinite, name-wobble-word 1.4s ease-in-out infinite; }
+.uname[data-font="wobbly"][data-color="galaxy"] .uname-ink { animation: galaxy-drift 9s linear infinite, name-wobble-word 1.4s ease-in-out infinite; }
+@keyframes name-wobble-word {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  25% { transform: translateY(-.06em) rotate(-2.5deg); }
+  75% { transform: translateY(.04em) rotate(2deg); }
 }
 
 /* Colors */
