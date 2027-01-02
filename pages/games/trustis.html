@@ -50,11 +50,22 @@
                     <p class="eyebrow">Fit the Trustys together!</p>
                     <h1>Trustis</h1>
                 </div>
+                <div class="game-actions">
+                    <button class="btn btn-outline btn-sm mute-btn" type="button" id="mute-btn" aria-pressed="false">
+                        <svg class="icon icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9c1.2 1.6 1.2 4.4 0 6M18.5 6.5c2.5 3 2.5 8 0 11"/></svg>
+                        <svg class="icon icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+                        Mute
+                    </button>
+                    <button class="btn btn-outline btn-sm" type="button" id="focus-btn" aria-pressed="false">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+                        Full screen
+                    </button>
+                </div>
             </div>
         </div>
 
         <div class="container game-layout">
-            <section class="game-main tetris-main" aria-label="Game">
+            <section class="game-main tetris-main" id="play" aria-label="Game">
                 <div class="tetris">
                     <div class="tetris-box tetris-hold">
                         <span class="stat-label">Hold</span>
@@ -102,6 +113,8 @@
                         <span class="stat-label">Next</span>
                         <canvas class="next-canvas" id="next" aria-hidden="true"></canvas>
                     </div>
+
+                    <button class="btn btn-outline btn-sm focus-close" type="button" data-focus-close hidden>&#10005; Exit</button>
                 </div>
 
                 <div class="touch-pad tetris-pad" id="pad">
@@ -155,7 +168,7 @@
                         <dt>Combo</dt><dd>50 &times; combo</dd>
                         <dt>Perfect Clear</dt><dd>800&ndash;3,200</dd>
                     </dl>
-                    <p class="side-note">All of these are multiplied by your level. Back-to-back Tetrises and T-Spins score &times;1.5. Soft drops earn 1 point per row and hard drops earn 2. You level up every 10 lines, and each level falls faster.</p>
+                    <p class="side-note">All of these are multiplied by your level. Back-to-back Tetrises and T-Spins score &times;1.5. Soft drops earn 1 point per row and hard drops earn 2. You level up every 10 lines: each level falls faster, in a new world.</p>
                 </div>
             </aside>
         </div>
@@ -166,7 +179,11 @@
     <script type="module">
         import { fmt, toast, onSession, sessionExpired, loginHref, announceClicks } from '/scripts/core/site.js';
         import { fetchBoard, renderList, renderSkeleton, renderStatus } from '/scripts/games/leaderboard.js';
-        import { loadImage, setupCanvas, drawGraphPaper, isActivationKey, localBest, saveLocalBest, bringIntoView } from '/scripts/games/game-kit.js';
+        import { loadImage, setupCanvas, bindMuteButton, bindFocusMode, isActivationKey, localBest, saveLocalBest, bringIntoView } from '/scripts/games/game-kit.js';
+        import { WIPE_MS, calm, handheld, jingle, tearIn } from '/scripts/games/world-kit.js';
+        // A new world behind the blocks every level. Only pictures and sounds: the rules below are as they were.
+        import { worldAt, prepare, drawWorld, moveBits } from '/scripts/games/flappy-worlds.js';
+        import { BOARDS } from '/scripts/games/snake-worlds.js';
 
         /* ---------- Rules (standard "Guideline" Tetris) ---------- */
         const COLS = 10;
@@ -257,7 +274,10 @@
         /* ---------- Game state ---------- */
         const emptyRow = () => Array(COLS).fill(0);
         let sprites = null;
-        let paper = null;
+        let scenes = {};        // worlds painted so far, by level
+        let shown = 0;          // the level whose world is up
+        let wipe = null;        // { from, at }: the last world, while the new one slides in
+        let bits = [];          // pieces of cleared rows flying about
         let state = 'loading';  // loading | intro | playing | clearing | paused | paused-clearing | over
         let board = Array.from({ length: TOTAL }, emptyRow);
         let piece = null;       // { type, rot, x, y } with x/y the top-left of its grid on the board
@@ -460,7 +480,9 @@
             if (full.length) {
                 state = 'clearing';
                 clearing = { rows: full, left: LINE_CLEAR_DELAY };
+                popRows(full);
             } else {
+                jingle([110], { length: 0.07, volume: 0.09, type: 'triangle' });
                 spawnNext();
             }
         }
@@ -510,7 +532,10 @@
             if (combo > 0) messages.push({ text: `${combo} Combo`, small: true });
             if (perfect) messages.push({ text: 'Perfect Clear!' });
             if (points > 0) messages.push({ text: `+${fmt(points)}`, small: true });
-            if (level > before) messages.push({ text: `Level ${level}!` });
+            if (level > before) {
+                messages.push({ text: `Level ${level}!` }, { text: worldAt(level - 1).name, small: true });
+                showWorld(true);
+            }
             if (messages.length) showAction(messages);
             renderStats();
         }
@@ -528,7 +553,11 @@
             for (const [key, el] of Object.entries(overlays)) el.hidden = key !== name;
         }
 
+        const focused = () => $('play').classList.contains('is-focus');
+
         function start() {
+            // On a phone the game opens up to the whole screen.
+            if (handheld.matches && !focused()) setFocus(true);
             startLevel = Number(levelSelect.value) || 1;
             try { localStorage.setItem(LEVEL_KEY, String(startLevel)); } catch { /* storage blocked */ }
             if (played) newQueue();
@@ -539,6 +568,8 @@
             score = 0;
             lines = 0;
             level = startLevel;
+            bits = [];
+            showWorld();
             combo = -1;
             backToBack = false;
             softDrop = false;
@@ -549,7 +580,7 @@
             renderStats();
             showOverlay(null);
             stage.focus({ preventScroll: true });
-            bringIntoView();
+            if (!focused()) bringIntoView();
         }
 
         function toMenu() {
@@ -561,6 +592,7 @@
             score = 0;
             lines = 0;
             level = Number(levelSelect.value) || 1;
+            showWorld();
             renderStats();
             $('action').replaceChildren();
             showOverlay('start');
@@ -576,6 +608,7 @@
             const isBest = score > 0 && (loggedIn ? score > best : saveLocalBest(BEST_KEY, score));
             if (isBest && !loggedIn) best = score;
             setStat('best', best);
+            jingle([330, 262, 220, 165], { gap: 0.12, length: 0.2 });
             $('over-score').textContent = fmt(score);
             $('over-badge').hidden = !isBest;
             overSummary = `Level ${level} · ${fmt(lines)} ${lines === 1 ? 'line' : 'lines'}.`;
@@ -597,6 +630,7 @@
 
         function resume() {
             if (state !== 'paused' && state !== 'paused-clearing') return;
+            if (handheld.matches && !focused()) setFocus(true);
             state = state === 'paused-clearing' ? 'clearing' : 'playing';
             lastTime = 0;
             showOverlay(null);
@@ -740,6 +774,9 @@
             target.globalAlpha = alpha;
             target.fillStyle = COLORS[cell.v];
             target.fillRect(x, y, size, size);
+            target.strokeStyle = 'rgba(27, 27, 31, .5)';
+            target.lineWidth = 1;
+            target.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
             target.save();
             target.translate(x + size / 2, y + size / 2);
             target.rotate(cell.r * Math.PI / 2);
@@ -766,30 +803,98 @@
             }));
         }
 
-        function paintPaper() {
-            const sheet = document.createElement('canvas');
-            sheet.width = Math.round(W * scale);
-            sheet.height = Math.round(H * scale);
-            const p = sheet.getContext('2d');
-            p.setTransform(scale, 0, 0, scale, 0, 0);
-            p.fillStyle = '#f7f2e4';
-            p.fillRect(0, 0, W, PEEK * CELL);
-            p.translate(0, PEEK * CELL);
-            drawGraphPaper(p, W, ROWS * CELL, { cell: CELL, line: '#d3e0f0', minor: '#eef3fa' });
-            p.translate(0, -PEEK * CELL);
-            // The top of the field, drawn like a notebook's red margin line.
-            p.strokeStyle = '#ee9aa4';
-            p.lineWidth = 2;
-            p.setLineDash([8, 6]);
-            p.beginPath();
-            p.moveTo(0, PEEK * CELL);
-            p.lineTo(W, PEEK * CELL);
-            p.stroke();
-            return sheet;
+        // The board's slice of a world: its ground in the bottom rows.
+        const SIZE = 0.8;
+        const VIEW = { x0: 0, x1: W / SIZE, y0: 665 - H / SIZE, y1: 665, w: W / SIZE, h: H / SIZE };
+        const BOARD = { x0: 0, x1: W, y0: 0, y1: H };
+        const DARK = new Set(['sea', 'space', 'neon', 'lair']);
+
+        function sceneOn(lv) {
+            scenes[lv] ||= prepare(worldAt(lv - 1), VIEW, scale * SIZE, { pipes: false });
+            return scenes[lv].finish();
         }
 
-        function render(now) {
-            ctx.drawImage(paper, 0, 0, W, H);
+        // The level's world goes up behind the blocks, sliding in if it's a new level.
+        function showWorld(sliding = false) {
+            if (shown && shown !== level) {
+                wipe = sliding && !calm.matches ? { from: sceneOn(shown), at: performance.now() } : null;
+            }
+            shown = level;
+            for (const key of Object.keys(scenes)) if (Math.abs(Number(key) - level) > 1) delete scenes[key];
+            const { key, tune } = sceneOn(level).world;
+            $('play').style.setProperty('--around', BOARDS[key].around);
+            if (sliding) jingle(tune.length ? tune : [392, 494, 587, 784]);
+        }
+
+        // Faded behind the blocks, with the grid over it, so the stack is always what stands out.
+        function drawScene(scene, now) {
+            const dark = DARK.has(scene.world.key);
+            ctx.save();
+            ctx.scale(SIZE, SIZE);
+            ctx.translate(-VIEW.x0, -VIEW.y0);
+            drawWorld(ctx, scene, { now });
+            ctx.restore();
+            ctx.fillStyle = dark ? 'rgba(12, 8, 28, .52)' : 'rgba(255, 255, 255, .6)';
+            ctx.fillRect(0, 0, W, H);
+            ctx.strokeStyle = dark ? 'rgba(255, 255, 255, .13)' : 'rgba(40, 60, 110, .13)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let x = 1; x < COLS; x++) { ctx.moveTo(x * CELL, PEEK * CELL); ctx.lineTo(x * CELL, H); }
+            for (let y = PEEK + 1; y < ROWS + PEEK; y++) { ctx.moveTo(0, y * CELL); ctx.lineTo(W, y * CELL); }
+            ctx.stroke();
+            // The top of the field, drawn like a notebook's red margin line.
+            ctx.fillStyle = dark ? 'rgba(12, 8, 28, .4)' : 'rgba(247, 242, 228, .65)';
+            ctx.fillRect(0, 0, W, PEEK * CELL);
+            ctx.strokeStyle = '#ee7f8c';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([8, 6]);
+            ctx.beginPath();
+            ctx.moveTo(0, PEEK * CELL);
+            ctx.lineTo(W, PEEK * CELL);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        // Cleared rows burst into bits of their blocks, and the more of them the longer the tune.
+        function popRows(rows) {
+            jingle([523, 659, 784, 1047].slice(0, rows.length + (rows.length > 3 ? 0 : 1)), { gap: 0.06, length: 0.14, volume: 0.06 });
+            if (calm.matches) return;
+            for (const y of rows) {
+                if (y < TOP) continue;
+                for (let x = 0; x < COLS; x++) for (let i = 0; i < 2; i++) {
+                    bits.push({ x: (x + Math.random()) * CELL, y: (y - TOP + Math.random()) * CELL, vx: (Math.random() - 0.5) * 260, vy: -60 - Math.random() * 190, r: 3 + Math.random() * 5, life: 1, color: COLORS[board[y][x].v] });
+                }
+            }
+        }
+
+        function drawBits(dt) {
+            ctx.strokeStyle = 'rgba(27, 27, 31, .6)';
+            ctx.lineWidth = 1.4;
+            for (const b of bits) {
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+                b.vy += 620 * dt;
+                b.life -= dt * 1.3;
+                ctx.globalAlpha = Math.max(0, Math.min(1, b.life * 1.6));
+                ctx.fillStyle = b.color;
+                ctx.fillRect(b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+                ctx.strokeRect(b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+            }
+            ctx.globalAlpha = 1;
+            bits = bits.filter((b) => b.life > 0);
+        }
+
+        function render(now, dt) {
+            const scene = sceneOn(shown);
+            if (!calm.matches) moveBits(scene, dt * 0.06);
+            const done = wipe ? (now - wipe.at) / WIPE_MS : 1;
+            if (done >= 1) {
+                wipe = null;
+                drawScene(scene, now);
+            } else {
+                drawScene(wipe.from, now);
+                tearIn(ctx, BOARD, done, () => drawScene(scene, now));
+            }
             for (let y = TOP; y < TOTAL; y++) {
                 for (let x = 0; x < COLS; x++) if (board[y][x]) drawCell(ctx, board[y][x], x * CELL, (y - TOP) * CELL, CELL);
             }
@@ -800,9 +905,11 @@
             if (piece && (state === 'playing' || state === 'paused')) {
                 let ghostY = piece.y;
                 while (!collides(piece.type, piece.rot, piece.x, ghostY + 1)) ghostY++;
-                drawPiece(piece.type, piece.rot, piece.x, ghostY, 0.28);
+                drawPiece(piece.type, piece.rot, piece.x, ghostY, DARK.has(scene.world.key) ? 0.42 : 0.34);
                 drawPiece(piece.type, piece.rot, piece.x, piece.y, 1);
             }
+
+            drawBits(state.startsWith('paused') ? 0 : dt / 1000);
 
             holdCtx.clearRect(0, 0, 100, 60);
             if (heldType) drawPreview(holdCtx, heldType, 50, 30, 20, holdUsed ? 0.35 : 1);
@@ -845,7 +952,7 @@
                 shownScore = score;
                 setStat('score', score);
             }
-            render(now);
+            render(now, dt);
             requestAnimationFrame(frame);
         }
 
@@ -988,9 +1095,21 @@
         $('resume-btn').addEventListener('click', resume);
         $('again-btn').addEventListener('click', () => { if (performance.now() - overAt > 400) start(); });
         $('menu-btn').addEventListener('click', toMenu);
-        levelSelect.addEventListener('change', () => { if (state === 'intro') setStat('level', Number(levelSelect.value)); });
+        levelSelect.addEventListener('change', () => { 
+            if (state !== 'intro') return;
+            level = Number(levelSelect.value);
+            setStat('level', level);
+            showWorld();
+        });
         setStat('level', Number(levelSelect.value));
         $('login-link').href = loginHref();
+        bindMuteButton($('mute-btn'));
+        const setFocus = bindFocusMode($('play'), $('focus-btn'), (on) => {
+            stage.focus({ preventScroll: true });
+            if (!on && handheld.matches) pause(); // leaving the full screen on a phone
+        });
+        // Turning the phone over mid-game moves everything, so give people a moment.
+        matchMedia('(orientation: portrait)').addEventListener('change', () => { if (handheld.matches) pause(); });
 
         onSession(({ loggedIn: now }) => {
             if (now === loggedIn) return;
@@ -1004,7 +1123,8 @@
         /* ---------- Load ---------- */
         (async () => {
             sprites = await loadImage('/images/sprites/trustis.png');
-            paper = paintPaper();
+            level = Number(levelSelect.value) || 1;
+            showWorld();
             newQueue();
             state = 'intro';
             requestAnimationFrame(frame);

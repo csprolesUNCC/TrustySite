@@ -1,6 +1,7 @@
 // What Flappy Trusty looks like: a new world every 10 points, each with its own page to fly across, things to fly
 // between and Trusty. Only pictures: the rules are scripts/games/flappy-engine.js, and nothing here may change them, so
 // whatever stands in Trusty's way has to fill the same box a pencil does.
+// Trusty Run and Trustis use the scenery too (`prepare(..., { pipes: false })`), Run the Trustys, and Snake the names and order.
 //
 // A world is:
 //   base(g, v)       the still backdrop, in world units (v is the view from fitView())
@@ -18,13 +19,13 @@ import { HORSE_W, HORSE_H, PIPE_W, PIPE_GAP, H } from '/scripts/games/flappy-eng
 export const EVERY = 10; // points to a world
 export const TILE = 800;
 const UP = 16; // how far the ground's grass and such reach above the floor
-const INK = '#1b1b1f';
-const TAU = Math.PI * 2;
+export const INK = '#1b1b1f';
+export const TAU = Math.PI * 2;
 
 /* ---------- Drawing helpers ---------- */
 
 // Always the same numbers for the same seed, so a world looks the same every time it's drawn.
-function seeded(seed) {
+export function seeded(seed) {
   let s = seed;
   return () => {
     s = (s + 0x6D2B79F5) | 0;
@@ -34,16 +35,16 @@ function seeded(seed) {
   };
 }
 
-function ink(g, { fill, stroke = INK, width = 3 } = {}, draw) {
+export function ink(g, { fill, stroke = INK, width = 3 } = {}, draw) {
   g.beginPath();
   draw(g);
   if (fill) { g.fillStyle = fill; g.fill(); }
   if (stroke) { g.strokeStyle = stroke; g.lineWidth = width; g.lineJoin = g.lineCap = 'round'; g.stroke(); }
 }
-const circle = (g, x, y, r, style) => ink(g, style, () => g.arc(x, y, r, 0, TAU));
-const oval = (g, x, y, rx, ry, style) => ink(g, style, () => g.ellipse(x, y, rx, ry, 0, 0, TAU));
-const line = (g, points, style) => ink(g, style, () => points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))));
-const box = (g, x, y, w, h, style) => ink(g, style, () => g.rect(x, y, w, h));
+export const circle = (g, x, y, r, style) => ink(g, style, () => g.arc(x, y, r, 0, TAU));
+export const oval = (g, x, y, rx, ry, style) => ink(g, style, () => g.ellipse(x, y, rx, ry, 0, 0, TAU));
+export const line = (g, points, style) => ink(g, style, () => points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))));
+export const box = (g, x, y, w, h, style) => ink(g, style, () => g.rect(x, y, w, h));
 
 function sky(g, v, stops) {
   const grad = g.createLinearGradient(0, v.y0, 0, H);
@@ -677,12 +678,14 @@ export const WORLDS = [
 ];
 
 // The world at a level (a level is EVERY points). After the last one they're mixed up: one world's page, another's
-// things to fly between, another's Trusty, a new mix each level, the same for everyone, and never the page just left.
+// things to fly between, another's Trusty, a new mix each level, the same for everyone, and never the page just left. `things` is
+// the key of the world whose things are in the way.
 export function worldAt(level) {
   const n = WORLDS.length, lap = Math.floor(level / n);
-  if (!lap) return { ...WORLDS[level], level };
+  if (!lap) return { ...WORLDS[level], things: WORLDS[level].key, level };
+  const things = WORLDS[(level * 9 + lap * 3) % n];
   const scene = WORLDS[(level * 3 + lap + 3) % n];
-  return { ...scene, form: WORLDS[(level * 7 + lap) % n].form, pipe: WORLDS[(level * 9 + lap * 3) % n].pipe, name: `Mix-up #${level - n + 1}`, level };
+  return { ...scene, form: WORLDS[(level * 7 + lap) % n].form, pipe: things.pipe, things: things.key, name: `Mix-up #${level - n + 1}`, level };
 }
 
 /* ---------- Trusty ---------- */
@@ -756,6 +759,13 @@ export function makeForms(art) {
       circle(g, 75.5, 24, 22, { fill: 'rgba(150,215,255,.3)', width: 2.4 });
       ink(g, { stroke: 'rgba(255,255,255,.95)', width: 3 }, () => g.arc(75.5, 24, 17.5, -0.9, -0.1));
       box(g, 62, 44, 24, 5, { fill: '#c9d1de', width: 2 });
+    }),
+    // Trusty Run's sea: the seahorse has no legs to run on.
+    snorkel: dressed(null, (g) => {
+      ink(g, { stroke: INK, width: 7 }, () => { g.moveTo(88, 34); g.quadraticCurveTo(97, 32, 96, 18); g.lineTo(96, -8); });
+      ink(g, { stroke: '#ff7a2f', width: 3.6 }, () => { g.moveTo(88, 34); g.quadraticCurveTo(97, 32, 96, 18); g.lineTo(96, -8); });
+      ink(g, { fill: 'rgba(120,215,255,.45)', width: 2.6 }, () => g.roundRect(61, 11, 29, 15, 6));
+      for (const [x, y] of [[20, 71], [58, 71]]) line(g, [[x, y - 4], [x + 15, y + 1], [x - 2, y + 2], [x, y - 4]], { fill: '#ffd23f', width: 1.8 });
     }),
     cowboy: dressed(null, (g) => {
       line(g, [[62, 40], [80, 43], [66, 54], [62, 40]], { fill: '#d6334b', width: 2 });
@@ -835,7 +845,7 @@ function bake(w, h, scale, draw) {
 
 // A world's pictures, drawn once for the view and the screen's density. `steps` draws them one at a time, so the
 // next world can be got ready a piece a frame while the game's on.
-export function prepare(world, view, scale) {
+export function prepare(world, view, scale, { pipes = true } = {}) {
   const painted = { world, view, layers: [] };
   const deep = view.y1 - H;
   const long = Math.max(H - PIPE_GAP, 300 - view.y0) + 10;
@@ -843,8 +853,8 @@ export function prepare(world, view, scale) {
     () => { painted.base = bake(view.w, view.h, scale, (g) => { g.translate(-view.x0, -view.y0); world.base(g, view); }); },
     ...world.layers.map((layer, i) => () => { painted.layers[i] = bake(TILE, layer.h, scale, (g) => layer.draw(g, TILE, layer.h)); }),
     () => { painted.ground = bake(TILE, deep + UP, scale, (g) => { g.translate(0, UP); world.ground(g, TILE, deep); }); },
-    () => { painted.bottom = bake(PIPE_W, long, scale, (g) => world.pipe(g, PIPE_W, long, false)); },
-    () => { painted.top = bake(PIPE_W, long, scale, (g) => { g.translate(0, long); g.scale(1, -1); world.pipe(g, PIPE_W, long, true); }); },
+    ...!pipes ? [] : [() => { painted.bottom = bake(PIPE_W, long, scale, (g) => world.pipe(g, PIPE_W, long, false)); },
+    () => { painted.top = bake(PIPE_W, long, scale, (g) => { g.translate(0, long); g.scale(1, -1); world.pipe(g, PIPE_W, long, true); }); }],
   ];
   const r = seeded(world.level + 99);
   painted.bits = Array.from({ length: world.bits.n }, () => ({ ...world.bits.make(r), x: view.x0 + r() * view.w, y: r() }));

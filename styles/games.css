@@ -243,7 +243,7 @@ kbd {
 .panel-foot { margin-top: 10px; text-align: right; }
 
 /* =========================================================================
-   Flappy Trusty
+   Flappy Trusty (and the Worlds panel, which Trusty Run and Trusty Snake have too)
    ========================================================================= */
 /* The canvas fills whatever shape the stage is (fitView() in scripts/games/flappy-engine.js picks what it shows). */
 .flappy-stage { --ar: 1.25; cursor: pointer; }
@@ -253,7 +253,7 @@ kbd {
 .flappy-stage #overlay-start { justify-content: flex-end; padding-bottom: 9%; background: linear-gradient(rgba(251, 248, 240, 0) 38%, rgba(251, 248, 240, .88) 56%); }
 .flappy-stage .overlay-sub { color: var(--ink); }
 .flappy-stage .overlay-kicker { color: #a51d33; }
-.flappy-reached { margin: 0; font-family: var(--font-hand); font-weight: 700; font-size: clamp(1.25rem, 4.5cqi, 1.8rem); line-height: 1.1; color: #1f4fbf; }
+.world-reached { margin: 0; font-family: var(--font-hand); font-weight: 700; font-size: clamp(1.25rem, 4.5cqi, 1.8rem); line-height: 1.1; color: #1f4fbf; }
 /* On phones a tall picture of the game stands in the page, which a finger can scroll past; a tap opens it over the
    whole screen. */
 @media (pointer: coarse), (max-width: 560px) {
@@ -264,16 +264,16 @@ kbd {
 }
 /* The worlds go under the game where there are two columns, and last where there's one. */
 @media (min-width: 961px) {
-  .flappy-layout { grid-template-rows: auto 1fr; }
-  .flappy-layout .game-side { grid-column: 2; grid-row: 1 / 3; }
-  .flappy-worlds-panel { grid-column: 1; grid-row: 2; }
+  .worlds-layout { grid-template-rows: auto 1fr; }
+  .worlds-layout .game-side { grid-column: 2; grid-row: 1 / 3; }
+  .worlds-panel { grid-column: 1; grid-row: 2; }
 }
-.flappy-worlds { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px 10px; margin: 0; padding: 0; list-style: none; }
-@media (min-width: 961px) { .flappy-worlds { grid-template-columns: repeat(5, 1fr); } }
-.flappy-worlds li { display: grid; gap: 4px; min-width: 0; text-align: center; font-size: .82rem; font-weight: 700; line-height: 1.2; }
-.flappy-world-pic { display: grid; place-items: center; width: 100%; aspect-ratio: 1.25; border: 2px solid var(--ink); border-radius: 10px 8px 11px 9px; }
-.flappy-worlds .is-locked { color: var(--pencil); }
-.flappy-worlds .is-locked .flappy-world-pic { border: 2px dashed var(--pencil); background: var(--paper); font-family: var(--font-marker); font-size: 1.8rem; font-weight: 400; }
+.worlds-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px 10px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 961px) { .worlds-list { grid-template-columns: repeat(5, 1fr); } }
+.worlds-list li { display: grid; gap: 4px; min-width: 0; text-align: center; font-size: .82rem; font-weight: 700; line-height: 1.2; }
+.world-pic { display: grid; place-items: center; width: 100%; aspect-ratio: 1.25; border: 2px solid var(--ink); border-radius: 10px 8px 11px 9px; }
+.worlds-list .is-locked { color: var(--pencil); }
+.worlds-list .is-locked .world-pic { border: 2px dashed var(--pencil); background: var(--paper); font-family: var(--font-marker); font-size: 1.8rem; font-weight: 400; }
 
 /* =========================================================================
    Draw Trusty
@@ -317,15 +317,54 @@ kbd {
    Trusty Snake
    ========================================================================= */
 .snake-stage { --ar: 1; --stage-room: 24px; max-width: 680px; }
-/* On touch screens the pad goes under the board, as big as the height left over once the board fills the width
-   (between 56px and 92px an arrow), and the board shrinks to leave it room on short screens. The 76px is the
-   pad's gaps and border, the space above it and a little to spare. */
+/* On phones and tablets the game is played in the full screen, so in the page the board stands alone and a finger can
+   scroll past it. */
+@media (pointer: coarse), (max-width: 560px) {
+  .snake-game:not(.is-focus) .stage { touch-action: pan-y; }
+}
+.snake-game:not(.is-focus) .touch-pad { display: none; }
+/* The full screen: the score over the board and, on touch screens, the pad under it (or beside it, held sideways). */
+.play-bar { display: none; }
+.snake-game.is-focus {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--around, var(--paper));
+  touch-action: none;
+}
+.snake-game.is-focus .play-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 100svh);
+  height: 60px;
+  padding: 0 104px 0 12px;
+  font-family: var(--font-marker);
+}
+.play-bar span { padding: 2px 12px; border: 2px solid var(--ink); border-radius: 10px 8px 11px 9px; background: #fff; color: var(--ink); line-height: 1.3; white-space: nowrap; }
+.play-bar b { font-size: 1.5rem; font-weight: 400; }
+.play-bar small { font-family: var(--font-hand); font-weight: 700; font-size: 1.1rem; color: #a51d33; }
+.play-bar .play-world { overflow: hidden; text-overflow: ellipsis; font-size: .95rem; color: #1f4fbf; }
+.snake-game.is-focus .snake-stage { --stage-room: 84px; max-width: none; border-radius: 0; box-shadow: none; }
 @media (pointer: coarse) {
-  .snake-game {
-    --pad-cell: clamp(56px, calc((100svh - min(100vw - 32px, 680px) - 76px) / 3), 92px);
-  }
-  .snake-game .dpad { --pad-cell: inherit; }
-  .snake-stage { --stage-room: calc(var(--pad-cell) * 3 + 76px); }
+  /* The pad is as big as the height left over once the board fills the width. */
+  .snake-game.is-focus { --pad-cell: clamp(52px, calc((100svh - 100vw - 110px) / 3), 104px); justify-content: flex-start; }
+  .snake-game.is-focus .snake-stage { --stage-room: calc(var(--pad-cell) * 3 + 104px); border-inline-width: 0; }
+  .snake-game.is-focus .dpad { --pad-cell: inherit; }
+  .snake-game.is-focus .touch-pad { flex: 1; align-items: center; margin-top: 0; }
+  .snake-game.is-focus .dpad { background: rgba(255, 255, 255, .35); }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
+  .snake-game.is-focus { --pad-cell: clamp(56px, calc((100vw - 100svh - 60px) / 3), 84px); flex-direction: row; justify-content: center; gap: 20px; }
+  .snake-game.is-focus .snake-stage { --stage-room: 0px; flex: none; order: -1; margin: 0; border-block-width: 0; }
+  .snake-game.is-focus .play-bar { position: absolute; top: env(safe-area-inset-top); right: env(safe-area-inset-right); width: auto; }
+  .snake-game.is-focus .play-world { display: none; }
+  .snake-game.is-focus .touch-pad { flex: none; padding-top: 48px; }
 }
 .segmented {
   display: inline-flex;
@@ -354,18 +393,41 @@ kbd {
 /* =========================================================================
    Trusty Run
    ========================================================================= */
-/* A wide page, so on phones the board is short: the overlays drop their kicker and use a smaller score there. */
+/* The canvas fills whatever shape the stage is (fitRun() in scripts/games/run-worlds.js picks what it shows). In the page
+   on a phone the overlays drop their kicker and use a smaller score, since the board is short there. */
 .run-stage { --ar: 2; --stage-room: 24px; max-width: 980px; cursor: pointer; }
+.run-stage > canvas, .run-stage.is-focus > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.run-stage .stage-overlay { background: rgba(251, 248, 240, .8); }
+.run-stage .overlay-sub { color: var(--ink); }
+.run-stage .overlay-kicker { color: #a51d33; }
 .run-stage .overlay-score { font-size: clamp(2rem, 10cqi, 4.5rem); }
+.run-stage .overlay-actions { position: relative; z-index: 1; }
 @container (max-width: 560px) {
-  .run-stage .overlay-kicker { display: none; }
+  .run-stage:not(.is-focus) .overlay-kicker { display: none; }
   .run-stage .stage-overlay { gap: 4px; padding: 10px; }
 }
-.run-pad { gap: 14px; }
-.run-pad .pad-btn { width: auto; min-width: 128px; padding: 0 22px; gap: 8px; grid-auto-flow: column; font-size: 1.05rem; }
-/* On touch screens the board leaves room for the Jump and Duck buttons under it. */
+@media (pointer: coarse), (max-width: 560px) {
+  .run-stage:not(.is-focus) { touch-action: pan-y; }
+}
+/* On phones a taller picture stands in the page; a tap opens it over the whole screen, with Duck and Jump under the
+   ground, one for each thumb. */
+@media (pointer: coarse) and (orientation: portrait), (max-width: 560px) and (orientation: portrait) {
+  .run-stage { --ar: 1.15; max-width: 620px; }
+}
+.run-pad { margin: 0; }
+.run-stage:not(.is-focus) .run-pad { display: none; }
 @media (pointer: coarse) {
-  .run-stage { --stage-room: 120px; }
+  .run-stage.is-focus .run-pad {
+    position: absolute;
+    inset: auto calc(12px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+    justify-content: space-between;
+  }
+}
+.run-pad .pad-btn { width: auto; min-width: 128px; height: 48px; padding: 0 22px; gap: 8px; grid-auto-flow: column; font-size: 1.05rem; place-content: center; }
+@media (orientation: portrait) {
+  .run-pad .pad-btn { flex: 1; height: clamp(72px, 13vh, 110px); }
+  .run-stage.is-focus .run-pad { bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .run-stage.is-focus .focus-hint { bottom: auto; top: calc(31% + env(safe-area-inset-top)); left: 50%; right: auto; translate: -50%; width: max-content; max-width: 90%; padding: 2px 14px; border: 2px solid var(--ink); border-radius: 10px 8px 11px 9px; background: #fff; color: var(--ink); font-size: 1.25rem; animation: action-fade 4s forwards; }
 }
 
 /* =========================================================================
@@ -507,6 +569,11 @@ kbd {
 .hold-canvas { aspect-ratio: 100 / 60; }
 .next-canvas { aspect-ratio: 100 / 280; }
 
+/* Writing on the board has the world behind it, so the start and end screens let it through a little. */
+.tetris-stage .stage-overlay { background: rgba(251, 248, 240, .84); }
+.tetris-stage .overlay-sub { color: var(--ink); }
+.tetris-stage .overlay-kicker { color: #a51d33; }
+
 /* Line clear call-outs ("Tetris!", "T-Spin Double", "+1,200") */
 .action-text {
   position: absolute;
@@ -562,6 +629,25 @@ kbd {
 .scoring-table dt { font-weight: 600; }
 .scoring-table dd { margin: 0; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
 
+/* The full screen: the whole game, its boxes and the pad, on the world's own color. */
+.tetris-main.is-focus {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+  background: var(--around, var(--paper));
+  touch-action: none;
+}
+.tetris .focus-close { position: static; grid-area: stats; align-self: end; justify-self: center; }
+/* On phones and tablets that's where it's played, so in the page a finger can scroll past the board. */
+@media (pointer: coarse), (max-width: 560px) {
+  .tetris-main:not(.is-focus) .stage { touch-action: pan-y; }
+}
+.tetris-main:not(.is-focus) .tetris-pad { display: none; }
+
 /* Touch controls: move/drop on the left thumb, rotate/hold on the right */
 .tetris-pad { justify-content: space-between; align-items: flex-end; gap: 12px; max-width: 460px; margin: 12px auto 0; }
 .pad-cluster { display: grid; gap: 8px; }
@@ -581,6 +667,10 @@ kbd {
 @media (pointer: coarse) {
   .tetris { --pad-room: 136px; }
 }
+/* In the page on a phone the whole board and its Start button are on the first screen. */
+@media (max-width: 560px) {
+  .tetris-main:not(.is-focus) .tetris { --pad-room: 250px; }
+}
 @media (max-width: 560px) {
   .tetris {
     --side: 52px;
@@ -591,6 +681,7 @@ kbd {
       "stats stats stats"
       "hold  board next";
   }
+  .tetris .focus-close { grid-area: hold; min-height: 44px; padding: 4px 6px; font-size: .78rem; }
   .tetris-stats { display: grid; grid-template-columns: 1.5fr .8fr 1fr 1.5fr; gap: 6px; }
   .tetris-box, .tetris-stats .stat { padding: 4px 5px; border-radius: 8px; box-shadow: 1px 1px 0 var(--ink); text-align: center; }
   .tetris-box .stat-label, .tetris-stats .stat-label { font-size: .58rem; letter-spacing: .04em; }
@@ -600,7 +691,8 @@ kbd {
 }
 /* Phones held sideways: the pad goes either side of the board */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
-  .tetris-main { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
+  .tetris-main, .tetris-main.is-focus { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
+  .tetris .focus-close { min-height: 38px; padding: 4px 8px; font-size: .8rem; }
   .tetris-main > .tetris { grid-column: 2; grid-row: 1; --side: 96px; --gap: 8px; --board-w: calc((100svh - 36px) * .4545); }
   .tetris-stats { gap: 6px; }
   .tetris-box, .tetris-stats .stat { padding: 4px 8px; box-shadow: 1px 1px 0 var(--ink); }
@@ -608,7 +700,7 @@ kbd {
   .tetris-stats .stat-value { font-size: 1.05rem; }
   .tetris-stats .stat-value.is-long { font-size: .85rem; }
   .tetris-box canvas { margin-top: 3px; }
-  .tetris-pad { display: contents; }
+  .tetris-main.is-focus .tetris-pad { display: contents; }
   .pad-move { grid-column: 1; grid-row: 1; justify-self: center; }
   .pad-turn { grid-column: 3; grid-row: 1; justify-self: center; }
 }

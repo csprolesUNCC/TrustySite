@@ -64,7 +64,7 @@
             </div>
         </div>
 
-        <div class="container game-layout flappy-layout">
+        <div class="container game-layout worlds-layout">
             <section class="game-main" aria-label="Game">
                 <div class="stage flappy-stage" id="stage" tabindex="0" aria-label="Flappy Trusty. Press Space or tap to flap.">
                     <canvas id="game" aria-hidden="true"></canvas>
@@ -91,7 +91,7 @@
                     <div class="stage-overlay" id="overlay-over" hidden>
                         <p class="overlay-kicker">Game over</p>
                         <div class="overlay-score" id="over-score">0</div>
-                        <p class="flappy-reached" id="over-world"></p>
+                        <p class="world-reached" id="over-world"></p>
                         <span class="overlay-badge" id="over-badge" hidden>New personal best!</span>
                         <p class="overlay-sub" id="over-sub"></p>
                         <div class="overlay-actions">
@@ -130,9 +130,9 @@
                 </div>
             </aside>
 
-            <section class="panel flappy-worlds-panel" aria-labelledby="worlds-title">
+            <section class="panel worlds-panel" aria-labelledby="worlds-title">
                 <h2 class="panel-title" id="worlds-title">Worlds</h2>
-                <ol class="flappy-worlds" id="worlds"></ol>
+                <ol class="worlds-list" id="worlds"></ol>
                 <p class="side-note" id="worlds-note">Get to a world once to see it here. Past 100, they start getting mixed up.</p>
             </section>
         </div>
@@ -141,21 +141,18 @@
     <trusty-footer></trusty-footer>
 
     <script type="module">
-        import { onSession, sessionReady, sessionExpired, loginHref, toast, fmt, h, announceClicks } from '/scripts/core/site.js';
+        import { onSession, sessionReady, sessionExpired, loginHref, toast, fmt, announceClicks } from '/scripts/core/site.js';
         import { fetchBoard, renderList, renderSkeleton, renderStatus } from '/scripts/games/leaderboard.js';
         import {
-            loadImage, offscreen, sound, mute, bindMuteButton, bindFocusMode, isForeignKey, isActivationKey, localBest, saveLocalBest, fontsReady, bringIntoView,
+            loadImage, offscreen, sound, bindMuteButton, bindFocusMode, isForeignKey, isActivationKey, localBest, saveLocalBest, fontsReady, bringIntoView,
         } from '/scripts/games/game-kit.js';
+        import { WIPE_MS, MARKER, HAND, calm, handheld, jingle, tearIn, write, renderWorldList } from '/scripts/games/world-kit.js';
         // The rules (unchanged since the first version, so scores stay comparable) and the pictures.
         import { H, HORSE_X, HORSE_W, HORSE_H, START_Y, STEP_MS, PIPE_SPEED, createFlight, flap as flapFlight, step, fitView } from '/scripts/games/flappy-engine.js';
         import { WORLDS, EVERY, worldAt, makeForms, prepare, drawWorld, drawForm, moveBits } from '/scripts/games/flappy-worlds.js';
 
         const INK = '#1b1b1f';
-        const WIPE_MS = 750; // how long a new world takes to slide in
         const FALL_MS = 420; // after a crash, before the score comes up
-        const calm = matchMedia('(prefers-reduced-motion: reduce)');
-        // On phones and tablets the game takes over the screen while it's played.
-        const handheld = matchMedia('(pointer: coarse), (max-width: 560px)');
 
         const $ = (id) => document.getElementById(id);
         const stage = $('stage');
@@ -232,28 +229,6 @@
             burst(18, puff, 5);
         }
 
-        /* ---------- Sound ---------- */
-
-        let audio;
-        function jingle(notes) {
-            if (mute.on) return;
-            try {
-                audio ||= new (window.AudioContext || window.webkitAudioContext)();
-                audio.resume();
-                notes.forEach((note, i) => {
-                    const at = audio.currentTime + i * 0.1;
-                    const osc = audio.createOscillator(), gain = audio.createGain();
-                    osc.type = 'square';
-                    osc.frequency.value = note;
-                    gain.gain.setValueAtTime(0.07, at);
-                    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.22);
-                    osc.connect(gain).connect(audio.destination);
-                    osc.start(at);
-                    osc.stop(at + 0.24);
-                });
-            } catch { /* no Web Audio */ }
-        }
-
         /* ---------- Drawing ---------- */
 
         function burst(n, color, speed) {
@@ -278,17 +253,6 @@
                 ctx.stroke();
             }
             ctx.globalAlpha = 1;
-        }
-
-        // Writing that shows on any world: ink with a white edge.
-        function write(text, x, y, font, color, edge) {
-            ctx.font = font;
-            ctx.lineJoin = 'round';
-            ctx.lineWidth = edge;
-            ctx.strokeStyle = '#fdfbf4';
-            ctx.strokeText(text, x, y);
-            ctx.fillStyle = color;
-            ctx.fillText(text, x, y);
         }
 
         function drawTrusty(now) {
@@ -324,30 +288,12 @@
                 // The new page comes in from the right with a torn edge, over the old one. What's in the way is in
                 // the same place on both.
                 drawWorld(ctx, wipe.from, at);
-                const edge = view.x1 - (view.w + 30) * (1 - (1 - done) ** 2);
-                const tear = (shift) => {
-                    ctx.beginPath();
-                    ctx.moveTo(view.x1 + 20, view.y0 - 20);
-                    for (let y = view.y0 - 20, i = 0; y < view.y1 + 34; y += 17, i++) ctx.lineTo(edge + shift + [0, 9, 3, 13, 5][i % 5], y);
-                    ctx.lineTo(view.x1 + 20, view.y1 + 34);
-                    ctx.closePath();
-                };
-                tear(-9);
-                ctx.fillStyle = '#fff';
-                ctx.fill();
-                ctx.save();
-                tear(0);
-                ctx.clip();
-                drawWorld(ctx, here, at);
-                ctx.restore();
+                tearIn(ctx, view, done, () => drawWorld(ctx, here, at));
             }
             drawPuffs(here.world.square);
             drawTrusty(now);
             if (state !== 'intro' && state !== 'loading') drawWords(now, here.world);
         }
-
-        const MARKER = '"Permanent Marker", "Comic Sans MS", cursive';
-        const HAND = 'Caveat, "Segoe Print", cursive';
 
         function drawWords(now, world) {
             // Under the notch, if there is one.
@@ -355,12 +301,12 @@
             const middle = (view.x0 + view.x1) / 2;
             const pop = calm.matches ? 0 : Math.max(0, 1 - (now - scoredAt) / 180);
             ctx.textAlign = 'center';
-            write(String(flight.score), middle, top + 84, `${64 + pop * 16}px ${MARKER}`, INK, 10);
+            write(ctx, String(flight.score), middle, top + 84, `${64 + pop * 16}px ${MARKER}`, INK, 10);
             const since = flight.score - level * EVERY;
-            if (level && state === 'playing' && since < 2) write(world.name, middle, top + 122, `27px ${MARKER}`, '#1f4fbf', 7);
-            if (state === 'ready') write('tap to flap!', middle, H / 2 + 20 + 70, `700 44px ${HAND}`, '#1f4fbf', 7);
+            if (level && state === 'playing' && since < 2) write(ctx, world.name, middle, top + 122, `27px ${MARKER}`, '#1f4fbf', 7);
+            if (state === 'ready') write(ctx, 'tap to flap!', middle, H / 2 + 20 + 70, `700 44px ${HAND}`, '#1f4fbf', 7);
             ctx.textAlign = 'left';
-            write(`best: ${fmt(best)}`, view.x0 + 20, top + 44, `700 30px ${HAND}`, '#d6334b', 6);
+            write(ctx, `best: ${fmt(best)}`, view.x0 + 20, top + 44, `700 30px ${HAND}`, '#d6334b', 6);
         }
 
         /* ---------- Game logic ---------- */
@@ -559,27 +505,22 @@
         }
 
         // A little picture of each world you've reached, going by your best, and how many points the rest are at.
-        let drawnWorlds = '';
         function renderWorlds() {
             if (!forms) return;
-            const reached = WORLDS.filter((_, i) => best >= i * EVERY).length;
-            if (drawnWorlds === String(reached)) return;
-            drawnWorlds = String(reached);
             const small = fitView(128, 102.4);
-            $('worlds').replaceChildren(...WORLDS.map((world, i) => {
-                const points = i * EVERY;
-                if (i >= reached) return h('li', { class: 'is-locked' }, h('span', { class: 'flappy-world-pic', 'aria-hidden': 'true' }, '?'), h('span', {}, `${points} points`));
-                const pic = offscreen(small.w, small.h, small.scale * 2);
-                const shown = { ...small, x0: 0, x1: small.w };
-                pic.ctx.translate(0, -small.y0);
-                drawWorld(pic.ctx, prepare(worldAt(i), shown, small.scale * 2).finish(), { pipes: [{ x: 560, prevX: 560, top: 190 }] });
-                pic.ctx.translate(170, 210);
-                pic.ctx.scale(2.1, 2.1);
-                drawForm(pic.ctx, forms, world.form, 0, 0);
-                pic.canvas.className = 'flappy-world-pic';
-                pic.canvas.setAttribute('aria-hidden', 'true');
-                return h('li', {}, pic.canvas, h('span', {}, world.name));
-            }));
+            renderWorldList($('worlds'), WORLDS, {
+                best, every: EVERY,
+                draw(i) {
+                    const pic = offscreen(small.w, small.h, small.scale * 2);
+                    const shown = { ...small, x0: 0, x1: small.w };
+                    pic.ctx.translate(0, -small.y0);
+                    drawWorld(pic.ctx, prepare(worldAt(i), shown, small.scale * 2).finish(), { pipes: [{ x: 560, prevX: 560, top: 190 }] });
+                    pic.ctx.translate(170, 210);
+                    pic.ctx.scale(2.1, 2.1);
+                    drawForm(pic.ctx, forms, WORLDS[i].form, 0, 0);
+                    return pic.canvas;
+                },
+            });
         }
 
         async function loadPersonalBest() {

@@ -64,12 +64,17 @@
             </div>
         </div>
 
-        <div class="container game-layout">
+        <div class="container game-layout worlds-layout">
             <section class="game-main run-game" aria-label="Game">
                 <div class="stage run-stage" id="stage" tabindex="0" aria-label="Trusty Run. Press Space or tap to jump, the down arrow or swipe down to duck.">
                     <canvas id="game" aria-hidden="true"></canvas>
                     <button class="btn btn-outline btn-sm focus-close" type="button" data-focus-close hidden>&#10005; Exit</button>
-                    <p class="focus-hint">Turn your phone sideways for a bigger view.</p>
+                    <p class="focus-hint" id="turn-hint" hidden>Turn your phone sideways for a bigger view.</p>
+
+                    <div class="touch-pad run-pad">
+                        <button class="pad-btn" type="button" id="duck-btn"><span aria-hidden="true">&#9660;</span> Duck</button>
+                        <button class="pad-btn" type="button" id="jump-btn"><span aria-hidden="true">&#9650;</span> Jump</button>
+                    </div>
 
                     <div class="stage-overlay" id="overlay-start">
                         <p class="overlay-kicker">Trusty's off!</p>
@@ -88,15 +93,11 @@
                     <div class="stage-overlay" id="overlay-over" hidden>
                         <p class="overlay-kicker">Trusty tripped!</p>
                         <div class="overlay-score" id="over-score">0</div>
+                        <p class="world-reached" id="over-world"></p>
                         <span class="overlay-badge" id="over-badge" hidden>New best!</span>
                         <p class="overlay-sub" id="over-sub"></p>
                         <div class="overlay-actions"><button class="btn btn-lg" type="button" id="again-btn">Run again</button></div>
                     </div>
-                </div>
-
-                <div class="touch-pad run-pad">
-                    <button class="pad-btn" type="button" id="duck-btn"><span aria-hidden="true">&#9660;</span> Duck</button>
-                    <button class="pad-btn" type="button" id="jump-btn"><span aria-hidden="true">&#9650;</span> Jump</button>
                 </div>
             </section>
 
@@ -127,10 +128,16 @@
                         <li class="touch-only"><span class="keys">&#9650;</span> Tap the board or Jump to jump, hold for higher</li>
                         <li class="touch-only"><span class="keys">&#9660;</span> Swipe down on the board or hold Duck</li>
                         <li><span class="keys">&#9999;&#65039;</span> Jump the pencils. Paper planes show up later: duck under the middle ones.</li>
-                        <li><span class="keys">&#127769;</span> He speeds up as he goes, and every 700 points the lights go out for a bit.</li>
+                        <li><span class="keys">&#128214;</span> He speeds up as he goes, and every 200 points he runs into a new world.</li>
                     </ul>
                 </div>
             </aside>
+
+            <section class="panel worlds-panel" aria-labelledby="worlds-title">
+                <h2 class="panel-title" id="worlds-title">Worlds</h2>
+                <ol class="worlds-list" id="worlds"></ol>
+                <p class="side-note">Get to a world once to see it here. Past 2,000, they start getting mixed up.</p>
+            </section>
         </div>
     </main>
 
@@ -140,15 +147,19 @@
         import { fmt, toast, onSession, sessionExpired, loginHref, announceClicks } from '/scripts/core/site.js';
         import { fetchBoard, renderList, renderSkeleton, renderStatus } from '/scripts/games/leaderboard.js';
         import {
-            loadImage, inkSprite, setupCanvas, offscreen, drawRuledPaper, sound, bindMuteButton, bindFocusMode,
+            loadImage, offscreen, sound, bindMuteButton, bindFocusMode,
             isForeignKey, isActivationKey, localBest, saveLocalBest, fontsReady, bringIntoView,
         } from '/scripts/games/game-kit.js';
+
+        import { WIPE_MS, MARKER, HAND, calm, handheld, jingle, tearIn, write, renderWorldList } from '/scripts/games/world-kit.js';
+        // The pictures. Nothing in them changes the rules below, which are as they were before the worlds.
+        import { WORLDS, worldAt, makeForms, drawForm } from '/scripts/games/flappy-worlds.js';
+        import { EVERY, W, GROUND, fitRun, prepareRun, moveAir, drawRun, runPicture } from '/scripts/games/run-worlds.js';
 
         // Trusty Run: Trusty runs along the bottom of a notebook page, faster and faster, jumping pencils and ducking
         // paper planes, like the browser's offline dinosaur game. Everything is in world units on an 800x400 page and
         // runs in fixed 60-a-second steps (drawing blends between them), so it plays the same on any screen.
         // The score is how far he ran; utils/run.js stops it at the same MAX_SCORE.
-        const W = 800, H = 400, GROUND = 332;
         const HORSE_X = 64, HORSE_W = 88, HORSE_H = Math.round(88 * 1173 / 1536), DUCK_W = 100, DUCK_H = 44;
         const STEP_MS = 1000 / 60;
         const GRAVITY = 0.72;
@@ -159,33 +170,78 @@
         const MAX_SCORE = 99999;
         const CLEAR_STEPS = 90;    // a moment of open page before the first pencil
         const PLANES_FROM = 250;   // paper planes start flying at this score
-        const NIGHT_EVERY = 700, NIGHT_LENGTH = 250;
         const PENCIL_W = 20, PENCIL_GAP = 4;
         // How high above the ground a plane's top flies: low ones are jumped, middle ones ducked, high ones run under.
         const PLANE_LANES = [40, 68, 120];
         const INK = '#1b1b1f';
+        const FORM_W = 1536 / 16, FORM_H = 1173 / 16; // how big the worlds' Trustys are drawn
         const jumpSpeed = (speed) => 12 + speed / 12;
         const airSteps = (speed) => (2 * jumpSpeed(speed)) / GRAVITY;
 
         const $ = (id) => document.getElementById(id);
         const stage = $('stage');
-        const { ctx, scale } = setupCanvas($('game'), W, H);
+        const canvas = $('game');
+        const ctx = canvas.getContext('2d');
         const overlays = { start: $('overlay-start'), pause: $('overlay-pause'), over: $('overlay-over') };
         const sounds = { ding: sound('/sound/bubble.mp3', { volume: 0.5 }), crash: sound('/sound/vineboom.m4a', { volume: 0.7 }), horse: sound('/sound/horse.m4a') };
 
         let state = 'loading'; // loading | intro | playing | paused | over
-        let sprite = null;
-        let paper = null;
+        let forms = null;      // every Trusty, by name
         let loggedIn = null;
         let best = 0;          // logged in, the account's best (on the leaderboard); otherwise this device's
         let overAt = 0;
 
-        let horse, obstacles, clouds, dust, speed, distance, prevDistance, score, steps, flashUntil, night;
+        let horse, obstacles, dust, speed, distance, prevDistance, score, steps, flashUntil;
         let jumpHeld = false;
         let bufferUntil = -1;  // a jump pressed just before landing still happens
         const duckers = new Set(); // whatever is holding duck down: the key, the pad, a finger on the board
 
-        const MARKS = Array.from({ length: 34 }, () => ({ x: Math.random() * W, dy: 8 + Math.random() * 46, len: 2 + Math.random() * 10 }));
+        let view;              // the part of the page on screen (fitRun)
+        let density = 1;       // canvas pixels to a world unit
+        let painted = {};      // worlds drawn for this view, by level
+        let level = 0;
+        let enteredAt = -1e9;
+        let wipe = null;       // { from, at }: the last world, while the new one slides in
+
+        /* ---------- Worlds ---------- */
+
+        // The canvas is as sharp as the screen, up to about 4 million pixels (a full-screen 4K one would crawl).
+        function layout() {
+            const width = canvas.clientWidth, height = canvas.clientHeight;
+            if (!width || !height) return;
+            const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1), Math.max(1, Math.sqrt(4e6 / (width * height))));
+            const w = Math.round(width * dpr), h = Math.round(height * dpr);
+            if (view && canvas.width === w && canvas.height === h) return;
+            canvas.width = w;
+            canvas.height = h;
+            view = fitRun(width, height);
+            density = view.scale * dpr;
+            painted = {};
+            wipe = null;
+            if (forms) draw(performance.now());
+        }
+
+        function worldOn(n) {
+            painted[n] ||= prepareRun(n, view, density);
+            return painted[n].finish();
+        }
+
+        // Gets the next world ready a piece at a time, so running into it doesn't make the game stutter.
+        function getAhead() {
+            if (score % EVERY < EVERY / 2 || steps % 20) return;
+            painted[level + 1] ||= prepareRun(level + 1, view, density);
+            painted[level + 1].next();
+        }
+
+        function enterWorld(n) {
+            const now = performance.now();
+            wipe = calm.matches ? null : { from: worldOn(level), at: now };
+            level = n;
+            enteredAt = now;
+            for (const key of Object.keys(painted)) if (Number(key) < n - 1) delete painted[key];
+            const { tune } = worldOn(n).world;
+            jingle(tune.length ? tune : [392, 494, 587, 784]);
+        }
 
         /* ---------- Rules ---------- */
 
@@ -193,15 +249,15 @@
             horse = { y: GROUND - HORSE_H, prevY: GROUND - HORSE_H, vy: 0, onGround: true, ducking: false, released: true };
             obstacles = [];
             dust = [];
-            clouds = [0, 1, 2].map((i) => ({ x: 140 + i * 260 + Math.random() * 80, prevX: 0, y: 40 + Math.random() * 110, s: 0.7 + Math.random() * 0.5 }));
-            for (const c of clouds) c.prevX = c.x;
             speed = START_SPEED;
             distance = 0;
             prevDistance = 0;
             score = 0;
             steps = 0;
             flashUntil = 0;
-            night = 0;
+            level = 0;
+            wipe = null;
+            enteredAt = -1e9;
             jumpHeld = false;
             bufferUntil = -1;
             duckers.clear();
@@ -273,8 +329,9 @@
             if (Math.floor(score / 100) > Math.floor(before / 100)) {
                 flashUntil = steps + 48;
                 if (score % 1000 < 100) sounds.horse.play();
-                else sounds.ding.play();
+                else if (score % EVERY >= 100) sounds.ding.play();
             }
+            if (Math.floor(score / EVERY) > level) enterWorld(level + 1);
 
             // Trusty
             horse.prevY = horse.y;
@@ -294,15 +351,6 @@
             horse.ducking = ducking && horse.onGround;
 
             // The page going by
-            for (const c of clouds) {
-                c.prevX = c.x;
-                c.x -= speed * 0.15;
-                if (c.x < -110) {
-                    c.x = W + 20 + Math.random() * 220;
-                    c.prevX = c.x;
-                    c.y = 40 + Math.random() * 110;
-                }
-            }
             if (horse.onGround && steps % 6 === 0) dust.push({ x: HORSE_X + 18, y: GROUND - 3, r: 2.5, life: 22 });
             for (const d of dust) { d.x -= speed * 0.45; d.r += 0.14; d.life -= 1; }
             dust = dust.filter((d) => d.life > 0);
@@ -311,13 +359,9 @@
                 o.prevX = o.x;
                 o.x -= speed + o.extra;
             }
-            obstacles = obstacles.filter((o) => o.x + o.w > -20);
+            obstacles = obstacles.filter((o) => o.x + o.w > Math.min(0, view.x0) - 20);
             const last = obstacles[obstacles.length - 1];
             if (steps > CLEAR_STEPS && (!last || last.x + last.w + last.gap < W)) obstacles.push(spawn(last));
-
-            // Lights out every NIGHT_EVERY points, fading in and out.
-            const dark = score >= NIGHT_EVERY && score % NIGHT_EVERY < NIGHT_LENGTH ? 1 : 0;
-            night += Math.max(-0.02, Math.min(0.02, dark - night));
 
             const me = horseBox();
             if (obstacles.some((o) => overlap(me, boxOf(o)))) gameOver();
@@ -327,95 +371,20 @@
 
         const lerp = (a, b, t) => a + (b - a) * t;
 
-        function drawCloud(c, x) {
-            ctx.save();
-            ctx.translate(x, c.y);
-            ctx.scale(c.s, c.s);
-            ctx.strokeStyle = 'rgba(90,93,99,.45)';
-            ctx.lineWidth = 2.2;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(0, 20);
-            ctx.bezierCurveTo(-18, 20, -18, -4, 4, -2);
-            ctx.bezierCurveTo(8, -22, 38, -24, 44, -6);
-            ctx.bezierCurveTo(60, -16, 82, -2, 72, 14);
-            ctx.bezierCurveTo(84, 26, 64, 34, 56, 24);
-            ctx.lineTo(4, 24);
-            ctx.stroke();
-            ctx.restore();
-        }
-
-        // A pencil standing on its eraser, point up.
-        function drawPencil(x, h) {
-            const top = GROUND - h;
-            const tip = 16;
-            ctx.lineWidth = 2.5;
-            ctx.strokeStyle = INK;
-            ctx.lineJoin = 'round';
-            ctx.fillStyle = '#ffd34d';
-            ctx.fillRect(x, top + tip, PENCIL_W, h - tip);
-            ctx.fillStyle = '#f29bab';
-            ctx.fillRect(x, GROUND - 10, PENCIL_W, 10);
-            ctx.fillStyle = '#c9ccd3';
-            ctx.fillRect(x, GROUND - 16, PENCIL_W, 6);
-            ctx.strokeRect(x, top + tip, PENCIL_W, h - tip);
-            ctx.beginPath();
-            ctx.moveTo(x, GROUND - 16); ctx.lineTo(x + PENCIL_W, GROUND - 16);
-            ctx.moveTo(x, GROUND - 10); ctx.lineTo(x + PENCIL_W, GROUND - 10);
-            ctx.moveTo(x + PENCIL_W / 2, top + tip + 4); ctx.lineTo(x + PENCIL_W / 2, GROUND - 20);
-            ctx.stroke();
-            ctx.fillStyle = '#f3d9b1';
-            ctx.beginPath();
-            ctx.moveTo(x, top + tip); ctx.lineTo(x + PENCIL_W / 2, top); ctx.lineTo(x + PENCIL_W, top + tip); ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = INK;
-            ctx.beginPath();
-            ctx.moveTo(x + PENCIL_W * 0.32, top + 6); ctx.lineTo(x + PENCIL_W / 2, top); ctx.lineTo(x + PENCIL_W * 0.68, top + 6); ctx.closePath();
-            ctx.fill();
-        }
-
-        function drawPlane(o, x) {
-            const flap = Math.sin(steps / 6 + o.wobble) * 2;
-            ctx.save();
-            ctx.translate(x, o.y + flap);
-            ctx.lineWidth = 2.5;
-            ctx.strokeStyle = INK;
-            ctx.lineJoin = 'round';
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.moveTo(0, 8); ctx.lineTo(54, 0); ctx.lineTo(54, 4); ctx.lineTo(20, 22); ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(20, 22); ctx.lineTo(24, 26); ctx.lineTo(54, 4);
-            ctx.moveTo(0, 8); ctx.lineTo(54, 4);
-            ctx.stroke();
-            ctx.restore();
-        }
-
-        function drawGround(shift) {
-            ctx.strokeStyle = INK;
-            ctx.lineWidth = 3;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(0, GROUND + 1.5);
-            ctx.lineTo(W, GROUND + 1.5);
-            ctx.stroke();
-            ctx.strokeStyle = 'rgba(27,27,31,.45)';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            for (const m of MARKS) {
-                const x = (((m.x - shift) % W) + W) % W;
-                ctx.moveTo(x, GROUND + m.dy);
-                ctx.lineTo(x + m.len, GROUND + m.dy);
-            }
-            ctx.stroke();
+        // The seahorse has nothing to run on, so Trusty goes snorkelling instead.
+        const formOf = (form) => (form === 'seahorse' ? 'snorkel' : form);
+        function drawTrusty(g, now, v) {
+            drawForm(g, forms, formOf(worldOn(level).world.form), calm.matches ? 0 : now, v);
         }
 
         function drawHorse(blend, now) {
             if (horse.ducking) {
-                ctx.drawImage(sprite, HORSE_X - 4, GROUND - DUCK_H + 2, DUCK_W, DUCK_H);
+                // Squashed down flat, hat and all.
+                ctx.save();
+                ctx.translate(HORSE_X - 4, GROUND - DUCK_H + 2);
+                ctx.scale(DUCK_W / FORM_W, DUCK_H / FORM_H);
+                drawTrusty(ctx, now, 0);
+                ctx.restore();
                 return;
             }
             const y = lerp(horse.prevY, horse.y, blend);
@@ -437,13 +406,15 @@
             ctx.save();
             ctx.translate(HORSE_X + HORSE_W / 2, y + HORSE_H / 2 + bob);
             ctx.rotate(tilt);
-            ctx.drawImage(sprite, -HORSE_W / 2, -HORSE_H / 2, HORSE_W, HORSE_H);
+            ctx.translate(-HORSE_W / 2, -HORSE_H / 2);
+            ctx.scale(HORSE_W / FORM_W, HORSE_H / FORM_H);
+            drawTrusty(ctx, now, horse.onGround ? Math.sin(shift / 24) * 2 : horse.vy);
             ctx.restore();
             if (state === 'over') {
                 // Seeing stars
-                ctx.strokeStyle = INK;
-                ctx.lineWidth = 2;
-                for (const [sx, sy] of [[HORSE_X + 70, y - 6], [HORSE_X + 88, y + 4], [HORSE_X + 54, y - 14]]) {
+                for (const [width, color] of [[5, '#fff'], [2, INK]]) for (const [sx, sy] of [[HORSE_X + 70, y - 6], [HORSE_X + 88, y + 4], [HORSE_X + 54, y - 14]]) {
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = width;
                     ctx.beginPath();
                     for (let i = 0; i < 3; i++) {
                         const a = (i * Math.PI) / 3;
@@ -457,53 +428,56 @@
 
         const pad5 = (n) => String(Math.min(MAX_SCORE, n)).padStart(5, '0');
 
-        function drawScore() {
-            ctx.save();
-            ctx.font = '28px "Permanent Marker", "Comic Sans MS", cursive';
-            ctx.textAlign = 'right';
+        // The score in the corner, big enough to read however small the page is drawn.
+        function drawScore(now) {
+            const unit = Math.max(1, 0.72 / view.scale);
+            const safe = getComputedStyle(stage);
+            const top = view.y0 + (parseFloat(safe.paddingTop) || 0) / view.scale + 14 * unit;
+            const left = view.x0 + (parseFloat(safe.paddingLeft) || 0) / view.scale + 20 * unit;
             ctx.textBaseline = 'top';
+            ctx.textAlign = 'left';
             const blinking = steps < flashUntil && Math.floor(steps / 8) % 2 === 0;
-            if (!blinking) {
-                ctx.fillStyle = INK;
-                ctx.fillText(pad5(score), W - 20, 18);
+            if (!blinking) write(ctx, pad5(score), left, top, `${34 * unit}px ${MARKER}`, INK, 7 * unit);
+            if (best > 0) write(ctx, `best: ${fmt(best)}`, left, top + 40 * unit, `700 ${24 * unit}px ${HAND}`, '#c02740', 5 * unit);
+            if (level && now - enteredAt < 2200) {
+                ctx.textAlign = 'center';
+                write(ctx, worldAt(level).name, (view.x0 + view.x1) / 2, top + (view.y0 < -200 ? 110 * unit : 54), `${34 * unit}px ${MARKER}`, '#1f4fbf', 7 * unit);
             }
-            if (best > 0) {
-                ctx.fillStyle = 'rgba(27,27,31,.5)';
-                ctx.fillText(`HI ${pad5(best)}`, W - 130, 18);
-            }
-            ctx.restore();
+            ctx.textBaseline = 'alphabetic';
         }
 
         let blend = 1;
         function draw(now) {
-            ctx.drawImage(paper, 0, 0, W, H);
+            if (!view) return;
             const shift = lerp(prevDistance, distance, blend);
-            for (const c of clouds) drawCloud(c, lerp(c.prevX, c.x, blend));
-            drawGround(shift);
-            for (const o of obstacles) {
-                const x = lerp(o.prevX, o.x, blend);
-                if (o.kind === 'plane') drawPlane(o, x);
-                else o.heights.forEach((h, i) => drawPencil(x + i * (PENCIL_W + PENCIL_GAP), h));
+            const at = {
+                things: obstacles.map((o) => ({ ...o, x: lerp(o.prevX, o.x, blend) })),
+                scroll: shift, now: state === 'playing' ? now : overAt,
+            };
+            ctx.setTransform(density, 0, 0, density, -view.x0 * density, -view.y0 * density);
+            const done = wipe ? (now - wipe.at) / WIPE_MS : 1;
+            if (done >= 1) {
+                wipe = null;
+                drawRun(ctx, worldOn(level), at);
+            } else {
+                // What's in the way is in the same place, and the same size, in both worlds.
+                drawRun(ctx, wipe.from, at);
+                tearIn(ctx, view, done, () => drawRun(ctx, worldOn(level), at));
             }
-            ctx.strokeStyle = INK;
+            const { puff } = worldOn(level).world;
             for (const d of dust) {
-                ctx.globalAlpha = Math.max(0, d.life / 22) * 0.5;
-                ctx.lineWidth = 1.5;
+                ctx.globalAlpha = Math.max(0, d.life / 22) * 0.8;
                 ctx.beginPath();
                 ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+                ctx.fillStyle = puff;
+                ctx.fill();
+                ctx.strokeStyle = INK;
+                ctx.lineWidth = 1.2;
                 ctx.stroke();
             }
             ctx.globalAlpha = 1;
             drawHorse(blend, now);
-            if (state !== 'intro' && state !== 'loading') drawScore();
-            if (night > 0) {
-                // Lights out: the whole page turns inside out, light ink on a dark page.
-                ctx.save();
-                ctx.globalCompositeOperation = 'difference';
-                ctx.fillStyle = `rgba(255, 255, 255, ${night.toFixed(3)})`;
-                ctx.fillRect(0, 0, W, H);
-                ctx.restore();
-            }
+            if (state !== 'intro' && state !== 'loading') drawScore(now);
         }
 
         let lastFrame = 0;
@@ -522,7 +496,9 @@
                 clock = 0;
                 blend = 1;
             }
-            if (sprite) draw(now);
+            if (state === 'playing') getAhead();
+            if (!calm.matches && (state === 'playing' || state === 'intro')) moveAir(worldOn(level), elapsed / STEP_MS);
+            if (state !== 'paused' || wipe) draw(now);
             requestAnimationFrame(frame);
         }
 
@@ -532,14 +508,18 @@
             for (const [key, el] of Object.entries(overlays)) el.hidden = key !== name;
         }
 
+        const focused = () => stage.classList.contains('is-focus');
+
         function begin() {
-            if (!sprite) return;
+            if (!forms) return;
+            // On a phone the game opens up to the whole screen.
+            if (handheld.matches && !focused()) setFocus(true);
             reset();
             state = 'playing';
             lastFrame = 0;
             showOverlay(null);
             stage.focus({ preventScroll: true });
-            bringIntoView();
+            if (!focused()) bringIntoView();
         }
 
         function pause() {
@@ -553,6 +533,7 @@
 
         function resume() {
             if (state !== 'paused') return;
+            if (handheld.matches && !focused()) setFocus(true);
             state = 'playing';
             lastFrame = 0;
             showOverlay(null);
@@ -567,7 +548,6 @@
             horse.prevY = horse.y;
             prevDistance = distance;
             for (const o of obstacles) o.prevX = o.x;
-            for (const c of clouds) c.prevX = c.x;
             releaseJump();
             duckers.clear();
             sounds.crash.play();
@@ -578,6 +558,8 @@
             $('stat-best').textContent = fmt(best);
             $('over-score').textContent = fmt(score);
             $('over-badge').hidden = !isBest;
+            $('over-world').textContent = level ? `Made it to ${worldAt(level).name}` : `${EVERY - score} more to the next world`;
+            renderWorlds();
             overSummary = `Trusty ran ${fmt(score)} ${score === 1 ? 'point' : 'points'}.`;
             if (!loggedIn) overNote(`Best on this device: ${fmt(best)}.`);
             else overNote(isBest ? 'Saving your score…' : `Your best is ${fmt(best)}.`);
@@ -588,6 +570,18 @@
         }
 
         /* ---------- Scores ---------- */
+
+        function renderWorlds() {
+            if (!forms) return;
+            renderWorldList($('worlds'), WORLDS, {
+                best, every: EVERY,
+                draw(i) {
+                    const pic = offscreen(400, 320, 0.64);
+                    runPicture(pic.ctx, i, (g, form) => drawForm(g, forms, formOf(form), 0, 0));
+                    return pic.canvas;
+                },
+            });
+        }
 
         // The line under the final score: how far, then how saving it went.
         let overSummary = '';
@@ -627,6 +621,7 @@
                 if (res.status === 201) {
                     best = Math.max(best, points);
                     $('stat-best').textContent = fmt(best);
+                    renderWorlds();
                     overNote(`Saved to the leaderboard!${earned}`);
                     toast('High score saved!', 'success');
                     loadLeaderboard({ fresh: true });
@@ -648,6 +643,7 @@
                 const data = await res.json();
                 best = Math.max(best, Number(data.highScore) || 0);
                 $('stat-best').textContent = fmt(best);
+                renderWorlds();
             } catch { /* keep the last known best */ }
         }
 
@@ -695,6 +691,8 @@
         stage.addEventListener('pointerdown', (e) => {
             if (e.target.closest('button, a')) return;
             if (e.pointerType === 'mouse' && e.button !== 0) return;
+            // In the page on a phone, a finger on the picture may only be scrolling past: a tap opens it (below).
+            if (handheld.matches && !focused()) return;
             if (state === 'intro') return begin();
             if (state === 'over') { if (canRestart()) begin(); return; }
             if (state === 'paused') return resume();
@@ -703,6 +701,11 @@
             touch = { id: e.pointerId, y: e.clientY, ducking: false };
             try { stage.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
             pressJump();
+        });
+        stage.addEventListener('click', (e) => {
+            if (!handheld.matches || focused() || e.target.closest('button, a')) return;
+            if (state === 'paused') resume();
+            else if (state === 'intro' || (state === 'over' && canRestart())) begin();
         });
         stage.addEventListener('pointermove', (e) => {
             if (!touch || e.pointerId !== touch.id || touch.ducking) return;
@@ -721,7 +724,7 @@
         stage.addEventListener('pointerup', liftFinger);
         stage.addEventListener('pointercancel', liftFinger);
 
-        // The pad under the board on touch screens: hold Jump to jump higher, hold Duck to stay down.
+        // The buttons at the bottom of the full-screen game on touch screens: hold Jump to jump higher, hold Duck to stay down.
         function holdButton(btn, press, release) {
             btn.addEventListener('pointerdown', (e) => {
                 e.preventDefault();
@@ -756,7 +759,15 @@
         $('resume-btn').addEventListener('click', resume);
         $('again-btn').addEventListener('click', () => { if (canRestart()) begin(); });
         bindMuteButton($('mute-btn'));
-        bindFocusMode(stage, $('focus-btn'), () => stage.focus({ preventScroll: true }));
+        const setFocus = bindFocusMode(stage, $('focus-btn'), (on) => {
+            $('turn-hint').hidden = !on;
+            layout();
+            stage.focus({ preventScroll: true });
+            if (!on && handheld.matches) pause(); // leaving the full screen on a phone
+        });
+        // Turning the phone over mid-run changes the whole view, so give people a moment.
+        matchMedia('(orientation: portrait)').addEventListener('change', () => { if (handheld.matches) pause(); });
+        new ResizeObserver(layout).observe(canvas);
         $('login-link').href = loginHref();
 
         onSession(({ loggedIn: now }) => {
@@ -764,6 +775,7 @@
             loggedIn = now;
             best = loggedIn ? 0 : localBest('run');
             $('stat-best').textContent = fmt(best);
+            renderWorlds();
             loadPersonalBest();
         });
         loadLeaderboard();
@@ -771,13 +783,14 @@
         /* ---------- Load ---------- */
 
         (async () => {
-            const [img] = await Promise.all([loadImage('/images/trusty/trusty-v2-768.webp'), fontsReady]);
-            // trusty.png faces left; he runs to the right, so he's turned round, as in Flappy Trusty.
-            sprite = inkSprite(img, { width: HORSE_W * scale, height: HORSE_H * scale, clearEdges: 4, flip: true });
-            const bg = offscreen(W, H, scale);
-            drawRuledPaper(bg.ctx, W, H, { line: 32, top: 0, margin: 48 });
-            paper = bg.canvas;
-            reset();
+            const [classic, detailed, seahorse] = await Promise.all([
+                loadImage('/images/trusty/trusty-v2-768.webp'), loadImage('/images/trusty/detailed_horse-768.webp'),
+                loadImage('/images/trusty/seahorse-768.webp'), fontsReady,
+            ]);
+            forms = makeForms({ classic, detailed, seahorse });
+            reset(); // before anything's drawn
+            layout();
+            renderWorlds();
             state = 'intro';
             $('start-title').textContent = 'Trusty Run';
             $('start-btn').disabled = false;

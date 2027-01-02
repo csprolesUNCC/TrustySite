@@ -563,6 +563,35 @@ async function twoPeople(found) {
   if (found.length) problems.push(`Flappy Trusty on a phone\n    ${[...new Set(found)].join('\n    ')}`);
 }
 
+// Trusty Run, Trusty Snake and Trustis on a phone: starting one opens it over the whole screen, Exit pauses it, Resume
+// opens it again, and a game left alone ends (Trustis' blocks are dropped till they reach the top).
+await Promise.all([['run', '#stage'], ['snake', '#play'], ['trustis', '#play']].map(async ([game, full]) => {
+  const found = [];
+  const context = await browser.newContext({ viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => found.push(`threw: ${e.message}`));
+  try {
+    await page.goto(`${BASE}/pages/games/${game}.html`, { waitUntil: 'networkidle' });
+    await page.tap('#start-btn:not([disabled])');
+    await page.waitForSelector(`${full}.is-focus`, { timeout: 5000 });
+    const box = await page.$eval(full, (el) => { const r = el.getBoundingClientRect(); return [r.width, r.height]; });
+    if (String(box) !== '375,700') found.push(`doesn't fill the screen: ${box}`);
+    await page.tap('[data-focus-close]');
+    await page.waitForSelector('#overlay-pause:not([hidden])', { timeout: 5000 });
+    await page.tap('#resume-btn');
+    await page.waitForSelector(`${full}.is-focus`, { timeout: 5000 });
+    const off = await page.$$eval(`${full} .pad-btn, ${full} [data-focus-close]`, (els) => els.filter((el) => { const r = el.getBoundingClientRect(); return !r.width || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight; }).length);
+    if (off) found.push(`${off} buttons aren't on the screen`);
+    if (game === 'trustis') for (let i = 0; i < 14; i++) { await page.tap('[data-act="drop"]'); await page.waitForTimeout(40); }
+    await page.waitForSelector('#overlay-over:not([hidden])', { timeout: 30000 });
+    found.push(...(await axeProblems(page)).map((v) => `game over: ${v}`));
+  } catch (e) {
+    found.push(`didn't get through a game: ${e.message.split('\n')[0]}`);
+  }
+  await context.close();
+  if (found.length) problems.push(`${game} on a phone\n    ${[...new Set(found)].join('\n    ')}`);
+}));
+
 // The animated comic: Da Tractor Crew's first episode opened from its card at both widths and for someone who asked for
 // less motion, played for a moment, then every panel looked at, up to the end card.
 await Promise.all([[375, 'no-preference'], [1280, 'no-preference'], [1280, 'reduce']].map(async ([width, reducedMotion]) => {
