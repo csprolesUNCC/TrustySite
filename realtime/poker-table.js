@@ -23,7 +23,7 @@ import {
   cleanAction, timeoutAction, seatOf,
 } from '../scripts/casino/poker.js';
 import { pickBot, decide, thinkTime } from '../scripts/casino/poker-bots.js';
-import { CLOSE, send, refuse, flooding, parse, randomId } from './common.js';
+import { CLOSE, send, refuse, flooding, parse, randomId, secureRandom } from './common.js';
 import { noBank } from './bank.js';
 
 export const MAX_PEOPLE = 10; // six seats and a few watching
@@ -44,7 +44,7 @@ export function versionProblem(v) {
 }
 
 export class PokerTable {
-  constructor(code, { bank = noBank, clock = Date.now, random = Math.random, newId = randomId } = {}) {
+  constructor(code, { bank = noBank, clock = Date.now, random = secureRandom, newId = randomId } = {}) {
     Object.assign(this, { code, bank, clock, random, newId });
     this.people = [];       // { conn, id, name, busy, active, second, sent }
     this.table = null;      // scripts/casino/poker.js, once someone has bought in
