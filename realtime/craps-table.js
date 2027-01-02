@@ -16,7 +16,7 @@
 // net } when their clicks change, { t: 'notice', message } when a bet didn't go down, { t: 'pong' }, and
 // { t: 'error', message } before the table closes their connection.
 import { BETS, SPOTS, CRAPS_PROTOCOL, cleanBets, betProblem, roll, nextPoint } from '../scripts/casino/craps.js';
-import { CLOSE, send, refuse, flooding, parse, randomId } from './common.js';
+import { CLOSE, send, refuse, flooding, parse, randomId, secureRandom } from './common.js';
 import { noBank } from './bank.js';
 
 export const MAX_SEATS = 6;
@@ -37,7 +37,7 @@ const total = (bets) => Object.values(bets || {}).reduce((sum, b) => sum + b.amo
 const amounts = (bets) => Object.fromEntries(Object.entries(bets || {}).map(([spot, b]) => [spot, b.amount]));
 
 export class CrapsTable {
-  constructor(code, { bank = noBank, clock = Date.now, random = Math.random, newId = randomId } = {}) {
+  constructor(code, { bank = noBank, clock = Date.now, random = secureRandom, newId = randomId } = {}) {
     Object.assign(this, { code, bank, clock, random, newId });
     this.people = [];        // { conn, id, name, busy, active }
     this.names = new Map();  // id -> name, for bets whose player got up

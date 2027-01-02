@@ -43,3 +43,16 @@ export function parse(data, maxLength) {
 
 // 16 hex digits: ids for bets and pots at the click bank.
 export const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+
+// The tables' luck: the dice, the shuffles and the bots. 0 up to (not including) 1, like Math.random, but from the
+// system's secure randomness, as the solo games' is (utils/solo-store.js). Drawn a batch at a time, since a bot's turn uses
+// thousands. Filled on first use: Workers don't allow randomness while a module loads.
+const pool = new Uint32Array(1024);
+let drawn = pool.length;
+export function secureRandom() {
+  if (drawn === pool.length) {
+    crypto.getRandomValues(pool);
+    drawn = 0;
+  }
+  return pool[drawn++] / 2 ** 32;
+}

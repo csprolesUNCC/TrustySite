@@ -15,12 +15,29 @@ import { boardBefore, notifyPassed } from './notifications.js';
 
 const MAX_START_LEVEL = 15; // the game's start level picker goes up to the same
 
-// Whole numbers, and the level has to be a start level plus one for every 10 lines, as in the game.
-function cleanGame(body) {
+const MAX_LINES = 2000; // 5,000 pieces without a break: far past anything a person plays in one game
+const FIELD_CELLS = 400; // 10 columns, 20 rows on show and 20 hidden above them
+
+// More than any game with these lines and this level could score, going by the page's own scoring (award() in
+// pages/games/trustis.html), so a real game is never turned away. Every line is counted as if it paid the most a
+// line can at the final level: 1,200 for a back-to-back T-Spin Single, 800 for a perfect clear, and 50 a step of a
+// combo, which can't go past 67 (each clear in a row takes at least 6 cells off the field). Then the pieces it took,
+// 4 cells each: up to 100 points for dropping each one, and 400 x level for a T-Spin that clears nothing (T is one
+// piece in 7).
+export function mostPoints(lines, level) {
+    const pieces = Math.ceil((10 * lines + FIELD_CELLS) / 4);
+    const spins = Math.ceil(pieces / 7) + 1;
+    return level * (lines * (2000 + 50 * Math.min(lines, 67)) + 400 * spins) + 100 * pieces;
+}
+
+// Whole numbers, the level has to be a start level plus one for every 10 lines, as in the game, and the score has to
+// be one those lines could make.
+export function cleanGame(body) {
     const { score, lines, level } = body || {};
     if (![score, lines, level].every((n) => Number.isSafeInteger(n) && n >= 0)) return null;
     const startLevel = level - Math.floor(lines / 10);
     if (startLevel < 1 || startLevel > MAX_START_LEVEL) return null;
+    if (lines > MAX_LINES || score > mostPoints(lines, level)) return null;
     return { score, lines, level };
 }
 

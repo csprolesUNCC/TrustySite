@@ -15,7 +15,7 @@ import {
   newShoe, deal, insure, insuranceCost, hit, stand, double, split, canDouble, canSplit, raiseCost, dealerStep,
   payouts, view, isBet, BETS, REVEAL, RESHUFFLE_BELOW, TABLE_PROTOCOL,
 } from '../scripts/casino/blackjack.js';
-import { CLOSE, send, refuse, flooding, parse, randomId } from './common.js';
+import { CLOSE, send, refuse, flooding, parse, randomId, secureRandom } from './common.js';
 import { noBank } from './bank.js';
 
 export const MAX_SEATS = 5;
@@ -35,7 +35,7 @@ export function versionProblem(v) {
 }
 
 export class Table {
-  constructor(code, { bank = noBank, clock = Date.now, random = Math.random, newId = randomId } = {}) {
+  constructor(code, { bank = noBank, clock = Date.now, random = secureRandom, newId = randomId } = {}) {
     Object.assign(this, { code, bank, clock, random, newId });
     this.people = [];         // { conn, id, name, bet: { id, amount } | null (for the next hand), busy, active }
     this.names = new Map();   // id -> name, for seats whose player left mid-hand

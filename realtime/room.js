@@ -17,7 +17,7 @@
 // clicks, and a tie splits it); a game nobody playing stays for gives everyone their stake back.
 import { createMatch, PLAYERS, SKILLS } from '../scripts/games/fever-engine.js';
 import { createEncoder, ROOM_CODE, CODE_LETTERS, PROTOCOL } from '../scripts/games/fever-net.js';
-import { CLOSE, send, refuse, flooding, parse, randomId } from './common.js';
+import { CLOSE, send, refuse, flooding, parse, randomId, secureRandom } from './common.js';
 import { noBank } from './bank.js';
 
 export { ROOM_CODE, CODE_LETTERS, CLOSE };
@@ -49,7 +49,7 @@ export function cleanSetup(s) {
 }
 
 export class Room {
-  constructor(code, { bank = noBank, clock = Date.now, random = Math.random, newId = randomId } = {}) {
+  constructor(code, { bank = noBank, clock = Date.now, random = secureRandom, newId = randomId } = {}) {
     Object.assign(this, { code, bank, clock, random, newId });
     this.people = [];      // connected: { conn, id, name, turn, tap }, in the order they came in
     this.hostId = null;
