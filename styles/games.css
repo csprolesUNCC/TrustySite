@@ -245,7 +245,35 @@ kbd {
 /* =========================================================================
    Flappy Trusty
    ========================================================================= */
-.flappy-stage { --ar: 1.3333; cursor: pointer; }
+/* The canvas fills whatever shape the stage is (fitView() in scripts/games/flappy-engine.js picks what it shows). */
+.flappy-stage { --ar: 1.25; cursor: pointer; }
+.flappy-stage > canvas, .flappy-stage.is-focus > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.flappy-stage .stage-overlay { background: rgba(251, 248, 240, .8); }
+/* The start screen's words sit under Trusty, so he shows. */
+.flappy-stage #overlay-start { justify-content: flex-end; padding-bottom: 9%; background: linear-gradient(rgba(251, 248, 240, 0) 38%, rgba(251, 248, 240, .88) 56%); }
+.flappy-stage .overlay-sub { color: var(--ink); }
+.flappy-stage .overlay-kicker { color: #a51d33; }
+.flappy-reached { margin: 0; font-family: var(--font-hand); font-weight: 700; font-size: clamp(1.25rem, 4.5cqi, 1.8rem); line-height: 1.1; color: #1f4fbf; }
+/* On phones a tall picture of the game stands in the page, which a finger can scroll past; a tap opens it over the
+   whole screen. */
+@media (pointer: coarse), (max-width: 560px) {
+  .flappy-stage:not(.is-focus) { touch-action: pan-y; }
+}
+@media (pointer: coarse) and (orientation: portrait), (max-width: 560px) and (orientation: portrait) {
+  .flappy-stage { --ar: .78; --stage-room: 150px; max-width: 560px; }
+}
+/* The worlds go under the game where there are two columns, and last where there's one. */
+@media (min-width: 961px) {
+  .flappy-layout { grid-template-rows: auto 1fr; }
+  .flappy-layout .game-side { grid-column: 2; grid-row: 1 / 3; }
+  .flappy-worlds-panel { grid-column: 1; grid-row: 2; }
+}
+.flappy-worlds { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px 10px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 961px) { .flappy-worlds { grid-template-columns: repeat(5, 1fr); } }
+.flappy-worlds li { display: grid; gap: 4px; min-width: 0; text-align: center; font-size: .82rem; font-weight: 700; line-height: 1.2; }
+.flappy-world-pic { display: grid; place-items: center; width: 100%; aspect-ratio: 1.25; border: 2px solid var(--ink); border-radius: 10px 8px 11px 9px; }
+.flappy-worlds .is-locked { color: var(--pencil); }
+.flappy-worlds .is-locked .flappy-world-pic { border: 2px dashed var(--pencil); background: var(--paper); font-family: var(--font-marker); font-size: 1.8rem; font-weight: 400; }
 
 /* =========================================================================
    Draw Trusty

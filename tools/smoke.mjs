@@ -539,6 +539,30 @@ async function twoPeople(found) {
   if (found.length) problems.push(`Direct messages\n    ${[...new Set(found)].join('\n    ')}`);
 }
 
+// Flappy Trusty on a phone: the first tap opens it over the whole screen, the next one starts it, and it ends at the
+// first pencil.
+{
+  const found = [];
+  const context = await browser.newContext({ viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => found.push(`threw: ${e.message}`));
+  try {
+    await page.goto(`${BASE}/pages/games/flappy.html`, { waitUntil: 'networkidle' });
+    await page.tap('#start-btn:not([disabled])');
+    const size = await page.$eval('#game', (c) => [c.clientWidth, c.clientHeight, c.closest('.is-focus') ? 'full' : 'in the page']);
+    if (String(size) !== '375,700,full') found.push(`doesn't fill the screen: ${size}`);
+    await page.touchscreen.tap(180, 400);
+    await page.waitForSelector('#overlay-over:not([hidden])', { timeout: 30000 });
+    found.push(...(await axeProblems(page)).map((v) => `game over: ${v}`));
+    await page.tap('[data-focus-close]');
+    await page.waitForFunction(() => !document.querySelector('.is-focus'), null, { timeout: 5000 });
+  } catch (e) {
+    found.push(`didn't get through a flight: ${e.message.split('\n')[0]}`);
+  }
+  await context.close();
+  if (found.length) problems.push(`Flappy Trusty on a phone\n    ${[...new Set(found)].join('\n    ')}`);
+}
+
 // The animated comic: Da Tractor Crew's first episode opened from its card at both widths and for someone who asked for
 // less motion, played for a moment, then every panel looked at, up to the end card.
 await Promise.all([[375, 'no-preference'], [1280, 'no-preference'], [1280, 'reduce']].map(async ([width, reducedMotion]) => {
